@@ -27,3 +27,12 @@ describe('รหัสใบสำคัญจ่าย (ข้อ 8 ผู้�
     expect(expenseCodeReason([{ driver_role: 'พจส.', fleet: 'Mixer L' }])).toBe('จาก พจส. · Mixer L');
   });
 });
+
+describe('พนักงาน ไม่บอกรหัส (27/11/2026)', () => {
+  test('มีแต่พนักงาน → ว่าง ใช้รหัสแผนกผู้เบิก', () => {
+    expect(expenseCodeFor('2A03', [{ driver_role: 'พนักงาน' }])).toBe('');
+    expect(expenseCodeFor('3A03', [{ driver_role: 'พนักงาน' }])).toBe('');
+    expect(expenseCodeReason([{ driver_role: 'พนักงาน' }])).toBe('');
+  });
+  test('ปนกับ พจร. ยังเป็นรถร่วม', () => expect(expenseCodeFor('3B02', [{ driver_role: 'พนักงาน' }, { driver_role: 'พจร.' }])).toBe('3500'));
+});

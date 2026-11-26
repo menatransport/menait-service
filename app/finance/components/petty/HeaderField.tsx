@@ -8,6 +8,7 @@ import { fleetAt } from '@/app/finance/petty-api';
 import { applyDriver, applyFleet } from '@/lib/finance/petty-driver-fill';
 import { DriverPicker } from './DriverPicker';
 import { TruckPicker } from './TruckPicker';
+import { EMPLOYEE_ROLE } from '@/lib/finance/petty-expense-code';
 import { FIELD, LABEL, Req } from './ui';
 
 /** ช่องหัวใบหนึ่งช่อง เรนเดอร์ตามชนิดที่ spec บอก — เพิ่มชนิดใหม่ต้องเพิ่มที่นี่ที่เดียว */
@@ -62,6 +63,17 @@ export function HeaderField({ field, value, form, onChange }: {
               .catch(() => {});
           }} />
       </div>
+    );
+  }
+
+  // เลือก "พนักงาน" (27/11/2026): ไม่ใช่คนขับ ไม่ค้นจาก master คนขับ (เลือกแล้วจะเติม พจส./พจร. ทับ) — พิมพ์ชื่อเอง
+  if (field.type === 'employee' && field.key === 'driver' && form.driver_role === EMPLOYEE_ROLE) {
+    return (
+      <label className="block">
+        <span className={LABEL}>ชื่อพนักงาน{field.required && <Req />}</span>
+        <input value={String(value ?? '')} className={FIELD} placeholder="ชื่อ-สกุล พนักงานที่ใช้ทาง"
+          onChange={e => onChange({ driver: e.target.value, driver_code: null })} />
+      </label>
     );
   }
 
