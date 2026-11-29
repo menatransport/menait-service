@@ -90,6 +90,8 @@ export type PettyClaim = {
 export type PettyBalance = {
   fund_id: number; holder_employee_id: string;
   advance_outstanding: number; petty_committed: number; available: number; fund_limit: number | null;
+  /** เงินในกอง = Advance ค้างแต่ไม่เกินวงเงิน (BE 29/11/2026) · BE เก่าไม่ส่ง → ใช้ advance_outstanding */
+  fund_money?: number;
 };
 
 /** รอบส่งเคลียร์ (flow v2 29/10/2026) — ชุดใบของกองทุนเดียว ส่งพร้อมใบปะหน้า */

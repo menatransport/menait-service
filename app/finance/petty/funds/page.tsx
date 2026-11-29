@@ -111,7 +111,7 @@ export default function PettyFundsPage() {
           {/* แถวรวมท้ายตารางเอาออก (ผู้ใช้สั่ง 25/11/2026) ยอดรวมดูที่แถวสรุปด้านบน */}
         </table>
       </div>
-      <p className="mt-4 text-xs text-ink-500">พร้อมอนุมัติ = คงเหลือ − ใบที่อนุมัติแล้วแต่ยังไม่ทำจ่ายคืน · ติดลบได้ แต่ควรเร่งส่งเคลียร์</p>
+      <p className="mt-4 text-xs text-ink-500">คงเหลือ = ยอด Advance ที่ค้างของเจ้าของเงินสด แต่ไม่เกินวงเงิน · พร้อมอนุมัติ = คงเหลือ − ใบที่อนุมัติแล้วแต่ยังไม่ทำจ่ายคืน · ติดลบได้ แต่ควรเร่งส่งเคลียร์</p>
       <HolderSummary rows={holderSummaryRows(rows)} />
       <FundMapTable funds={funds} types={types} />
     </PettyPage>

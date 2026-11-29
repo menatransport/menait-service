@@ -1,6 +1,9 @@
 import type { PettyBalance, PettyFund } from '@/app/finance/types-petty';
 import { round2 } from '@/lib/finance/status';
 
+/** เงินในกอง: Advance ค้างของเจ้าของเงินสดแต่ไม่เกินวงเงิน (UAT 29/11/2026 "ยอดคงเหลือเพี้ยน") — ตัดที่ BE ไม่แตะ Advance */
+export const fundMoney = (b: Pick<PettyBalance, 'advance_outstanding' | 'fund_money'>): number => b.fund_money ?? b.advance_outstanding;
+
 export type FundSummaryRow = {
   id: number; branch_code: string; division_code: string; holder: string; holder_employee_id: string;
   fund_limit: number | null; is_active: boolean;
@@ -18,7 +21,7 @@ export function fundSummaryRows(funds: readonly PettyFund[], balances: Record<nu
         id: f.id, branch_code: f.branch_code, division_code: f.division_code,
         holder: f.holder_name ?? f.holder_employee_id, holder_employee_id: f.holder_employee_id,
         fund_limit: f.fund_limit, is_active: f.is_active,
-        advance_outstanding: b ? b.advance_outstanding : null,
+        advance_outstanding: b ? fundMoney(b) : null,
         petty_committed: b ? b.petty_committed : null,
         available: b ? b.available : null,
         negative: !!b && b.available < 0,

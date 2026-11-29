@@ -1,6 +1,7 @@
 'use client';
 
 import type { PettyBalance } from '@/app/finance/types-petty';
+import { fundMoney } from '@/lib/finance/petty-funds';
 import { Info } from './ui';
 
 const baht = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2 });
@@ -10,7 +11,7 @@ export function BalanceCard({ balance }: { balance: PettyBalance }) {
   return (
     <div>
       <dl className="grid gap-3 sm:grid-cols-3">
-        <Info label="ยอด Advance คงเหลือ" value={<span className="tabular-nums">{baht(balance.advance_outstanding)}</span>} />
+        <Info label="เงินในกอง (ไม่เกินวงเงิน)" value={<span className="tabular-nums">{baht(fundMoney(balance))}</span>} />
         <Info label="ใบที่ยังไม่คืนยอด" value={<span className="tabular-nums">− {baht(balance.petty_committed)}</span>} />
         <Info label="พร้อมอนุมัติ" value={<span className={`font-display text-xl font-semibold tabular-nums ${negative ? 'text-rose-700' : ''}`}>{baht(balance.available)}</span>} />
       </dl>

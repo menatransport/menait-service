@@ -63,3 +63,13 @@ describe('holderSummaryRows — สรุปรายเจ้าของเง
     expect(out.map(h => h.holder_employee_id)).toEqual(['680179', '690189']);
   });
 });
+
+describe('คงเหลือไม่เกินวงเงิน (UAT 29/11/2026)', () => {
+  test('ใช้ fund_money จาก BE ถ้ามี ไม่งั้นใช้ advance_outstanding', () => {
+    const f = [{ id: 11, branch_code: '02', division_code: 'A04', holder_employee_id: '600181', holder_name: 'ศิวพร', fund_limit: 60000, is_active: true }] as never;
+    const capped = fundSummaryRows(f, { 11: { fund_id: 11, holder_employee_id: '600181', advance_outstanding: 220000, fund_money: 60000, petty_committed: 498, available: 59502, fund_limit: 60000 } });
+    expect(capped[0].advance_outstanding).toBe(60000);
+    const old = fundSummaryRows(f, { 11: { fund_id: 11, holder_employee_id: '600181', advance_outstanding: 2000, petty_committed: 0, available: 2000, fund_limit: 60000 } });
+    expect(old[0].advance_outstanding).toBe(2000);
+  });
+});

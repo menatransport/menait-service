@@ -28,6 +28,7 @@ import { HandledClaimCard } from '../../components/petty/approvals/HandledClaimC
 import { PendingClaimCard } from '../../components/petty/approvals/PendingClaimCard';
 import { RoundCard } from '../../components/petty/approvals/RoundCard';
 import { listClaimFiles, type ClaimFile } from '../../components/petty/approvals/files-api';
+import { fundMoney } from '@/lib/finance/petty-funds';
 import {
   clearableClaims, handledClaims, locateClaim, parseHolderView, pendingClaims, pickSummary, roundBlocker, tabLabel, usesDd,
   waitingHeadClaims,
@@ -248,7 +249,7 @@ function PettyApprovals() {
           <span className="text-xs text-ink-500">บาท</span>
         </div>
         {balance && (
-          <span className="text-xs text-ink-500">Advance {formatBaht(balance.advance_outstanding)} − ยังไม่คืน {formatBaht(balance.petty_committed)}</span>
+          <span className="text-xs text-ink-500">ในกอง {formatBaht(fundMoney(balance))} − ยังไม่คืน {formatBaht(balance.petty_committed)}</span>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <TypeFilter types={types} value={typeCode} onChange={typeFilter.setCode} />
