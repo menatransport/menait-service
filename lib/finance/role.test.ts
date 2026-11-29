@@ -52,3 +52,14 @@ describe('บัญชี vs การเงิน แยกกัน', () => {
   test('the old finance default is untouched', () =>
     expect(financeConfig({}).deptIds).toEqual(['4', '36', '37', '6']));
 });
+
+describe('การเงินที่ตรวจเอกสารเงินสดย่อยได้ (29/11/2026 "ได้ทุกขั้น")', () => {
+  test('แพรวนภา กับ มุทิตา เป็นบัญชีด้วยโดยไม่ต้องตั้ง env และยังเป็นการเงินเหมือนเดิม', () => {
+    const cfg = accountingConfig({ TREASURY_DEPARTMENT_IDS: '4' });
+    for (const id of ['610197', '690254']) {
+      expect(isAccountingUser({ department_id: 37, employee_id: id }, cfg)).toBe(true);
+      expect(isTreasuryUser({ department_id: 37, employee_id: id }, cfg)).toBe(true);
+    }
+    expect(isAccountingUser({ department_id: 37, employee_id: '620420' }, cfg)).toBe(false);
+  });
+});

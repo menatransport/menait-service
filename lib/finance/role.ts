@@ -33,6 +33,10 @@ export function financeConfig(env: Record<string, string | undefined> = process.
   };
 }
 
+/** การเงินที่ทำงานบัญชีของเงินสดย่อยได้ด้วย (ตรวจเอกสาร ขั้น 6 + ตั้งเบิก) นอกจากทำจ่าย — ไม่ขึ้นกับ env
+ * 610197 แพรวนภา เพ็งคง (โบว์) · 690254 มุทิตา บุญครอบ (นุ๊ก) — ผู้ใช้สั่ง 29/11/2026 จาก UAT "ได้ทุกขั้น" */
+const ALWAYS_ACCOUNTING_IDS = ['610197', '690254'];
+
 export type AccountingConfig = {
   accDepts: string[]; accEmployees: string[];
   treDepts: string[]; treEmployees: string[];
@@ -46,7 +50,7 @@ export type AccountingConfig = {
 export function accountingConfig(env: Record<string, string | undefined> = process.env): AccountingConfig {
   return {
     accDepts: parseIdList(env.ACCOUNTING_DEPARTMENT_IDS),
-    accEmployees: parseIdList(env.ACCOUNTING_EMPLOYEE_IDS),
+    accEmployees: [...new Set([...ALWAYS_ACCOUNTING_IDS, ...parseIdList(env.ACCOUNTING_EMPLOYEE_IDS)])],
     treDepts: withFinanceSubDepts(parseIdList(env.TREASURY_DEPARTMENT_IDS)),
     treEmployees: parseIdList(env.TREASURY_EMPLOYEE_IDS),
   };
