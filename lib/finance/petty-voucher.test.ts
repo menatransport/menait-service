@@ -409,13 +409,13 @@ describe('ใบรับรองแทนใบเสร็จ ตรงต้
   });
 });
 
-describe('แบบฟอร์มขอใช้บริการแกร็บแท็กซี่ — ระบบพิมพ์ให้จากข้อมูลที่กรอก', () => {
+describe('แบบฟอร์มขอใช้บริการเดินทาง — ระบบพิมพ์ให้จากข้อมูลที่กรอก', () => {
   const travel = { ...claim, expense_type: 'TRAVEL', amount: 243, payee_name: 'แวน หอมทอง',
     detail: { dept: 'จัดส่ง', leg: 'ขากลับ', route_from: 'อู่ สลบ.', route_to: 'เมกาบางนา คลองตัน', reason: 'เรียกให้ ฮาเล็ง เจเอดี กลับแพลนท์' },
     items: [{ line_no: 1, event_date: '2026-09-01', ref_no: 'jzjw3v', qty: 1, rate: 243, amount: 243, remark: null }] } as unknown as PettyClaim;
   const html = travelRequestFormHtml({ claim: travel, fund, typeName: 'ค่าเดินทางคนขับ' });
   test('หัวเรื่องและเอกสารประกอบ 1', () => {
-    expect(html).toContain('แบบฟอร์มขอใช้บริการแกร็บแท็กซี่');
+    expect(html).toContain('แบบฟอร์มขอใช้บริการเดินทาง');
     expect(html).toContain('เอกสารประกอบ 1');
   });
   test('ผู้ใช้ วันที่ แผนก (ติ๊กจัดส่ง) เหตุที่ใช้', () => {
@@ -432,9 +432,22 @@ describe('แบบฟอร์มขอใช้บริการแกร็�
     expect(html).toContain('อู่ สลบ.');
     expect(html).toContain('เมกาบางนา คลองตัน');
   });
-  test('ลงนาม ผู้อนุมัติ และ ผู้ขอเบิก', () => {
+  test('ลงนาม ผู้ขอเบิก และ หัวหน้าผู้อนุมัติ', () => {
     expect(html).toContain('<th>ผู้ขอเบิก</th>');
-    expect(html).toContain('<th>ผู้อนุมัติ</th>');
+    expect(html).toContain('<th>หัวหน้าผู้อนุมัติ</th>');
+  });
+  test('1/12/2026 ผู้ขอเบิกพิมพ์เองหลังหัวหน้าอนุมัติ: ตราเวลาทั้งสองคนขึ้นบนใบ', () => {
+    const approved = { ...travel, created_by: '690001', created_by_name: 'แหวน หอมทอง', created_at: '2026-12-01T02:00:00Z',
+      head_approved_by: '600002', head_approved_by_name: 'มัณฑนา ลำแขก', head_approved_at: '2026-12-01T03:30:00Z' } as unknown as PettyClaim;
+    const out = travelRequestFormHtml({ claim: approved, fund, typeName: 'ค่าเดินทางคนขับ' });
+    expect(out).toContain('แหวน หอมทอง');
+    expect(out).toContain('มัณฑนา ลำแขก');
+    expect((out.match(/class="esign"/g) ?? []).length).toBe(2);
+  });
+  test('ใบที่ข้ามขั้นหัวหน้า ใช้เจ้าของเงินสดที่อนุมัติจ่ายแทน', () => {
+    const direct = { ...travel, created_at: '2026-12-01T02:00:00Z', head_approved_by: null,
+      approved_by: '600003', approved_by_name: 'วรรษชล อุ่ยวิรัตน์', approved_at: '2026-12-01T04:00:00Z' } as unknown as PettyClaim;
+    expect(travelRequestFormHtml({ claim: direct, fund, typeName: 'ค่าเดินทางคนขับ' })).toContain('วรรษชล อุ่ยวิรัตน์');
   });
 });
 

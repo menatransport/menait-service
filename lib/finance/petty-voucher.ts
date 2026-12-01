@@ -203,7 +203,16 @@ ${signBlock(3, 'ลงชื่อ', 'Signatures', [
   });
 }
 
-/** แบบฟอร์มขอใช้บริการแกร็บแท็กซี่ (เอกสารประกอบ 1) — พิมพ์จากข้อมูลที่กรอกในใบค่าเดินทาง ให้เซ็นแล้วแนบ */
+/** แบบฟอร์มขอใช้บริการเดินทาง (เอกสารประกอบ 1) — พิมพ์จากข้อมูลที่กรอกในใบค่าเดินทาง
+ *  ผู้ขอเบิกพิมพ์เองหลังหัวหน้าอนุมัติ: ตราเวลาผู้ขอเบิก + หัวหน้าขึ้นบนใบ (ผู้ใช้สั่ง 1/12/2026)
+ *  ชื่อเดิม "แกร็บแท็กซี่" เปลี่ยนเพราะบริการมี รถตู้ วินมอเตอร์ไซค์ รถเมล์ ค่าเชื้อเพลิง+สึกหรอ ด้วย */
+export const TRAVEL_FORM_TITLE = 'แบบฟอร์มขอใช้บริการเดินทาง';
+
+/** หัวหน้าที่อนุมัติใบนี้ · ใบที่ข้ามขั้นหัวหน้า (เจ้าของเงินสดอยู่ในสายและระดับถึง) ใช้เจ้าของเงินสดที่อนุมัติจ่ายแทน */
+function travelApprover(claim: PettyClaim): { name: string; esign: ESign | null } {
+  if (claim.head_approved_by) return { name: headName(claim), esign: headEsign(claim) };
+  return { name: approverName(claim), esign: approverEsign(claim) };
+}
 export function travelRequestFormHtml(opts: VoucherOpts): string {
   const { claim, typeName } = opts;
   const d = (claim.detail ?? {}) as Record<string, unknown>;
@@ -217,7 +226,7 @@ export function travelRequestFormHtml(opts: VoucherOpts): string {
   const depts = DEPARTMENTS.map(x => `<span class="cbi"><span class="cb${x === str('dept') ? ' checked' : ''}"></span>${esc(x)}</span>`).join('');
 
   const body = `<section class="doc-part">
-${docHead({ title: 'แบบฟอร์มขอใช้บริการแกร็บแท็กซี่', english: 'เอกสารประกอบ 1', logoUrl: opts.logoUrl,
+${docHead({ title: TRAVEL_FORM_TITLE, english: 'เอกสารประกอบ 1', logoUrl: opts.logoUrl,
     meta: [['เลขที่ใบเบิก', claim.form_id], ['วันที่', thaiDate(item?.event_date ?? claim.expense_date)]] })}
 
 ${sec(1, 'ผู้ขอใช้', 'Requester')}
@@ -231,15 +240,15 @@ ${sec(2, 'เที่ยวเดินทาง', 'Trips')}
 <tbody>${legRow('ขาไป', leg === 'ขาไป')}${legRow('ขากลับ', leg === 'ขากลับ')}</tbody></table>
 
 ${signBlock(3, 'ลงนาม', 'Signatures', [
-    { title: 'ผู้ขอเบิก', name: claim.payee_name },
-    { title: 'ผู้อนุมัติ', name: approverName(claim), esign: approverEsign(claim) },
+    { title: 'ผู้ขอเบิก', name: clerkName(claim), esign: requesterEsign(claim) },
+    { title: 'หัวหน้าผู้อนุมัติ', ...travelApprover(claim) },
   ])}
 </section>`;
 
   return wrapDocument({
-    title: `${claim.form_id} — แบบฟอร์มขอใช้บริการแกร็บแท็กซี่`,
+    title: `${claim.form_id} — ${TRAVEL_FORM_TITLE}`,
     body, extraCss: PETTY_DOC_CSS, fontCss: true,
-    footerHtml: footer(claim, 'Grab/Taxi Request Form (PC)'),
+    footerHtml: footer(claim, 'Travel Request Form (PC)'),
   });
 }
 

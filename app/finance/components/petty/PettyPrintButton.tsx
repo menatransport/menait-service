@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { PettyClaim, PettyFund, PettySpec } from '@/app/finance/types-petty';
-import { itemSummaryHtml, pettyVoucherHtml, receiptSubstituteHtml, travelRequestFormHtml } from '@/lib/finance/petty-voucher';
+import { itemSummaryHtml, pettyVoucherHtml, receiptSubstituteHtml, travelRequestFormHtml, TRAVEL_FORM_TITLE } from '@/lib/finance/petty-voucher';
 import { attachmentPagesHtml, openPrintWindow, type PrintFile } from '@/lib/finance/printShared';
 import { printUnit } from '@/lib/finance/petty-spec';
 import { showAlert } from '@/app/finance/api';
@@ -80,7 +80,7 @@ export function PettyPrintButton({ claim, fund, spec, typeName, payeePosition }:
           {prints.includes('PETTY_VOUCHER') && item('PETTY_VOUCHER', 'ใบสำคัญจ่ายเงินสดย่อย')}
           {prints.includes('RECEIPT_SUBSTITUTE') && item('RECEIPT_SUBSTITUTE', 'ใบรับรองแทนใบเสร็จรับเงิน')}
           {item('ITEM_SUMMARY', itemSummaryLabel(spec))}
-          {prints.includes('REQUEST_FORM') && item('REQUEST_FORM', 'แบบฟอร์มขอใช้บริการแกร็บแท็กซี่')}
+          {prints.includes('REQUEST_FORM') && item('REQUEST_FORM', TRAVEL_FORM_TITLE)}
           {prints.includes('DD') && (
             <span className="block px-3 py-1.5 text-left text-xs text-ink-400">
               ใบรับสินค้า (DD) — อยู่ในงานถัดไป
