@@ -25,7 +25,7 @@ import { requiredDocs } from '@/lib/finance/petty-preset';
 import { formatDate } from '@/lib/finance/status';
 import { showAlert, showSuccess } from '../../api';
 import { checkDuplicate, createClaim, getClaim, getExpenseTypes, updateClaim, getFunds, payeeMonth, previewRoute, uploadPettyFiles, type RoutePreview } from '../../petty-api';
-import { WHT_RATES, netAmount, payeeWarning, whtFromRate, whtProblem, type PayeeMonth } from '@/lib/finance/petty-wht';
+import { WHT_RATES, netAmount, payeeWarning, restoreWht, whtAmountOf, whtBaseProblem, type PayeeMonth } from '@/lib/finance/petty-wht';
 import { AddManyTrucksDialog } from '../../components/petty/AddManyTrucksDialog';
 import { AddManyRowsDialog } from '../../components/petty/AddManyRowsDialog';
 import { PAYEE_QR_FOLDER, PAYEE_QR_LABEL, PAYEE_QR_MAX } from '@/lib/finance/petty-payee-qr';
@@ -94,7 +94,10 @@ function PettyClaimForm() {
   // รหัสใบสำคัญจ่าย (ข้อ 8): ระบบเสนอจาก พจส./พจร.+ฟลีทในใบ แก้เองได้ · '' = ใช้รหัสแผนกผู้เบิก
   const [expenseCode, setExpenseCode] = useState('');
   // หัก ณ ที่จ่าย (ข้อ 12): ผู้เบิกใส่ยอดเอง ปุ่ม 1%/3% ช่วยคำนวณ · เจ้าที่จ่ายบ่อย (ข้อ 13) เตือนจากยอดเดือนนี้
-  const [wht, setWht] = useState('');
+  // ช่องนี้คือ "ยอดก่อนหัก" (ว่าง = ไม่หัก) · ยอดหัก = ยอดก่อนหัก × อัตรา · legacyWht = ยอดหักของใบเก่าที่ไม่ตรงอัตราไหน (โชว์ไว้ ไม่ให้หาย)
+  const [whtBase, setWhtBase] = useState('');
+  const [whtRate, setWhtRate] = useState<number | null>(null);
+  const [legacyWht, setLegacyWht] = useState(0);
   const [payeeInfo, setPayeeInfo] = useState<PayeeMonth | null>(null);
   const [expenseCodePicked, setExpenseCodePicked] = useState(false);
 
@@ -105,8 +108,8 @@ function PettyClaimForm() {
   const attachedCounts: Record<string, number> = { ...existingFiles };
   for (const [key, list] of Object.entries(files)) attachedCounts[key] = (attachedCounts[key] ?? 0) + list.length;
   const total = itemBased ? claimTotal(rows) : claimTotal(itemsFrom(header));
-  const whtAmount = Number(wht) || 0;
-  const whtError = whtProblem(wht, total);
+  const whtError = whtBaseProblem(whtBase, total, legacyWht > 0 ? undefined : whtRate);
+  const whtAmount = whtError ? 0 : legacyWht > 0 && !whtRate ? legacyWht : whtAmountOf(whtBase, whtRate);
   const payeeName = String(header.payee_name ?? '').trim();
   useEffect(() => {
     const month = String(header.expense_date ?? '').slice(0, 7);
@@ -165,7 +168,9 @@ function PettyClaimForm() {
         const p = editPrefill(c);
         setCostCenter(p.costCenter); setCostCenterPicked(true);
         setFundId(p.fundId);
-        setDdNo(p.ddNo); setWht(p.wht);
+        setDdNo(p.ddNo);
+        const w = restoreWht(c);
+        setWhtBase(w.base); setWhtRate(w.rate); setLegacyWht(w.legacyAmount);
         if (p.expenseCode) { setExpenseCode(p.expenseCode); setExpenseCodePicked(true); }
         setEditClaim(c);
         setTypeCode(p.typeCode);
@@ -333,7 +338,10 @@ function PettyClaimForm() {
         expense_code: expenseCode || null,
         wht_amount: whtAmount,
         wht_applicable: whtAmount > 0,
-        detail: header,
+        // เก็บค่าที่กรอกไว้ให้เปิดแก้แล้วคืนได้ · ไม่หัก = ไม่ใส่สองช่องนี้
+        detail: whtAmount > 0 && whtRate && Number(whtBase) > 0
+          ? { ...header, wht_base: Number(whtBase), wht_rate: whtRate }
+          : Object.fromEntries(Object.entries(header).filter(([k]) => k !== 'wht_base' && k !== 'wht_rate')),
       }, items);
 
       const claim = editId ? await updateClaim(editId, body) : await createClaim(body);
@@ -609,22 +617,34 @@ function PettyClaimForm() {
               <span className="mt-1 block text-xs text-ink-500">{needsDd ? 'ยอดตั้งแต่ 500 ต้องใส่ DD ก่อนส่งบัญชี กรอกตอนนี้หรือทีหลังก็ได้' : 'ยอดต่ำกว่า 500 ไม่ต้องใส่ DD'}</span>
             </label>
             <div>
-              <label htmlFor="petty-wht" className={LABEL}>หัก ณ ที่จ่าย (บาท)</label>
+              <label htmlFor="petty-wht" className={LABEL}>ยอดค่าใช้จ่ายก่อนหัก ณ ที่จ่าย (บาท)</label>
               <div className="flex items-center gap-2">
-                <input id="petty-wht" value={wht} onChange={e => setWht(e.target.value)} inputMode="decimal" placeholder="0.00"
+                <input id="petty-wht" value={whtBase} onChange={e => { setWhtBase(e.target.value); setLegacyWht(0); }} inputMode="decimal" placeholder="0.00"
                   aria-invalid={!!whtError} className={`${FIELD} min-w-0 flex-1 text-right tabular-nums`} />
-                {WHT_RATES.map(r => (
-                  <button key={r.rate} type="button" onClick={() => setWht(whtFromRate(total, r.rate).toFixed(2))} disabled={total <= 0}
-                    title={r.label}
-                    className="h-11 shrink-0 rounded-[10px] border border-[#dbe4f3] bg-white px-3 text-sm text-ink-700 hover:bg-[#f3f7fd] disabled:text-ink-300">
-                    {r.label.split(' ')[0]}
-                  </button>
-                ))}
-                {!!wht && <button type="button" onClick={() => setWht('')} className="shrink-0 text-xs text-ink-500 underline underline-offset-2">ไม่หัก</button>}
+                {WHT_RATES.map(r => {
+                  const picked = whtRate === r.rate;
+                  return (
+                    <button key={r.rate} type="button" aria-pressed={picked} title={r.label} disabled={total <= 0 && !picked}
+                      onClick={() => {
+                        setLegacyWht(0);
+                        if (picked) { setWhtRate(null); return; }
+                        setWhtRate(r.rate);
+                        if (!whtBase.trim() && total > 0) setWhtBase(total.toFixed(2));
+                      }}
+                      className={`h-11 shrink-0 rounded-[10px] border px-3 text-sm disabled:text-ink-300 ${picked ? 'border-brand-600 bg-brand-50 font-semibold text-brand-800' : 'border-[#dbe4f3] bg-white text-ink-700 hover:bg-[#f3f7fd]'}`}>
+                      {r.label.split(' ')[0]}
+                    </button>
+                  );
+                })}
+                {(!!whtBase || !!whtRate || legacyWht > 0) && <button type="button" onClick={() => { setWhtBase(''); setWhtRate(null); setLegacyWht(0); }} className="shrink-0 text-xs text-ink-500 underline underline-offset-2">ไม่หัก</button>}
               </div>
               <span className={`mt-1 block text-xs ${whtError ? 'text-rose-600' : 'text-ink-500'}`}>
-                {whtError ?? payeeNote ?? 'ไม่บังคับ · 1% ค่าขนส่ง · 3% ค่าบริการ คำนวณจากยอดรวมก่อน VAT คนจ่ายเห็นยอดโอนจริงในกล่องอนุมัติ'}
+                {whtError
+                  ?? (legacyWht > 0 && !whtRate ? `หัก ณ ที่จ่ายเดิม ${baht2(legacyWht)} บาท · โอนจริง ${baht2(netAmount(total, legacyWht))} บาท (เลือก 1% หรือ 3% ถ้าจะคิดใหม่)`
+                    : whtAmount > 0 ? `หัก ณ ที่จ่าย ${baht2(whtAmount)} บาท · โอนจริง ${baht2(netAmount(total, whtAmount))} บาท`
+                    : 'ไม่บังคับ · ใส่ยอดก่อนหัก แล้วเลือก 1% ค่าขนส่ง หรือ 3% ค่าบริการ')}
               </span>
+              {payeeNote && <span className="mt-1 block text-xs text-ink-500">{payeeNote}</span>}
             </div>
           </div>
         </StepSection>
