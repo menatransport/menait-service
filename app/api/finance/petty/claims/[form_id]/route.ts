@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { canSeeClaim, isPettyFormId } from '@/lib/finance/petty-access';
 import { beUrl, isClaimHeadOf, isRoundHeadOf, loadPettyClaimFor, loadPettyFundsHeldBy, proxy, requireUser } from '@/lib/finance/server';
+import { canUploadPettyFile } from '@/lib/finance/petty-upload';
 
 const bad = () => NextResponse.json({ error: 'หมายเลขเอกสารไม่ถูกต้อง' }, { status: 400 });
 
@@ -15,8 +16,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ form
   const held = await loadPettyFundsHeldBy(guard.user.employee_id);
   // + หัวหน้าตามสายงานของรอบที่ใบอยู่ (flow v2: อนุมัติเคลียร์ต้องเปิดดูใบได้)
   // + หัวหน้าของผู้ขอเบิก (flow v3: อนุมัติใบก่อนโอนต้องเปิดดูใบได้)
+  // + ผู้ช่วยแนบไฟล์ของกอง (PETTY_UPLOAD_HELPERS) เห็นใบได้เท่าที่ยังแนบไฟล์ได้ — ไม่งั้นเข้าช่องแนบไม่ถึง (ปุ่มอื่นไม่ได้)
   const me = guard.user.employee_id;
   if (!canSeeClaim(guard.user, loaded.claim, held)
+    && !canUploadPettyFile({ user: guard.user, claim: loaded.claim, fund: loaded.fund })
     && !(await isRoundHeadOf(me, loaded.claim.batch_id)) && !(await isClaimHeadOf(me, form_id))) {
     return NextResponse.json({ error: 'ไม่มีสิทธิ์ดูรายการนี้' }, { status: 403 });
   }

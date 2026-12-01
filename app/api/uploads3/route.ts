@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     if (fileProblem) return NextResponse.json({ error: fileProblem }, { status: 400 });
   }
 
-  // petty: แนบได้เฉพาะเจ้าหน้าที่ผู้เปิดใบ ผู้ถือกองทุนของใบนั้น และแอดมิน — ไม่ใช่ทุกคนที่ล็อกอิน
+  // petty: แนบได้เฉพาะเจ้าหน้าที่ผู้เปิดใบ ผู้ถือกองทุนของใบนั้น ผู้ช่วยแนบไฟล์ของกอง และแอดมิน — ไม่ใช่ทุกคนที่ล็อกอิน
   if (pettyTarget) {
     const loaded = await loadPettyClaimFor(form_id);
     if (!canUploadPettyFile({ user: guard.user, claim: loaded.claim, fund: loaded.fund })) {
@@ -150,7 +150,8 @@ export async function GET(req: NextRequest) {
       guard.user,
       loaded.claim as { created_by: string; fund_id: number; status: never },
       loaded.fund ? [loaded.fund] : [],
-    ) || await isRoundHeadOf(guard.user.employee_id, loaded.claim.batch_id)
+    ) || canUploadPettyFile({ user: guard.user, claim: loaded.claim, fund: loaded.fund }) // ผู้ช่วยแนบไฟล์ของกอง เห็นไฟล์ที่ตัวเองแนบได้
+      || await isRoundHeadOf(guard.user.employee_id, loaded.claim.batch_id)
       || await isClaimHeadOf(guard.user.employee_id, form_id)); // หัวหน้าของผู้ขอเบิกดูไฟล์แนบก่อนอนุมัติ (flow v3)
     if (!allowed) return NextResponse.json({ error: 'ไม่มีสิทธิ์ดูรายการนี้' }, { status: 403 });
   } else {

@@ -153,7 +153,8 @@ export async function denyUnlessAdvViewer(user: AdvUser, formId: string): Promis
 /** ใบเงินสดย่อย + กองทุนของมัน สำหรับการ์ดไฟล์แนบ · โหลดไม่ได้คืน null ทั้งคู่ (ผู้เรียก fail closed) */
 export async function loadPettyClaimFor(formId: string): Promise<{
   claim: { created_by: string; fund_id: number; status: any; expense_type?: string; batch_id?: number | null } | null;
-  fund: { id: number; holder_employee_id: string } | null;
+  /** branch_code/division_code ใช้หาผู้ช่วยแนบไฟล์รายกองทุน (PETTY_UPLOAD_HELPERS) */
+  fund: { id: number; holder_employee_id: string; branch_code?: string | null; division_code?: string | null } | null;
   /** spec ของประเภทการเบิก (max ต่อหมวดไฟล์) — null เมื่อหาไม่เจอ ผู้เรียกถือว่าไม่มีเพดาน */
   spec: { attachments?: { key: string; max?: number }[] } | null;
 }> {

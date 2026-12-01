@@ -18,21 +18,51 @@ const OPEN_FOR_FILES: PettyStatus[] = [
 ];
 
 /**
- * ใครแนบไฟล์เข้าใบเงินสดย่อยได้: เจ้าหน้าที่ผู้เปิดใบ, ผู้ถือกองทุนของใบนั้น (ต้องแนบสลิปโอน), แอดมิน
+ * ผู้ช่วยแนบไฟล์รายกองทุน — แนบ/ลบไฟล์ในใบของกองนั้นได้เท่าที่เจ้าของเงินสดแนบได้ (หมวดเดียวกัน สถานะเดียวกัน)
+ * และเปิดดูใบกับไฟล์แนบได้เท่าที่ต้องใช้แนบ · ไม่ได้สิทธิ์อนุมัติ จ่าย เคลียร์ หรือปุ่มอื่นใด (เจ้าของเงินสดยังอนุมัติเอง)
+ * key = `${branch_code}-${division_code}` ของ fin_petty_funds (แบบ CLEAR_APPROVER_OVERRIDES ใน BE petty_clear.py)
+ * กองที่ไม่อยู่ในรายการ = ไม่มีผู้ช่วย ตามเดิม
+ */
+export const PETTY_UPLOAD_HELPERS: Readonly<Record<string, readonly string[]>> = {
+  // บัญชี สระบุรี (02-A04 ศิวพร ม่วงสวย 600181 พี่ปู) — ผู้ช่วยแนบสลิปโอนให้พี่ปู (ผู้ใช้สั่ง 1/12/2026)
+  // ยังไม่ได้รหัสพนักงานผู้ช่วย: ได้แล้วใส่ในวงเล็บนี้ เช่น ['6xxxxx']
+  '02-A04': [],
+};
+
+type HelperMap = Readonly<Record<string, readonly string[]>>;
+type FundRef = { id: number; holder_employee_id: string; branch_code?: string | null; division_code?: string | null };
+
+/** ผู้ใช้คนนี้เป็นผู้ช่วยแนบไฟล์ของกองทุนที่ใบนี้อยู่ไหม — กองต้องเป็นกองของใบจริง และรู้สาขา/แผนก */
+export function isPettyUploadHelper(
+  employeeId: string | null | undefined,
+  claim: { fund_id: number } | null,
+  fund: FundRef | null,
+  helpers: HelperMap = PETTY_UPLOAD_HELPERS,
+): boolean {
+  if (!employeeId || !claim || !fund || fund.id !== claim.fund_id) return false;
+  if (!fund.branch_code || !fund.division_code) return false;
+  return (helpers[`${fund.branch_code}-${fund.division_code}`] ?? []).includes(employeeId);
+}
+
+/**
+ * ใครแนบไฟล์เข้าใบเงินสดย่อยได้: เจ้าหน้าที่ผู้เปิดใบ, ผู้ถือกองทุนของใบนั้น (ต้องแนบสลิปโอน),
+ * ผู้ช่วยแนบไฟล์ของกองนั้น (PETTY_UPLOAD_HELPERS — สิทธิ์เท่าผู้ถือกองทุนเฉพาะเรื่องแนบไฟล์), แอดมิน
  * การเป็นฝ่ายบัญชี/การเงินไม่ให้สิทธิ์แนบ เพราะหลักฐานเป็นของสองคนนั้น
  * โหลดใบไม่ได้ = ปฏิเสธ (fail closed)
  */
 export function canUploadPettyFile(opts: {
   user: { employee_id?: string | null; is_finance?: boolean | null; role?: string | null };
   claim: { created_by: string; fund_id: number; status: PettyStatus } | null;
-  fund: { id: number; holder_employee_id: string } | null;
+  fund: FundRef | null;
+  helpers?: HelperMap;
 }): boolean {
   const { user, claim, fund } = opts;
   if (!user?.employee_id || !claim) return false;
   if (!OPEN_FOR_FILES.includes(claim.status)) return false;
   if (user.role === 'a') return true;
   if (claim.created_by === user.employee_id) return true;
-  return !!fund && fund.id === claim.fund_id && fund.holder_employee_id === user.employee_id;
+  if (!!fund && fund.id === claim.fund_id && fund.holder_employee_id === user.employee_id) return true;
+  return isPettyUploadHelper(user.employee_id, claim, fund, opts.helpers);
 }
 
 /** ใบเงินสดย่อยรับแค่รูปกับ PDF — หลักฐานจริงมีแค่นั้น ไฟล์โปรแกรม/ซิปไม่ใช่หลักฐาน */

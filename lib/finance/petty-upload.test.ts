@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { canApprove } from './petty-access';
 import {
-  canUploadPettyFile, folderIsFull, isPettyFolder, PETTY_FOLDERS, PETTY_MAX_BYTES, pettyFileProblem, pettyKeyBelongsTo,
-  roundListProblem, roundUploadProblem,
+  canUploadPettyFile, folderIsFull, isPettyFolder, isPettyUploadHelper, PETTY_FOLDERS, PETTY_MAX_BYTES, PETTY_UPLOAD_HELPERS,
+  pettyFileProblem, pettyKeyBelongsTo, roundListProblem, roundUploadProblem,
 } from './petty-upload';
 
 const claim = { created_by: '55555', fund_id: 1, status: 'PENDING_APPROVAL' as const };
@@ -40,6 +41,49 @@ describe('canUploadPettyFile', () => {
       .toBe(false));
   test('no session means no', () =>
     expect(canUploadPettyFile({ user: { employee_id: null }, claim, fund })).toBe(false));
+});
+
+describe('ผู้ช่วยแนบไฟล์ของกองบัญชี สระบุรี (02-A04 พี่ปู 600181)', () => {
+  // รหัสผู้ช่วยตัวจริงยังไม่ได้ — เทสต์ใช้รหัสสมมติ 999001 ส่งแผนที่เข้าไปเอง
+  const helpers = { '02-A04': ['999001'] };
+  const saraburi = { id: 9, holder_employee_id: '600181', branch_code: '02', division_code: 'A04' };
+  const other = { id: 10, holder_employee_id: '610055', branch_code: '03', division_code: 'A04' };
+  const at = (status: string, fund_id = 9) => ({ created_by: '55555', fund_id, status }) as never;
+  const helper = { employee_id: '999001' };
+
+  test('the real list ships with the Saraburi fund and nobody in it yet', () =>
+    expect(PETTY_UPLOAD_HELPERS['02-A04']).toEqual([]));
+  test('with the default list a would-be helper gets nothing', () =>
+    expect(canUploadPettyFile({ user: helper, claim: at('APPROVED'), fund: saraburi })).toBe(false));
+  test('a listed helper may attach on that fund, wherever the holder may', () => {
+    for (const s of ['PENDING_HEAD', 'PENDING_APPROVAL', 'APPROVED', 'CLEAR_PENDING', 'AWAITING_REVIEW', 'SENT_BACK', 'TRANSFERRED'])
+      expect(canUploadPettyFile({ user: helper, claim: at(s), fund: saraburi, helpers })).toBe(true);
+  });
+  test('…and not where the holder may not (accounting passed it)', () => {
+    expect(canUploadPettyFile({ user: helper, claim: at('REVIEWED'), fund: saraburi, helpers })).toBe(false);
+    expect(canUploadPettyFile({ user: helper, claim: at('CLOSED'), fund: saraburi, helpers })).toBe(false);
+  });
+  test('not on another fund, even another accounting fund', () =>
+    expect(canUploadPettyFile({ user: helper, claim: at('APPROVED', 10), fund: other, helpers })).toBe(false));
+  test('the fund must be the claim’s own fund', () =>
+    expect(canUploadPettyFile({ user: helper, claim: at('APPROVED', 10), fund: saraburi, helpers })).toBe(false));
+  test('a fund without branch/division (old loader shape) gives no helper right', () =>
+    expect(canUploadPettyFile({ user: helper, claim: at('APPROVED'), fund: { id: 9, holder_employee_id: '600181' }, helpers }))
+      .toBe(false));
+  test('someone not on the list is still a stranger', () =>
+    expect(canUploadPettyFile({ user: { employee_id: '999002' }, claim: at('APPROVED'), fund: saraburi, helpers })).toBe(false));
+  test('the holder and the clerk keep their rights', () => {
+    expect(canUploadPettyFile({ user: { employee_id: '600181' }, claim: at('APPROVED'), fund: saraburi, helpers })).toBe(true);
+    expect(canUploadPettyFile({ user: { employee_id: '55555' }, claim: at('APPROVED'), fund: saraburi, helpers })).toBe(true);
+  });
+  test('attaching is all — the helper still cannot approve or pay', () =>
+    expect(canApprove(helper, saraburi)).toBe(false));
+  test('isPettyUploadHelper fails closed on missing pieces', () => {
+    expect(isPettyUploadHelper('999001', at('APPROVED'), saraburi, helpers)).toBe(true);
+    expect(isPettyUploadHelper(null, at('APPROVED'), saraburi, helpers)).toBe(false);
+    expect(isPettyUploadHelper('999001', null, saraburi, helpers)).toBe(false);
+    expect(isPettyUploadHelper('999001', at('APPROVED'), null, helpers)).toBe(false);
+  });
 });
 
 describe('หมวดใบรับรองแทนใบเสร็จ (ค่าใช้จ่ายทั่วไป บิลสำเนา)', () => {
