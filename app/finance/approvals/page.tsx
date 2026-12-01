@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BadgeCheck, Check, CheckCircle2, Clock, Info, X, XCircle } from 'lucide-react';
+import { BadgeCheck, Check, CheckCircle2, Clock, Info, Undo2, X, XCircle } from 'lucide-react';
 import { MascotLoader } from '@/components/loading';
 import { PaginationControls } from '@/components/pagination-controls';
 import { Mascot } from '@/components/mascot';
@@ -10,14 +10,27 @@ import { useSessionContext } from '@/app/context/SessionContext';
 import type { FormValue } from '@/app/mytickets/[id]/types';
 import { formatBaht, formatDate } from '@/lib/finance/status';
 import { stepBadge } from '@/lib/finance/approvalSteps';
-import { fetchJson, showAlert, showConfirm } from '../api';
+import { fetchJson, putAction, showAlert, showConfirm } from '../api';
 import type { PendingApprovalItem } from '../types';
 import { AttachmentPanel } from '../components/AttachmentPanel';
 import { ClearApprovalQueue } from '../components/ClearApprovalQueue';
 import { useClearPendingItems } from '../useClearApprovals';
 import { Field, FinanceHeading, FinanceShell, Panel } from '../components/FinanceShell';
+import { AdvanceListView, type AdvanceListTab } from '../components/AdvanceListView';
+import { AdvanceSheet } from '../components/AdvanceSheet';
 
-type ApvView = 'pending' | 'clear' | 'history';
+type ApvView = 'pending' | 'clear' | 'history' | 'team';
+
+// ใบของคนที่ผู้อนุมัติมีสิทธิ์อนุมัติ ทุกสถานะ (ผู้ใช้สั่ง 01/12/2026)
+const TEAM_TABS: AdvanceListTab[] = [
+  { key: 'all', label: 'ทั้งหมด' },
+  { key: 'pending', label: 'รออนุมัติ', status: ['PENDING_APPROVAL'] },
+  { key: 'returned', label: 'รอผู้เบิกแก้', status: ['RETURNED'] },
+  { key: 'pay', label: 'รอจ่าย', status: ['AWAITING_VOUCHER', 'AWAITING_PAYMENT'] },
+  { key: 'clear', label: 'รอเคลียร์', status: ['AWAITING_CLEARING', 'SENT_BACK', 'CLEARING_APPROVAL'] },
+  { key: 'review', label: 'รอบัญชีตรวจ', status: ['AWAITING_REVIEW'] },
+  { key: 'closed', label: 'ปิด/ไม่อนุมัติ', status: ['CLOSED', 'REJECTED'] },
+];
 const HISTORY_PAGE_SIZE = 20;
 
 type ApprovalListItem = {
@@ -161,9 +174,11 @@ function ApprovalCard({
 }
 
 function PendingCard({
-  item, processing, highlight = false, onApprove, onReject,
+  item, processing, highlight = false, onApprove, onReject, onSendBack,
 }: {
   item: PendingApprovalItem; processing: boolean; highlight?: boolean; onApprove: () => void; onReject: () => void;
+  /** ตีกลับให้ผู้เบิกแก้ ใช้เลขเดิม (01/12/2026) */
+  onSendBack: () => void;
 }) {
   const { requester, request, tier } = item;
   const badge = stepBadge(item.step, item.total_steps);
@@ -198,7 +213,16 @@ function PendingCard({
         {item.tab === 'delegable' && (
           <p className="mb-2 flex items-center gap-1.5 text-xs text-gray-500"><Info className="h-3.5 w-3.5 text-brand-600" /> อนุมัติแทนได้ — มีผู้มีสิทธิ์ระดับ {item.step_required_level ?? tier.required_level}+ ที่ใกล้กว่า</p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            disabled={processing}
+            onClick={onSendBack}
+            title="ใบกลับไปให้ผู้เบิกแก้ ใช้เลขเดิม แก้แล้วส่งใหม่"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
+          >
+            <Undo2 className="h-4 w-4" /> ตีกลับให้แก้ไข
+          </button>
           <button
             type="button"
             disabled={processing}
@@ -253,11 +277,15 @@ function FinanceApprovals() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyTotal, setHistoryTotal] = useState(0);
   const loadSeq = useRef(0);
+  const [teamTab, setTeamTab] = useState('all');
+  const [teamKey, setTeamKey] = useState(0);
+  const [teamFormId, setTeamFormId] = useState<string | null>(null);
+  const [teamSheetOpen, setTeamSheetOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!user?.employee_id) return;
     const seq = ++loadSeq.current; // a slow older page must not overwrite a newer one
-    if (apvView === 'clear') { setLoading(false); return; } // แท็บเคลียร์โหลดเอง (useClearPendingItems)
+    if (apvView === 'clear' || apvView === 'team') { setLoading(false); return; } // สองแท็บนี้โหลดเอง
     setLoading(true);
     setError('');
     try {
@@ -402,6 +430,29 @@ function FinanceApprovals() {
     await submitAction(item, (result.value ?? '').trim(), 'reject');
   }, [submitAction]);
 
+  const handleSendBack = useCallback(async (item: { form_id: string }) => {
+    const result: any = await showConfirm({
+      title: 'ตีกลับให้ผู้เบิกแก้?',
+      text: `${item.form_id} จะกลับไปที่ผู้เบิก แก้แล้วส่งใหม่ได้เลย ไม่ต้องเปิดใบใหม่`,
+      input: 'textarea',
+      inputPlaceholder: 'ให้แก้อะไร',
+      inputAttributes: { maxlength: '1000' },
+      inputValidator: (value: string) => (!value || !value.trim() ? 'บอกผู้เบิกหน่อยว่าให้แก้อะไร' : undefined),
+      confirmButtonText: 'ตีกลับ',
+    });
+    if (!result?.isConfirmed) return;
+    setProcessingId(item.form_id);
+    try {
+      await putAction(item.form_id, 'approver-return', { remark: String(result.value ?? '').trim() });
+      await showAlert({ icon: 'success', title: 'ตีกลับให้ผู้เบิกแล้ว' });
+      load();
+    } catch (err) {
+      showAlert({ icon: 'error', title: 'ตีกลับไม่สำเร็จ', text: (err as Error).message });
+    } finally {
+      setProcessingId(null);
+    }
+  }, [load]);
+
   return (
     <FinanceShell title="อนุมัติเบิกเงิน Advance">
       <FinanceHeading
@@ -410,7 +461,7 @@ function FinanceApprovals() {
         caption="อนุมัติตามวงเงินในตารางอำนาจอนุมัติ ข้อ 6"
         actions={
           <div role="tablist" aria-label="มุมมองรายการ" className="v2-glass inline-flex max-w-full overflow-x-auto rounded-full p-1">
-            {([['pending', 'รออนุมัติ'], ['clear', `รออนุมัติเคลียร์${clearItems?.length ? ` (${clearItems.length})` : ''}`], ['history', 'อนุมัติ/ไม่อนุมัติแล้ว']] as const).map(([value, label]) => (
+            {([['pending', 'รออนุมัติ'], ['clear', `รออนุมัติเคลียร์${clearItems?.length ? ` (${clearItems.length})` : ''}`], ['history', 'อนุมัติ/ไม่อนุมัติแล้ว'], ['team', 'ทั้งหมดในสาย']] as const).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
@@ -433,6 +484,20 @@ function FinanceApprovals() {
           </button>
         </div>
       )}
+      {apvView === 'team' ? (
+        <>
+          <AdvanceListView
+            mode="team"
+            tabs={TEAM_TABS}
+            activeTab={teamTab}
+            onTabChange={setTeamTab}
+            onOpen={item => { setTeamFormId(item.form_id); setTeamSheetOpen(true); }}
+            refreshKey={teamKey}
+            exportFileBase="team-advance"
+          />
+          <AdvanceSheet mode="mine" formId={teamFormId} isOpen={teamSheetOpen} onClose={() => setTeamSheetOpen(false)} onChanged={() => { setTeamKey(k => k + 1); load(); }} />
+        </>
+      ) : (
       <Panel title={apvView === 'pending' ? 'รายการรออนุมัติ' : apvView === 'clear' ? 'ใบเคลียร์รออนุมัติ' : 'รายการอนุมัติ/ไม่อนุมัติแล้ว'}>
         {apvView === 'clear' ? (
           <ClearApprovalQueue items={clearItems} doc={tabParam === 'clear' ? doc : null} onChanged={refreshClear} onNotice={setNotice} />
@@ -470,6 +535,7 @@ function FinanceApprovals() {
                         highlight={!!doc && item.form_id === doc}
                         onApprove={() => handleApprove(item)}
                         onReject={() => handleReject(item)}
+                        onSendBack={() => handleSendBack(item)}
                       />
                     ))}
                   </div>
@@ -501,6 +567,7 @@ function FinanceApprovals() {
           </div>
         )}
       </Panel>
+      )}
     </FinanceShell>
   );
 }

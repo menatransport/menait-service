@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Calendar, FileSpreadsheet, FileText, Filter, Search
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MonthRangeFilter, currentMonth, shiftMonths } from '@/components/month-range-filter';
 import { PaginationControls } from '@/components/pagination-controls';
-import { EXPORT_COLUMNS, exportAdvancesXlsx, type ExportColumn } from '@/lib/finance/export';
+import { EXPORT_COLUMNS, exportAdvancesXlsx, exportPersonalXlsx, splitSettle, type ExportColumn } from '@/lib/finance/export';
 import { bankLabel, formatAccountNo } from '@/lib/finance/bank';
 import {
   ADVANCE_PAGE_SIZE, buildAdvanceQuery, fetchAllAdvances, tabCount, totalPages,
@@ -29,6 +29,16 @@ function settleText(amount: number | null | undefined): string | null {
   return `${settleLabel(amount)} ${formatBaht(Math.abs(amount))} บาท`;
 }
 const settleTone = (amount: number | null | undefined) => (amount !== null && amount !== undefined && amount < 0 ? 'text-orange-700' : 'text-brand-700');
+
+/** ฝั่งผู้เบิก/ผู้อนุมัติ พูดจากมุมผู้เบิก: "ต้องคืนบริษัท 500.00" / "ต้องเบิกเพิ่ม 450.00" (ยังไม่เคลียร์ = '-') */
+function PersonalSettle({ amount }: { amount: number | null | undefined }) {
+  const { extra, refund } = splitSettle(amount);
+  if (extra === null) return <span className="text-gray-400">-</span>;
+  if (extra > 0) return <span className="font-medium text-orange-700">เบิกเพิ่ม {formatBaht(extra)}</span>;
+  if (refund) return <span className="font-medium text-brand-700">คืนบริษัท {formatBaht(refund)}</span>;
+  return <span className="text-gray-600">พอดี</span>;
+}
+const actualText = (it: AdvanceItem) => (it.fin?.amount_actual === null || it.fin?.amount_actual === undefined ? '-' : formatBaht(it.fin.amount_actual));
 
 // ตารางฝ่ายการเงินใช้คอลัมน์ชุดเดียวกับ Excel (EXPORT_COLUMNS) ทั้งชื่อและลำดับ — เพิ่มคอลัมน์ที่ export แล้ว TypeScript จะบังคับให้มีช่องตรงนี้ด้วย
 const MONEY_COLS = new Set<ExportColumn>(['ยอดเงิน', 'ยอดใช้จริง', 'ยอดเงินโอนคืนบริษัท']);
@@ -85,7 +95,8 @@ export function AdvanceListView({
   onSummary,
   onScopeChange,
 }: {
-  mode: 'finance' | 'mine';
+  /** team = ผู้อนุมัติดูใบของคนที่ตัวเองมีสิทธิ์อนุมัติ ทุกสถานะ (01/12/2026) */
+  mode: 'finance' | 'mine' | 'team';
   tabs: AdvanceListTab[];
   activeTab: string;
   onTabChange: (key: string) => void;
@@ -144,7 +155,7 @@ export function AdvanceListView({
   const setCurrentPage = useCallback((page: number) => setPageState({ key: filterKey, page }), [filterKey]);
 
   const listUrl = useCallback(
-    (query: string) => `/api/finance/advances?${mode === 'mine' ? 'mine=1&' : ''}${query}`,
+    (query: string) => `/api/finance/advances?${mode === 'mine' ? 'mine=1&' : mode === 'team' ? 'team=1&' : ''}${query}`,
     [mode],
   );
 
@@ -188,7 +199,9 @@ export function AdvanceListView({
     setExporting(true);
     try {
       const all = await fetchAllAdvances(q => fetchJson<AdvancePage>(listUrl(q)), scope, activeTabDef);
-      exportAdvancesXlsx(all, `${exportFileBase}-${activeTab}-${todayBkk()}.xlsx`);
+      const fileName = `${exportFileBase}-${activeTab}-${todayBkk()}.xlsx`;
+      if (mode === 'finance') await exportAdvancesXlsx(all, fileName);
+      else await exportPersonalXlsx(all, fileName, mode === 'team');
     } catch (err) {
       showAlert({ icon: 'error', title: 'ส่งออก Excel ไม่สำเร็จ', text: (err as Error).message });
     } finally {
@@ -394,7 +407,7 @@ export function AdvanceListView({
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-brand-600 font-medium">{item.form_id}</p>
                       <p className="font-semibold text-gray-800 text-sm truncate">{item.fin?.purpose ?? item.request.purpose ?? '-'}</p>
-                      {mode === 'finance' && (
+                      {mode !== 'mine' && (
                         <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
                           <User size={11} /> {item.requester.name ?? item.requester.employee_id}
                         </p>
@@ -411,6 +424,11 @@ export function AdvanceListView({
                         <p className="text-xs text-gray-500 mt-0.5">
                           วันที่โอนเงินคืนบริษัท: {formatDate(item.fin?.settle_date)}
                           {settleText(item.fin?.settle_amount) && <span className={`ml-1 font-medium ${settleTone(item.fin?.settle_amount)}`}>· {settleText(item.fin?.settle_amount)}</span>}
+                        </p>
+                      )}
+                      {mode !== 'finance' && item.fin?.amount_actual !== null && item.fin?.amount_actual !== undefined && (
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          ใช้จริง {actualText(item)} · <PersonalSettle amount={item.fin?.settle_amount} />
                         </p>
                       )}
                     </div>
@@ -439,11 +457,14 @@ export function AdvanceListView({
                 ) : (
                   <>
                     <th className={TH}>เลขที่คำขอเบิกเงิน</th>
+                    <th className={TH}>สถานะ</th>
+                    {mode === 'team' && <th className={TH}>ผู้เบิก</th>}
                     <th className={TH}>วัตถุประสงค์</th>
                     <th className={`${TH} text-right`}>ยอดเงิน</th>
+                    <th className={`${TH} text-right`}>ยอดใช้จริง</th>
+                    <th className={TH}>เบิกเพิ่ม / คืนบริษัท</th>
                     <th className={TH}>วันที่ใช้เงิน</th>
                     <th className={TH}>กำหนดการเคลียร์</th>
-                    <th className={TH}>สถานะ</th>
                   </>
                 )}
               </tr>
@@ -451,7 +472,7 @@ export function AdvanceListView({
             <tbody className="divide-y divide-gray-100">
               {!loading && paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={mode === 'finance' ? EXPORT_COLUMNS.length : 6} className="px-6 py-16 text-center text-gray-500">
+                  <td colSpan={mode === 'finance' ? EXPORT_COLUMNS.length : mode === 'team' ? 9 : 8} className="px-6 py-16 text-center text-gray-500">
                     <FileText size={56} className="mx-auto mb-4 text-gray-300" />
                     <p className="text-lg">ไม่มีรายการ</p>
                   </td>
@@ -471,11 +492,19 @@ export function AdvanceListView({
                   ) : (
                     <>
                       <td className={`${TD} font-medium text-brand-800`}>{item.form_id}</td>
+                      <td className={TD}><StatusBadge status={item.status} overdue={item.overdue} /></td>
+                      {mode === 'team' && (
+                        <td className={TD}>
+                          <div>{item.requester.name ?? item.requester.employee_id}</div>
+                          {item.requester.department && <div className="text-xs text-gray-500">{item.requester.department}</div>}
+                        </td>
+                      )}
                       <td className={`${TD} max-w-xs truncate`}>{item.fin?.purpose ?? item.request.purpose ?? '-'}</td>
                       <td className={`${TD} text-right`}>{formatBaht(item.fin?.amount_paid ?? item.request.amount)}</td>
+                      <td className={`${TD} text-right tabular-nums`}>{actualText(item)}</td>
+                      <td className={TD}><PersonalSettle amount={item.fin?.settle_amount} /></td>
                       <td className={TD}>{formatDate(item.request.use_date)}</td>
                       <td className={TD}>{formatDate(item.fin?.clear_due_date)}</td>
-                      <td className={TD}><StatusBadge status={item.status} overdue={item.overdue} /></td>
                     </>
                   )}
                 </tr>

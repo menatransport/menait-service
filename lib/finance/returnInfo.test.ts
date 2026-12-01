@@ -18,3 +18,17 @@ describe('latestReturnRemark', () => {
       { action: 'RETURN', remark: 'b', created_at: null },
     ])).toBe('b'));
 });
+
+describe('ส่งกลับให้ผู้เบิกจากหลายทาง (01/12/2026)', () => {
+  const { returnBannerTitle } = require('./returnInfo');
+  test('ดึงกลับเอง / ผู้อนุมัติตีกลับ ก็นับเป็นเหตุผลล่าสุด', () => {
+    const logs = [
+      { action: 'RETURN', remark: 'บัญชี', created_at: '2026-12-01T01:00:00' },
+      { action: 'APPROVER_RETURN', remark: 'แนบใบเสนอราคา', created_at: '2026-12-01T02:00:00', action_by_name: 'หัวหน้า ก' },
+    ];
+    expect(latestReturnRemark(logs)).toBe('แนบใบเสนอราคา');
+    expect(returnBannerTitle(logs)).toBe('ผู้อนุมัติตีกลับให้แก้ไข (หัวหน้า ก)');
+    expect(returnBannerTitle([{ action: 'WITHDRAW', remark: null, created_at: null }])).toBe('ดึงกลับมาแก้ไข');
+    expect(returnBannerTitle([{ action: 'RETURN', remark: 'x', created_at: null }])).toBe('บัญชีตีกลับให้แก้ไข');
+  });
+});

@@ -118,7 +118,8 @@ function cachedList(url: string): Promise<unknown | null> {
  * Who may see an ADV (its values, logs and attachments): Finance; the requester; an approver of the current
  * round (approval.step_approvals); anyone whose ADV approval queue or clearing-approval queue holds it now; and anyone who approved or
  * rejected it before (the detail's approval_logs carry only actor_name, so past actors are matched by id
- * through /forms/approval-history instead). Fails closed on any BE error.
+ * through /forms/approval-history instead); and an approver who may approve some step of it (team-access).
+ * Fails closed on any BE error.
  */
 export async function canViewAdv(user: AdvUser, formId: string): Promise<boolean> {
   if (!user?.employee_id || typeof formId !== 'string' || !FORM_ID_PATTERN.test(formId)) return false;
@@ -132,7 +133,10 @@ export async function canViewAdv(user: AdvUser, formId: string): Promise<boolean
   const clearQueue = await cachedList(beUrl('/finance/clear-approvals/pending', { employee_id: user.employee_id }));
   if (listHasForm(clearQueue, formId)) return true;
   const history = await cachedList(beUrl('/forms/approval-history', { employee_id: user.employee_id }));
-  return listHasForm(history, formId);
+  if (listHasForm(history, formId)) return true;
+  // ผู้อนุมัติดูใบของคนที่ตัวเองมีสิทธิ์อนุมัติได้ทุกสถานะ (01/12/2026) — กติกาเดียวกับแท็บ "ทั้งหมดในสาย"
+  const team = await beJsonOrNull(beUrl(`/finance/advances/${encodeURIComponent(formId)}/team-access`, { employee_id: user.employee_id }));
+  return (team as { allowed?: unknown } | null)?.allowed === true;
 }
 
 /** The requester of the ADV (BE detail). Fails closed on any BE error. */

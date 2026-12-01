@@ -32,7 +32,8 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   const { form_id } = await params;
   const { action, ...fields } = await req.json();
   // ด่านอนุมัติการเคลียร์: คนอนุมัติคือหัวหน้า/ผู้มีอำนาจ ไม่ใช่ฝ่ายการเงิน BE เป็นคนตรวจอำนาจจริง
-  const OWNER_OR_APPROVER = new Set(['clear', 'resubmit', 'clear-approve', 'clear-reject']);
+  // withdraw = ผู้เบิกดึงกลับมาแก้ · approver-return = ผู้อนุมัติตีกลับให้แก้ (01/12/2026) — BE ตรวจว่าเป็นเจ้าของ/มีสิทธิ์จริง
+  const OWNER_OR_APPROVER = new Set(['clear', 'resubmit', 'clear-approve', 'clear-reject', 'withdraw', 'approver-return']);
   if (!OWNER_OR_APPROVER.has(action) && !FINANCE_ACTIONS.has(action)) {
     return NextResponse.json({ error: 'action ไม่ถูกต้อง' }, { status: 400 });
   }

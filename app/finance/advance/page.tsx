@@ -61,6 +61,7 @@ export default function MyAdvancesPage() {
         onOpen={handleOpen}
         refreshKey={refreshKey}
         onSummary={setSummary}
+        exportFileBase="my-advance"
       />
 
       <AdvanceSheet mode="mine" formId={openFormId} isOpen={sheetOpen} onClose={handleClose} onChanged={handleChanged} />

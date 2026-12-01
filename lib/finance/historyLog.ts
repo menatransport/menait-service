@@ -57,8 +57,10 @@ function visibleChanges(changes: FinLog['changes']): FinLog['changes'] {
  */
 export function fullHistory(approvalLogs: ApprovalLog[], finLogs: FinLog[], clearLogs: ClearLog[] | undefined): HistoryRow[] {
   const hasFinResubmit = finLogs.some(l => l.action === 'RESUBMIT');
+  // เครื่องหมาย RETURNED ฝั่งอนุมัติซ้ำกับ RETURN / WITHDRAW / APPROVER_RETURN ฝั่งการเงิน (ตัวหลังบอกว่าใครส่งกลับ)
+  const hasFinReturn = finLogs.some(l => l.action === 'RETURN' || l.action === 'WITHDRAW' || l.action === 'APPROVER_RETURN');
   const approvals: HistoryRow[] = approvalLogs
-    .filter(l => !(hasFinResubmit && l.action === 'RESUBMITTED'))
+    .filter(l => !(hasFinResubmit && l.action === 'RESUBMITTED') && !(hasFinReturn && l.action === 'RETURNED'))
     .map((l, i) => ({ key: `a-${i}`, action: l.action, label: LOG_ACTION_LABELS[l.action] ?? l.action,
       actor: l.actor_name, at: l.action_at, remark: l.remark, changes: null }));
   const fin = financeHistory(finLogs, clearLogs).map(r => ({ ...r, changes: visibleChanges(r.changes) }));
