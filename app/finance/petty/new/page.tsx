@@ -307,7 +307,8 @@ function PettyClaimForm() {
         ['เลข DD', ddNo.trim() || 'กรอกทีหลัง'],
         ['ส่งไปที่', routeHint(route)],
       ],
-      warning: [soft.length ? `มี ${soft.length} แถวที่อาจซ้ำ — ผู้อนุมัติจะเห็นคำเตือนนี้` : '', whtAmount > 0 ? '' : (payeeNote ?? '')].filter(Boolean).join(' · ') || null,
+      // หัก ณ ที่จ่ายไม่บังคับเสมอ (1/12/2026) — ไม่เตือนเรื่องเจ้าที่จ่ายเกิน 1,000 ในกล่องยืนยัน
+      warning: soft.length ? `มี ${soft.length} แถวที่อาจซ้ำ — ผู้อนุมัติจะเห็นคำเตือนนี้` : null,
       confirmButtonText: 'ส่งให้ผู้อนุมัติ',
       cancelButtonText: 'กลับไปแก้ไข',
     });
@@ -600,7 +601,7 @@ function PettyClaimForm() {
           </div>
         </StepSection>
 
-        <StepSection index={next()} label="DD และหัก ณ ที่จ่าย" optional done={!whtError && !needsDd && !(payeeNote && whtAmount <= 0)}>
+        <StepSection index={next()} label="DD และหัก ณ ที่จ่าย" optional done={!whtError && !needsDd}>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className={LABEL}>เลขที่ใบรับสินค้า (DD)</span>
@@ -621,8 +622,8 @@ function PettyClaimForm() {
                 ))}
                 {!!wht && <button type="button" onClick={() => setWht('')} className="shrink-0 text-xs text-ink-500 underline underline-offset-2">ไม่หัก</button>}
               </div>
-              <span className={`mt-1 block text-xs ${whtError ? 'text-rose-600' : payeeNote && whtAmount <= 0 ? 'text-sun-700' : 'text-ink-500'}`}>
-                {whtError ?? payeeNote ?? '1% ค่าขนส่ง · 3% ค่าบริการ คำนวณจากยอดรวมก่อน VAT คนจ่ายเห็นยอดโอนจริงในกล่องอนุมัติ'}
+              <span className={`mt-1 block text-xs ${whtError ? 'text-rose-600' : 'text-ink-500'}`}>
+                {whtError ?? payeeNote ?? 'ไม่บังคับ · 1% ค่าขนส่ง · 3% ค่าบริการ คำนวณจากยอดรวมก่อน VAT คนจ่ายเห็นยอดโอนจริงในกล่องอนุมัติ'}
               </span>
             </div>
           </div>

@@ -2,7 +2,8 @@ import { round2 } from '@/lib/finance/status';
 
 /**
  * หัก ณ ที่จ่าย (ผู้ใช้สั่ง 7/11/2026 ข้อ 12–13): ผู้เบิกใส่ยอดหักเองเป็นหลัก มีปุ่มช่วย 1% / 3% · ยอดโอนจริง = ยอดใบ − ยอดหัก
- * เจ้าเดียวกันจ่ายรวมเกิน 1,000 บาท/เดือน → เตือนว่าควรหัก (BE WHT_MONTH_THRESHOLD ตัวเลขเดียวกัน)
+ * เจ้าเดียวกันจ่ายรวมเกิน 1,000 บาท/เดือน → แค่บอกให้รู้ ไม่บังคับหัก (ผู้ใช้สั่ง 1/12/2026 "ทำเป็น optional เสมอ")
+ * (BE WHT_MONTH_THRESHOLD ตัวเลขเดียวกัน)
  */
 export const WHT_RATES = [{ rate: 0.01, label: '1% ค่าขนส่ง' }, { rate: 0.03, label: '3% ค่าบริการ' }] as const;
 export const WHT_MONTH_THRESHOLD = 1000;
@@ -23,13 +24,13 @@ export function whtProblem(raw: string | number | null | undefined, amount: numb
 
 export type PayeeMonth = { payee_name: string; month: string; total: number; count: number; threshold: number };
 
-/** ข้อความเตือนเจ้าที่จ่ายบ่อย: รวมใบนี้แล้วเกินเกณฑ์ และยังไม่ได้ใส่ยอดหัก */
+/** ข้อความบอกเจ้าที่จ่ายบ่อย: รวมใบนี้แล้วเกินเกณฑ์ · ข้อมูลเฉย ๆ ไม่บล็อกและไม่นับว่ากรอกไม่ครบ */
 export function payeeWarning(info: PayeeMonth | null | undefined, thisAmount: number, wht: number): string | null {
   if (!info) return null;
   const total = round2(info.total + thisAmount);
   if (total <= info.threshold) return null;
   const base = `เจ้านี้เดือนนี้จ่ายไปแล้ว ${money(info.total)} บาท (${info.count} ใบ) รวมใบนี้ ${money(total)} เกิน ${money(info.threshold)}`;
-  return wht > 0 ? `${base} · ใส่หัก ณ ที่จ่ายไว้แล้ว` : `${base} ควรหัก ณ ที่จ่าย`;
+  return wht > 0 ? `${base} · ใส่หัก ณ ที่จ่ายไว้แล้ว` : `${base} จะหัก ณ ที่จ่ายหรือไม่ก็ได้`;
 }
 
 const money = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

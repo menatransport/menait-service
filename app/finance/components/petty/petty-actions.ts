@@ -9,8 +9,7 @@ import { bangkokDate } from '@/lib/finance/petty-doc';
 import { transferCalc } from '@/lib/finance/petty-transfer';
 import { pettyFileProblem } from '@/lib/finance/petty-upload';
 import { showAlert } from '../../api';
-import { countAttachments, getBalance, payeeMonth, postAction, uploadPettyFiles, type PettyAction } from '../../petty-api';
-import { payeeWarning } from '@/lib/finance/petty-wht';
+import { countAttachments, getBalance, postAction, uploadPettyFiles, type PettyAction } from '../../petty-api';
 import { pettyConfirm, pettyReview } from './petty-confirm';
 
 type Prompt = { isConfirmed?: boolean; value?: string };
@@ -26,11 +25,10 @@ export type PettyActionDeps = {
   /** อัปโหลดสลิปโอนจากกล่องอนุมัติจ่าย (ไม่ส่งมา = ตัวจริง) */
   upload?: typeof uploadPettyFiles;
   /** ยอดเดือนนี้ของผู้รับเงิน — เตือนควรหัก ณ ที่จ่าย (ข้อ 13) · ไม่ส่งมา = ไม่เตือน */
-  payeeMonth?: typeof payeeMonth;
   /** ไฟล์แนบของใบ — โชว์รูป QR ผู้รับเงินในกล่องอนุมัติจ่าย · ไม่ส่งมา = ไม่โชว์ */
   listFiles?: typeof listClaimFiles;
 };
-const LIVE: PettyActionDeps = { confirm: pettyConfirm, alert: showAlert, post: postAction, countAttachments, getBalance, upload: uploadPettyFiles, payeeMonth, listFiles: listClaimFiles };
+const LIVE: PettyActionDeps = { confirm: pettyConfirm, alert: showAlert, post: postAction, countAttachments, getBalance, upload: uploadPettyFiles, listFiles: listClaimFiles };
 
 /** หมวดไฟล์สลิปโอนของเจ้าของเงินสด (ตรงกับ isHolderAttachment ใน petty-spec) */
 const SLIP_FOLDER = 'transfer';
@@ -54,21 +52,17 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
   if (action === 'approve') {
     // อนุมัติ = จ่ายเงินในจังหวะเดียวกัน: กล่องเดียวถามวันที่จ่าย + แนบสลิปโอน แล้วกดยืนยันทีเดียว (ผู้ใช้สั่ง 5/11/2026
     // "แนบสลิปและอนุมัติทำเป็นขั้นตอนเดียวกัน") · แนบไว้ก่อนจากการ์ดก็ได้ กล่องจะบอกว่ามีแล้วกี่ไฟล์
-    const [counts, balance, payeeInfo, claimFiles] = await Promise.all([
+    // หัก ณ ที่จ่ายไม่บังคับเสมอ (ผู้ใช้สั่ง 1/12/2026) — กล่องอนุมัติไม่เตือนเรื่องเจ้าที่จ่ายเกิน 1,000/เดือนแล้ว
+    const [counts, balance, claimFiles] = await Promise.all([
       countAttachments(claim.form_id), getBalance(claim.fund_id).catch(() => null),
-      claim.payee_name && deps.payeeMonth
-        ? deps.payeeMonth(claim.payee_name, claim.expense_date.slice(0, 7), claim.id).catch(() => null) : Promise.resolve(null),
       deps.listFiles ? deps.listFiles(claim.form_id).catch(() => []) : Promise.resolve([]),
     ]);
-    const payeeNote = payeeWarning(payeeInfo, claim.amount, claim.wht_amount ?? 0);
     const slips = counts[SLIP_FOLDER] ?? 0;
     const ids = approveFormIds(claim.form_id);
     // ใบมี พจร. ไม่ถามเลขรับสภาพหนี้ตรงนี้แล้ว — เจ้าของเงินสดใส่หลังโอนเงิน (action debt-doc) ก่อนติ๊กเข้ารอบ (ผู้ใช้สั่ง 29/10/2026)
     // หน้าตาเดียวกับกล่อง "ยืนยันอนุมัติคำขอเบิกเงิน Advance" (หัวเรื่อง + ฟอร์ม + ยืนยัน/ยกเลิก) แล้วเติมตัวเลขของเงินสดย่อย
     const res = await showConfirm({ title: 'ยืนยันอนุมัติจ่ายเงินสดย่อย',
-      html: approveDialogHtml(claim, balance) + (payeeNote && !(claim.wht_amount && claim.wht_amount > 0)
-        ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7ed;color:#9a3412;font-size:12px;text-align:left">${escapeHtml(payeeNote)} · เจ้าหน้าที่แก้ยอดหักในใบได้ก่อนคุณอนุมัติ</div>` : '')
-        + payeeQrHtml(claimFiles) + approveFormHtml(ids, slips),
+      html: approveDialogHtml(claim, balance) + payeeQrHtml(claimFiles) + approveFormHtml(ids, slips),
       focusConfirm: false, didOpen: () => bindSlipPicker(ids),
       preConfirm: () => readApproveForm(ids, slips) }) as { isConfirmed?: boolean; value?: ApproveFormValue | string };
     if (!res?.isConfirmed) return false;
