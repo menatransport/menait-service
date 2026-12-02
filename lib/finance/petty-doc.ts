@@ -18,6 +18,8 @@ table.items td.sub { background: var(--mint); font-weight: 600; }
 table.items td.sub.a { text-align: right; }
 table.items td.nw { white-space: nowrap; }
 .kv { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; row-gap: 5px; }
+/* ใบสรุปรายการแบบหัวใบ (ค่าเดินทางคนขับ ฯลฯ): เหตุที่ใช้/หมายเหตุยาว ขึ้นบรรทัดใหม่ ไม่ตัดเป็น … (ผู้ใช้ขอ 2/12/2026) */
+.kv .f .v { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.4; }
 `;
 
 /** ใบปะหน้าพิมพ์แนวนอน (ผู้ใช้สั่ง 7/11/2026) — @page ทับของ CASH_ADVANCE_CSS · หน้าสูง 210mm − หัว 12mm − Document Control ~38mm = 160mm */

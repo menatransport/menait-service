@@ -268,6 +268,11 @@ describe('ใบสรุปรายการประกอบ — คอล�
     expect(out).toContain('เมกาบางนา');
     expect(out).toContain('243.00');
   });
+  test('ช่องหัวใบที่ยาว (เหตุที่ใช้/หมายเหตุ) ขึ้นบรรทัดใหม่ ไม่ตัดเป็น … (2/12/2026)', () => {
+    const out = itemSummaryHtml({ claim, fund, typeName: 'x', spec: { item_based: false, header_fields: [] } as never });
+    expect(out).toContain('<div class="kv">');
+    expect(out).toMatch(/\.kv \.f \.v \{ white-space: normal;/);
+  });
 });
 
 describe('ใบสรุปรายการ ครบทุกประเภท (ผู้ใช้สั่ง 2026-10-13)', () => {
