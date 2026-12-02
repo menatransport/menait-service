@@ -47,6 +47,11 @@ export function payeeBankText(detail: PayeeBank | null | undefined): string {
   return [bank ? bankLabel(bank) : '', no ? formatAccountNo(no) : ''].filter(Boolean).join(' ');
 }
 
+/** ใบที่เลือก "วิธีจ่าย = เงินสด" ไม่มีการโอน — สลิปโอนของเจ้าของเงินสดไม่บังคับ (ผู้ใช้สั่ง 2/12/2026 · BE petty_validate.paid_in_cash) */
+export function paidInCash(detail: Record<string, unknown> | null | undefined): boolean {
+  return String(detail?.payment_method ?? '').trim() === 'เงินสด';
+}
+
 /** ประเภทที่ให้เลือก "วิธีจ่าย" (ยาง/ซ่อม) บังคับบัญชีเฉพาะตอนโอน · ประเภทอื่นเงินถึงมือคนโดยโอนเสมอ */
 export function payeeBankRequired(spec: PettySpec | null | undefined, header: Record<string, unknown>): boolean {
   const hasMethod = (spec?.header_fields ?? []).some(f => f.key === 'payment_method');

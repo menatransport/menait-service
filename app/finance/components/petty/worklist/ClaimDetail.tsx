@@ -28,6 +28,7 @@ import { GatePanel, type GateDup, type GateItem } from '../GatePanel';
 import { ItemGrid } from '../ItemGrid';
 import { PettyAttachments } from '../PettyAttachments';
 import { PettyPrintButton } from '../PettyPrintButton';
+import { PettyShareLink } from '../PettyShareLink';
 import { actionDoneText, runPettyAction } from '../petty-actions';
 import { debtDocButton, docsState } from '../approvals/model';
 import { ClaimReviewPanel } from './ClaimReviewPanel';
@@ -238,6 +239,11 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
       )}
       {claim.dup_override_reason && (
         <p className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-ink-700">เจ้าของเงินสดยืนยันทับเรื่องรายการซ้ำ: {claim.dup_override_reason}</p>
+      )}
+
+      {/* ผู้เปิดใบ: ส่งลิงก์ขออนุมัติทาง LINE (แบบ Advance) ระหว่างรอหัวหน้า/เจ้าของเงินสด */}
+      {isClerk && (claim.status === 'PENDING_HEAD' || claim.status === 'PENDING_APPROVAL') && (
+        <PettyShareLink claim={claim} typeName={typeName} />
       )}
 
       {/* หัวหน้าของผู้ขอเบิก: อนุมัติก่อนเจ้าของเงินสดโอน (flow v3) — เจ้าของเงินสดที่เป็นหัวหน้าด้วยใช้แผงอนุมัติจ่ายข้างล่าง */}

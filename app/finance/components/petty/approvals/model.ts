@@ -5,6 +5,7 @@
 import type { PettyClaim, PettyRound, PettySpec } from '@/app/finance/types-petty';
 import { attachmentLabel } from '@/lib/finance/petty-payee-qr';
 import { needsDebtDoc } from '@/lib/finance/petty-debt';
+import { paidInCash } from '@/lib/finance/petty-payee';
 import { isHolderAttachment } from '@/lib/finance/petty-spec';
 import { formatDate } from '@/lib/finance/status';
 
@@ -108,6 +109,8 @@ export function docsState(spec: PettySpec | null | undefined, counts: Record<str
       if (r.require_attachment && r.at === 'BEFORE_APPROVE' && ruleApplies(r.when, claim)) keys.add(r.require_attachment);
     }
   }
+  // จ่ายเงินสด ไม่มีสลิปโอน — ไม่นับว่าขาด (BE ข้ามให้เหมือนกัน)
+  if (claim && paidInCash(claim.detail)) for (const k of [...keys]) if (isHolderAttachment(k)) keys.delete(k);
   const label = (key: string) => attachmentLabel(spec, key);
   const missingKeys = [...keys].filter(k => !(counts[k] > 0));
   const holderKeys = missingKeys.filter(isHolderAttachment);

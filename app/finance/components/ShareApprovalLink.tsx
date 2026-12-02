@@ -5,22 +5,17 @@ import { Copy, MessageSquareText } from 'lucide-react';
 import { approvalLink, approvalMessage } from '@/lib/finance/shareLink';
 import { stepBadge } from '@/lib/finance/approvalSteps';
 import { fetchJson } from '../api';
-import type { AdvanceDetail, SuggestedApprovers } from '../types';
+import type { AdvanceDetail, SuggestedApprover, SuggestedApprovers } from '../types';
 import { Panel } from './FinanceShell';
 
 export function ShareApprovalLink({ detail }: { detail: AdvanceDetail }) {
   const [data, setData] = useState<SuggestedApprovers | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [copied, setCopied] = useState<'link' | 'msg' | null>(null);
-  const [hint, setHint] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [origin, setOrigin] = useState('');
-  const linkRef = useRef<HTMLInputElement>(null);
-  const msgRef = useRef<HTMLTextAreaElement>(null);
   const formId = detail.form_id;
 
-  useEffect(() => { setOrigin(window.location.origin); return () => { if (timer.current) clearTimeout(timer.current); }; }, []);
+  useEffect(() => { setOrigin(window.location.origin); }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +29,39 @@ export function ShareApprovalLink({ detail }: { detail: AdvanceDetail }) {
 
   const link = origin ? approvalLink(origin, formId) : '';
   const message = link ? approvalMessage(detail, link) : '';
+
+  return (
+    <ShareLinkPanel
+      loading={loading}
+      error={!!error}
+      stepText={data ? [stepBadge(data.step, data.total_steps), data.step_label ?? `ข้อ ${data.clause} · ${data.approver_label} — ผู้อนุมัติระดับ ${data.step_required_level ?? data.required_level} ขึ้นไป`].filter(Boolean).join(' · ') : ''}
+      approvers={data?.approvers ?? null}
+      link={link}
+      message={message}
+    />
+  );
+}
+
+/** กล่อง "ส่งลิงก์ขออนุมัติ" — ใช้ทั้ง Advance และเงินสดย่อย: ผู้อนุมัติที่แนะนำ · คัดลอกลิงก์ · คัดลอกข้อความส่ง LINE */
+export function ShareLinkPanel({ loading, error, stepText, approvers, link, message,
+  errorText = 'ยังดึงรายชื่อผู้อนุมัติไม่ได้ ส่งลิงก์ให้หัวหน้าตามสายงานได้เลย',
+  emptyText = 'ไม่พบผู้อนุมัติที่เหมาะสม กรุณาติดต่อฝ่ายการเงิน' }: {
+  loading: boolean;
+  error: boolean;
+  stepText: string;
+  approvers: Pick<SuggestedApprover, 'employee_id' | 'name' | 'position' | 'department'>[] | null;
+  link: string;
+  message: string;
+  errorText?: string;
+  emptyText?: string;
+}) {
+  const [copied, setCopied] = useState<'link' | 'msg' | null>(null);
+  const [hint, setHint] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const linkRef = useRef<HTMLInputElement>(null);
+  const msgRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const copy = async (kind: 'link' | 'msg') => {
     try {
@@ -58,15 +86,15 @@ export function ShareApprovalLink({ detail }: { detail: AdvanceDetail }) {
           {loading ? (
             <p className="text-sm text-gray-400">กำลังโหลด...</p>
           ) : error ? (
-            <p className="text-sm text-gray-600">ยังดึงรายชื่อผู้อนุมัติไม่ได้ ส่งลิงก์ให้หัวหน้าตามสายงานได้เลย</p>
-          ) : data && (
+            <p className="text-sm text-gray-600">{errorText}</p>
+          ) : approvers && (
             <>
-              <p className="mb-2 text-sm text-gray-700">{[stepBadge(data.step, data.total_steps), data.step_label ?? `ข้อ ${data.clause} · ${data.approver_label} — ผู้อนุมัติระดับ ${data.step_required_level ?? data.required_level} ขึ้นไป`].filter(Boolean).join(' · ')}</p>
-              {data.approvers.length === 0 ? (
-                <p className="text-sm text-amber-700">ไม่พบผู้อนุมัติที่เหมาะสม กรุณาติดต่อฝ่ายการเงิน</p>
+              {stepText && <p className="mb-2 text-sm text-gray-700">{stepText}</p>}
+              {approvers.length === 0 ? (
+                <p className="text-sm text-amber-700">{emptyText}</p>
               ) : (
                 <ul className="space-y-1">
-                  {data.approvers.map(a => (
+                  {approvers.map(a => (
                     <li key={a.employee_id} className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-sm text-gray-800">
                       {[a.name, a.position, a.department].map(v => v || '-').join(' · ')}
                     </li>
@@ -99,7 +127,7 @@ export function ShareApprovalLink({ detail }: { detail: AdvanceDetail }) {
             <textarea
               ref={msgRef}
               readOnly
-              rows={4}
+              rows={5}
               value={message}
               onFocus={e => e.currentTarget.select()}
               className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"

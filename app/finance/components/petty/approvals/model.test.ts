@@ -179,6 +179,17 @@ describe('docsState', () => {
   });
 });
 
+describe('docsState — จ่ายเงินสด (2/12/2026)', () => {
+  test('cash claim does not wait for a transfer slip, clerk files still count', () => {
+    const cash = claim({ detail: { payment_method: 'เงินสด' } });
+    expect(docsState(DD_SPEC, { receipt: 1 }, cash)).toEqual(ALL_IN);
+    expect(docsState(DD_SPEC, {}, cash)).toMatchObject({ ready: false, missing: ['ใบเสร็จ'], fromHolder: [], slipFolder: null });
+  });
+  test('transfer claim still waits for the slip', () => {
+    expect(docsState(DD_SPEC, { receipt: 1 }, claim({ detail: { payment_method: 'โอนเงิน' } })).fromHolder).toEqual(['สลิปโอน']);
+  });
+});
+
 describe('pendingHint (line above the buttons on the holder\'s pending card)', () => {
   test('nothing to say while loading or when everything is in', () => {
     expect(pendingHint(null)).toBeNull();

@@ -6,6 +6,7 @@ import { listClaimFiles } from './approvals/files-api';
 import { ApiError } from '@/lib/finance/api-error';
 import { DEBT_DOC_MAX, debtDocProblem, needsDebtDoc } from '@/lib/finance/petty-debt';
 import { bangkokDate } from '@/lib/finance/petty-doc';
+import { paidInCash } from '@/lib/finance/petty-payee';
 import { transferCalc } from '@/lib/finance/petty-transfer';
 import { pettyFileProblem } from '@/lib/finance/petty-upload';
 import { showAlert } from '../../api';
@@ -59,12 +60,14 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
     ]);
     const slips = counts[SLIP_FOLDER] ?? 0;
     const ids = approveFormIds(claim.form_id);
+    // วิธีจ่าย = เงินสด: ไม่มีสลิปโอน ไม่บังคับแนบ (ผู้ใช้สั่ง 2/12/2026) — แนบหลักฐานรับเงินได้ถ้ามี
+    const cash = paidInCash(claim.detail);
     // ใบมี พจร. ไม่ถามเลขรับสภาพหนี้ตรงนี้แล้ว — เจ้าของเงินสดใส่หลังโอนเงิน (action debt-doc) ก่อนติ๊กเข้ารอบ (ผู้ใช้สั่ง 29/10/2026)
     // หน้าตาเดียวกับกล่อง "ยืนยันอนุมัติคำขอเบิกเงิน Advance" (หัวเรื่อง + ฟอร์ม + ยืนยัน/ยกเลิก) แล้วเติมตัวเลขของเงินสดย่อย
     const res = await showConfirm({ title: 'ยืนยันอนุมัติจ่ายเงินสดย่อย',
-      html: approveDialogHtml(claim, balance) + payeeQrHtml(claimFiles) + approveFormHtml(ids, slips),
+      html: approveDialogHtml(claim, balance) + payeeQrHtml(claimFiles) + approveFormHtml(ids, slips, cash),
       focusConfirm: false, didOpen: () => bindSlipPicker(ids),
-      preConfirm: () => readApproveForm(ids, slips) }) as { isConfirmed?: boolean; value?: ApproveFormValue | string };
+      preConfirm: () => readApproveForm(ids, slips, cash) }) as { isConfirmed?: boolean; value?: ApproveFormValue | string };
     if (!res?.isConfirmed) return false;
     // เทสต์/กล่องเก่าส่ง value เป็นวันที่ล้วน ๆ ก็ยังรับ
     const form: ApproveFormValue = typeof res.value === 'string' ? { transfer_date: res.value, files: [] } : (res.value ?? { transfer_date: '', files: [] });
@@ -187,23 +190,25 @@ export function approveFormIds(formId: string): { date: string; file: string } {
 }
 
 /** ฟอร์มท้ายกล่องอนุมัติจ่าย: วันที่จ่าย + แนบสลิปโอน — สองอย่างนี้กับปุ่มยืนยันคือขั้นเดียวกัน */
-export function approveFormHtml(ids: { date: string; file: string }, slipsAttached: number): string {
+export function approveFormHtml(ids: { date: string; file: string }, slipsAttached: number, cash = false): string {
   const today = bangkokDate(new Date().toISOString());
-  const slipNote = slipsAttached > 0
-    ? `แนบไว้แล้ว ${slipsAttached} ไฟล์ จะแนบเพิ่มหรือไม่แนบก็ได้`
-    : 'โอนเงินแล้วแนบสลิปตรงนี้ แล้วกดยืนยันทีเดียว (รูปหรือ PDF ไม่เกิน 10 MB)';
+  const slipNote = cash
+    ? 'ใบนี้จ่ายเงินสด ไม่ต้องแนบสลิป — มีใบรับเงินหรือรูปตอนจ่ายแนบไว้ได้'
+    : slipsAttached > 0
+      ? `แนบไว้แล้ว ${slipsAttached} ไฟล์ จะแนบเพิ่มหรือไม่แนบก็ได้`
+      : 'โอนเงินแล้วแนบสลิปตรงนี้ แล้วกดยืนยันทีเดียว (รูปหรือ PDF ไม่เกิน 10 MB)';
   const label = 'display:block;font-size:13px;color:#5a6a80;margin:0 0 4px;text-align:left';
   return `<div style="margin-top:12px;padding-top:12px;border-top:1px solid #edf1f7;text-align:left">`
-    + `<label for="${ids.date}" style="${label}">วันที่จ่ายเงิน <span style="color:#6b7f9e">(โอนไปก่อนแล้วใส่วันจริงย้อนหลังได้ รายงานยึดวันนี้)</span></label>`
+    + `<label for="${ids.date}" style="${label}">วันที่จ่ายเงิน <span style="color:#6b7f9e">(${cash ? 'จ่ายไปก่อน' : 'โอนไปก่อน'}แล้วใส่วันจริงย้อนหลังได้ รายงานยึดวันนี้)</span></label>`
     + `<input id="${ids.date}" type="date" value="${today}" max="${today}" style="display:block;width:100%;box-sizing:border-box;height:40px;margin:0 0 12px;padding:0 10px;border:1px solid #dbe4f3;border-radius:10px;font-size:14px;color:#10233f">`
-    + `<div style="${label}">สลิปโอนเงิน${slipsAttached > 0 ? '' : ' <span style="color:#be123c">*</span>'}</div>`
+    + `<div style="${label}">${cash ? 'หลักฐานการจ่าย (ไม่บังคับ)' : `สลิปโอนเงิน${slipsAttached > 0 ? '' : ' <span style="color:#be123c">*</span>'}`}</div>`
     // ปุ่มแนบเป็นกล่องใหญ่แทน "เลือกไฟล์ ไม่ได้เลือกไฟล์ใด" ของเบราว์เซอร์ (UAT 26/11/2026 "ปรับปุ่มให้ชัดๆ")
     // input ตัวจริงยังอยู่ (readApproveForm อ่านจากตัวนี้) แค่ซ่อนไว้หลังกล่อง · ชื่อไฟล์ขึ้นผ่าน bindSlipPicker ใน didOpen
     + `<input id="${ids.file}" type="file" multiple accept="image/*,application/pdf" style="${SLIP_INPUT_HIDDEN}">`
     + `<label for="${ids.file}" id="${ids.file}-box" style="${slipBoxStyle(false)}">`
     + `<span aria-hidden="true" id="${ids.file}-icon" style="flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:999px;background:#1c6ef2;color:#fff">`
     + `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg></span>`
-    + `<span style="min-width:0"><span id="${ids.file}-title" style="display:block;font-size:15px;font-weight:700;color:#1557c0">กดเพื่อแนบสลิปโอนเงิน</span>`
+    + `<span style="min-width:0"><span id="${ids.file}-title" style="display:block;font-size:15px;font-weight:700;color:#1557c0">${cash ? 'กดเพื่อแนบหลักฐานการจ่าย' : 'กดเพื่อแนบสลิปโอนเงิน'}</span>`
     + `<span id="${ids.file}-names" style="display:block;font-size:12px;color:#5a6a80;overflow-wrap:anywhere">รูปหรือ PDF เลือกได้หลายไฟล์</span></span></label>`
     + `<div style="font-size:12px;color:#6b7f9e;margin-top:6px">${slipNote}</div></div>`;
 }
@@ -245,7 +250,8 @@ export function bindSlipPicker(ids: { file: string }): void {
  * อ่านค่าจากฟอร์มในกล่อง (preConfirm ของ SweetAlert): วันที่ต้องมี · สลิปต้องมีถ้ายังไม่เคยแนบ · ไฟล์ต้องผ่านกติกาขนาด/ชนิด
  * คืน false = ยังปิดกล่องไม่ได้ พร้อมข้อความใต้ปุ่ม
  */
-export async function readApproveForm(ids: { date: string; file: string }, slipsAttached: number): Promise<ApproveFormValue | false> {
+export async function readApproveForm(ids: { date: string; file: string }, slipsAttached: number,
+  cash = false): Promise<ApproveFormValue | false> {
   const dateEl = document.getElementById(ids.date) as HTMLInputElement | null;
   const fileEl = document.getElementById(ids.file) as HTMLInputElement | null;
   const transfer_date = dateEl?.value ?? '';
@@ -257,7 +263,7 @@ export async function readApproveForm(ids: { date: string; file: string }, slips
   };
   if (!transfer_date) return fail('กรุณาระบุวันที่จ่าย');
   if (transfer_date > bangkokDate(new Date().toISOString())) return fail('วันที่จ่ายเป็นวันข้างหน้าไม่ได้ ใส่วันที่โอนจริง');
-  if (!files.length && slipsAttached === 0) return fail('แนบสลิปโอนเงินก่อนยืนยัน');
+  if (!cash && !files.length && slipsAttached === 0) return fail('แนบสลิปโอนเงินก่อนยืนยัน');
   const bad = files.map(f => ({ f, why: pettyFileProblem(f.name, f.size) })).find(x => x.why);
   if (bad) return fail(`${bad.f.name}: ${bad.why}`);
   return { transfer_date, files };

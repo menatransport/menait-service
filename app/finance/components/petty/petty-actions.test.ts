@@ -117,6 +117,12 @@ describe('approveFormHtml — ฟอร์มวันที่จ่าย + �
     expect(some).toContain('แนบไว้แล้ว 2 ไฟล์');
     expect(some).not.toContain('color:#be123c">*');
   });
+  test('จ่ายเงินสด: ไม่มีดอกจัน บอกว่าไม่ต้องแนบสลิป', () => {
+    const html = approveFormHtml({ date: 'd1', file: 'f1' }, 0, true);
+    expect(html).not.toContain('color:#be123c">*');
+    expect(html).toContain('หลักฐานการจ่าย (ไม่บังคับ)');
+    expect(html).toContain('ใบนี้จ่ายเงินสด ไม่ต้องแนบสลิป');
+  });
   test('ปุ่มแนบเป็นกล่องใหญ่ที่ผูกกับ input ตัวจริง ไม่ใช่ปุ่มเลือกไฟล์ของเบราว์เซอร์', () => {
     const html = approveFormHtml({ date: 'd1', file: 'f1' }, 0);
     expect(html).toContain('<label for="f1" id="f1-box"');
