@@ -202,6 +202,14 @@ function PettyClaimForm() {
     if (costCenterPicked) return;
     setCostCenter(defaultCostCenterForUser(user));
   }, [user, costCenterPicked]);
+  // รหัสค่าใช้จ่ายของผู้เบิกจับจากแผนกของผู้เปิดใบ เปลี่ยนเองไม่ได้ (บัญชีขอ 2/12/2026 · LB-A04-2612-008 คน OD เลือกเป็น 3A04)
+  // แผนกที่ map ไม่ได้ยังเลือกเองได้ · superadmin เลือกได้เสมอ (เปิดแทนคนอื่น)
+  const canPickFund = !!user?.is_petty_super || PETTY_FUND_PICK_IDS.includes(String(user?.employee_id ?? ''));
+  const ownCostCenter = defaultCostCenterForUser(user);
+  const costCenterLocked = !editing && !!ownCostCenter && !canPickFund;
+  useEffect(() => {
+    if (costCenterLocked && costCenter !== ownCostCenter) setCostCenter(ownCostCenter);
+  }, [costCenterLocked, ownCostCenter, costCenter]);
 
   // วงเงินที่เลือกได้: สาขาของศูนย์และแผนก (หรือทั้งหมดถ้ากดดูทุกวงเงิน) และแผนกที่บัญชีให้เบิกประเภทนี้
   const shownFunds = useMemo(() => {
@@ -212,7 +220,6 @@ function PettyClaimForm() {
 
   // วงเงินล็อกตามแผนก+สาขาของศูนย์และแผนกที่เลือก ไม่มีใช้วงเงินฝ่ายบัญชีสาขาเดียวกัน (ผู้ใช้สั่ง 7/11/2026)
   // superadmin ของเครื่องทดสอบ และ superadmin ตัวจริง (670108) เลือกวงเงินเองได้ (ผู้ใช้สั่ง 16/11/2026 "ยกเว้นฉันที่เป็น superadmin")
-  const canPickFund = !!user?.is_petty_super || PETTY_FUND_PICK_IDS.includes(String(user?.employee_id ?? ''));
   const locked = useMemo(() => lockedFundFor(funds ?? [], costCenter, typeCode), [funds, costCenter, typeCode]);
   useEffect(() => {
     if (editing) return;  // แก้ใบ: วงเงินคงเดิมของใบ (BE ไม่รับเปลี่ยนวงเงินตอนแก้)
@@ -472,10 +479,14 @@ function PettyClaimForm() {
           <label className="block">
             <span className={LABEL}>ศูนย์และแผนก<Req /></span>
             <PettySelect value={costCenter} onChange={v => { setCostCenter(v); setCostCenterPicked(true); }} aria-label="ศูนย์และแผนก"
-              disabled={editing} title={editing ? 'แก้ใบเดิม ศูนย์และแผนกคงเดิมตามวงเงินของใบ' : undefined}
+              disabled={editing || costCenterLocked}
+              title={editing ? 'แก้ใบเดิม ศูนย์และแผนกคงเดิมตามวงเงินของใบ' : costCenterLocked ? 'ตามแผนกของผู้เปิดใบ' : undefined}
               placeholder="เลือกศูนย์และแผนก"
               options={ccGroups.flatMap(g => g.items.map(c => ({ value: c.code, label: `${c.code} ${c.name}`, group: g.center })))} />
-            {myCenter && !showAllCenters && !editing && (
+            {costCenterLocked && (
+              <span className="mt-1 block text-xs text-ink-500">ตามแผนกของคุณ ใช้เป็นรหัสค่าใช้จ่ายของผู้เบิก</span>
+            )}
+            {myCenter && !showAllCenters && !editing && !costCenterLocked && (
               <span className="mt-1 block text-xs text-ink-500">
                 แสดงเฉพาะ {myCenter} ตามศูนย์ของคุณ ·{' '}
                 <button type="button" onClick={() => setShowAllCenters(true)} className="font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">ดูทุกศูนย์</button>
