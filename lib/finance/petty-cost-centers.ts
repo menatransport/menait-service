@@ -113,6 +113,8 @@ const HR_DIVISION_TO_ACCOUNT: Record<string, string> = {
 /** แผนกที่ไม่ได้ผูกฝ่ายในระบบ — departments.department_id → รหัสของบัญชี (ไม่รวมเลขศูนย์) */
 const DEPARTMENT_TO_ACCOUNT: Record<number, string> = {
   9: '500', // Sales & Driver Partner (แผนกขายรถร่วม) → x500 รถร่วม
+  // ทีมรถสระบุรีอยู่ใต้ฝ่าย SRB (จัดส่ง) ในระบบ HR แต่งานคือยานยนต์ ถือวงเงิน 02-B02 (สุทธิพงษ์) — เดิมได้ 2B01 (2/12/2026)
+  27: 'B02', // Vehicle Services and Condition Control
 };
 
 const DIGIT_OF_CENTER: Record<string, string> = { 'สกท': '1', 'สสบ': '2', 'ศลบ': '3' };
