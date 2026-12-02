@@ -68,7 +68,7 @@ export function TruckPicker({ code, plate, fleet, lineNo, readOnly = false, bloc
     );
     if (!readOnly) {
       return (
-        <div title={tip} className={`${block ? FIELD : `${FIELD_SM} h-9`} flex w-full min-w-0 items-center gap-1.5`}>
+        <div title={tip} className={`${block ? FIELD : `${FIELD_SM} h-10`} flex w-full min-w-0 items-center gap-1.5`}>
           <span className="shrink-0 font-semibold text-ink-900">{code}</span>
           {plate && <span className="min-w-0 truncate whitespace-nowrap text-xs text-ink-500">{plate}</span>}
           {badge}
@@ -102,7 +102,7 @@ export function TruckPicker({ code, plate, fleet, lineNo, readOnly = false, bloc
           role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           aria-label={lineNo ? `ค้นรถ แถวที่ ${lineNo}` : 'ค้นรถ'}
-          className={block ? FIELD : `${FIELD_SM} h-9 w-full`} />
+          className={block ? FIELD : `${FIELD_SM} h-10 w-full`} />
       </PopoverAnchor>
       <PopoverContent align="start" sideOffset={4} collisionPadding={12}
         onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}

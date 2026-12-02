@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { PettySpec } from '@/app/finance/types-petty';
 import type { PettyItemDraft } from '@/lib/finance/petty-items';
 import { blankItem } from '@/lib/finance/petty-spec';
+import { DateField } from '../DateField';
 import { Button, FIELD, LABEL } from './ui';
 
 const MAX_ROWS = 20;
@@ -38,7 +39,7 @@ export function AddManyRowsDialog({ spec, onClose, onAdd }: {
             <input value={count} onChange={e => setCount(e.target.value)} inputMode="numeric" className={`${FIELD} text-right`} />
           </label>
           <label className="block"><span className={LABEL}>วันที่ (ใช้ทุกแถว ไม่บังคับ)</span>
-            <input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} className={FIELD} />
+            <DateField value={eventDate} onChange={setEventDate} aria-label="วันที่" />
           </label>
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

@@ -1,6 +1,7 @@
 'use client';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Users, Building2, Layers, ChevronDown, ChevronRight, MapPin, Briefcase } from 'lucide-react';
+import Link from 'next/link';
+import { Users, Building2, Layers, ChevronDown, ChevronRight, MapPin, Briefcase, Info, ArrowRight } from 'lucide-react';
 import { Navbar } from '@/components/navbar';
 import { WaveBackground } from '@/components/wave-background';
 import { TableSkeleton } from '@/components/ui/loading';
@@ -119,6 +120,15 @@ function Directory() {
                 onSearchChange={e => setSearch(e.target.value)}
                 onSearchClear={() => setSearch('')}
                 searchPlaceholder="ค้นหาชื่อ, รหัส, ตำแหน่ง, ฝ่าย, แผนก, สาขา..."
+                searchAside={
+                    <p role="note" className="flex items-center gap-1.5 text-xs text-white/80 sm:justify-end">
+                        <Info className="w-3.5 h-3.5 shrink-0" />
+                        ข้อมูลไม่ตรง?
+                        <Link href="/issue" className="inline-flex items-center gap-0.5 font-medium text-white underline underline-offset-2 hover:text-white/80">
+                            แจ้งไอที <ArrowRight className="w-3 h-3" />
+                        </Link>
+                    </p>
+                }
             />
 
             {!loading && divisions.length > 0 && (

@@ -137,6 +137,8 @@ interface TableHeaderProps {
     onSearchChange: (e: ChangeEvent<HTMLInputElement>) => void;
     onSearchClear: () => void;
     searchPlaceholder?: string;
+    /** ด้านขวาของช่องค้นหา (เช่น ข้อความแจ้งแก้ข้อมูล) */
+    searchAside?: ReactNode;
 }
 
 export const TableHeader = memo(({
@@ -147,7 +149,8 @@ export const TableHeader = memo(({
     searchValue,
     onSearchChange,
     onSearchClear,
-    searchPlaceholder
+    searchPlaceholder,
+    searchAside
 }: TableHeaderProps) => (
     <div className="bg-linear-to-r from-brand-800 to-brand-500 px-4 sm:px-6 py-4 sm:py-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -160,12 +163,26 @@ export const TableHeader = memo(({
             </div>
             {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
-        <SearchInput
-            value={searchValue}
-            onChange={onSearchChange}
-            onClear={onSearchClear}
-            placeholder={searchPlaceholder}
-        />
+        {searchAside ? (
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="sm:w-1/3 shrink-0 [&>div]:mt-0 sm:[&_input]:w-full">
+                    <SearchInput
+                        value={searchValue}
+                        onChange={onSearchChange}
+                        onClear={onSearchClear}
+                        placeholder={searchPlaceholder}
+                    />
+                </div>
+                <div className="min-w-0 sm:flex-1">{searchAside}</div>
+            </div>
+        ) : (
+            <SearchInput
+                value={searchValue}
+                onChange={onSearchChange}
+                onClear={onSearchClear}
+                placeholder={searchPlaceholder}
+            />
+        )}
     </div>
 ));
 TableHeader.displayName = 'TableHeader';

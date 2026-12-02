@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Wallet } from 'lucide-react';
-import { MENU_GROUPS, focusGroup, homeHrefFor, sectionHeadingAt, visibleItems, type MenuItem } from './menu-groups';
+import { MENU_GROUPS, flatMenuItems, focusGroup, groupIdForPath, homeHrefFor, sectionHeadingAt, visibleItems, type MenuItem } from './menu-groups';
 
 const item = (title: string, section?: string): MenuItem => ({ title, description: '', icon: Wallet, href: '/x', section });
 
@@ -71,6 +71,35 @@ describe('homeHrefFor (ปุ่มกลับหน้าหลัก)', () =>
         expect(homeHrefFor('/issue')).toBe('/home');
         expect(homeHrefFor('/financeX')).toBe('/home');
         expect(homeHrefFor(null)).toBe('/home');
+    });
+});
+
+describe('groupIdForPath (เมนู navbar ตามกลุ่ม)', () => {
+    test('หน้าของแต่ละกลุ่ม', () => {
+        expect(groupIdForPath('/finance/advance/new')).toBe('finance');
+        expect(groupIdForPath('/survey-ops')).toBe('ops');
+        expect(groupIdForPath('/mytickets/all')).toBe('it');
+        expect(groupIdForPath('/master')).toBe('it');
+    });
+    test('หน้ากลางไม่มีกลุ่ม (ใช้กลุ่มล่าสุดแทน)', () => {
+        expect(groupIdForPath('/settings/680043')).toBeNull();
+        expect(groupIdForPath('/home')).toBeNull();
+        expect(groupIdForPath('/organization')).toBeNull();
+        expect(homeHrefFor('/settings/680043')).toBe('/home');
+    });
+});
+
+describe('flatMenuItems', () => {
+    test('Finance แบนเมนูย่อย ใส่ section = กลุ่มย่อย และไม่มีเมนู IT', () => {
+        const finance = MENU_GROUPS.find(g => g.id === 'finance')!;
+        const flat = flatMenuItems(visibleItems(finance.items, false));
+        expect(flat.every(i => i.href?.startsWith('/finance'))).toBe(true);
+        expect(flat[0].section).toBe(finance.items[0].title);
+        expect(flat.some(i => i.financeOnly)).toBe(false);
+    });
+    test('ตัดรายการที่ยังไม่เปิดใช้ (ไม่มี href)', () => {
+        const it = MENU_GROUPS.find(g => g.id === 'it')!;
+        expect(flatMenuItems(it.items).every(i => i.href)).toBe(true);
     });
 });
 

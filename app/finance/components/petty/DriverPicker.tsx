@@ -68,7 +68,7 @@ export function DriverPicker({ value, date, lineNo, block = false, onChange, onP
           role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           aria-label={lineNo ? `ชื่อคนขับ แถวที่ ${lineNo}` : 'ชื่อคนขับ'}
-          className={block ? FIELD : `${FIELD_SM} h-9 w-full`} />
+          className={block ? FIELD : `${FIELD_SM} h-10 w-full`} />
       </PopoverAnchor>
       <PopoverContent align="start" sideOffset={4} collisionPadding={12}
         onOpenAutoFocus={e => e.preventDefault()} onCloseAutoFocus={e => e.preventDefault()}

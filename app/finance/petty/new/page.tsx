@@ -30,13 +30,15 @@ import { AddManyTrucksDialog } from '../../components/petty/AddManyTrucksDialog'
 import { AddManyRowsDialog } from '../../components/petty/AddManyRowsDialog';
 import { PAYEE_QR_FOLDER, PAYEE_QR_LABEL, PAYEE_QR_MAX } from '@/lib/finance/petty-payee-qr';
 import { ExpenseTypeCombobox } from '../../components/petty/ExpenseTypeCombobox';
+import { PettySelect } from '../../components/petty/PettySelect';
+import { DateField } from '../../components/DateField';
 import { HeaderField } from '../../components/petty/HeaderField';
 import { ItemGrid, type DupHint } from '../../components/petty/ItemGrid';
 import { PettyFileDrop } from '../../components/petty/PettyFileDrop';
 import { PettyTypeGuide } from '../../components/petty/PettyTypeGuide';
 import { PettyTypeNote } from '../../components/petty/PettyTypeNote';
 import { pettyReview } from '../../components/petty/petty-confirm';
-import { Button, EmptyState, FIELD, HeaderMeta, LABEL, PettyPage, Req, Section, StepSection, StickyBar, baht2 } from '../../components/petty/ui';
+import { Button, EmptyState, FIELD, LABEL, PettyPage, Req, Section, StepSection, StickyBar, baht2 } from '../../components/petty/ui';
 
 type Row = PettyItemDraft & Record<string, unknown>;
 
@@ -363,23 +365,18 @@ function PettyClaimForm() {
     } finally { setSaving(false); }
   }
 
-  const requester = (
-    <HeaderMeta primary={user ? `${user.firstname} ${user.lastname}` : '-'}
-      secondary={[user?.employee_id, user?.department_th || user?.department, user?.site].filter(Boolean).join(' · ')} />
-  );
-
   // โหลดอยู่ในโครงหน้าเดียวกับหน้าจริง — หัวเรื่อง/Navbar/ผู้เบิกไม่กระพริบหรือขยับตอนข้อมูลตั้งต้นมาถึง
   const title = editing ? `แก้ไขใบเบิก ${editId}` : TITLE;
   if (editError) {
     return (
-      <PettyPage title={title} aside={user ? requester : undefined}>
+      <PettyPage title={title}>
         <EmptyState title="แก้ใบนี้ไม่ได้" text={editError} />
       </PettyPage>
     );
   }
   if (loading || types === null || funds === null || (editing && !prefilled.current)) {
     return (
-      <PettyPage title={title} aside={user ? requester : undefined}>
+      <PettyPage title={title}>
         <Section band index={1} label="ข้อมูลการเบิก">
           <div className="py-10"><MascotLoader text="กำลังเตรียมแบบฟอร์ม" size={80} /></div>
         </Section>
@@ -389,7 +386,7 @@ function PettyClaimForm() {
 
   if (funds.length === 0) {
     return (
-      <PettyPage title={title} aside={requester}>
+      <PettyPage title={title}>
         <EmptyState title="ยังไม่มีวงเงินสดย่อยที่เปิดใบได้" text="ให้ผู้ดูแลระบบตั้งวงเงิน (สาขา · แผนก · ผู้อนุมัติ) ที่หน้าตั้งค่าก่อน" />
       </PettyPage>
     );
@@ -432,7 +429,7 @@ function PettyClaimForm() {
   const roleMix = itemBased ? singleDriverRoleProblem(type?.code ?? '', rows) : null;
 
   return (
-    <PettyPage title={title} aside={requester} footer={footer}>
+    <PettyPage title={title} footer={footer}>
       {editClaim?.return_reason && (
         <div className="mb-4 rounded-[12px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="note">
           <span className="font-medium">เหตุที่ถูกตีกลับ:</span> {editClaim.return_reason}
@@ -442,7 +439,7 @@ function PettyClaimForm() {
         hint={editing ? 'แก้ใบเดิม ประเภทเปลี่ยนไม่ได้ ถ้าผิดประเภทให้เปิดใบใหม่' : undefined}>
         <label htmlFor="petty-type" className="sr-only">ประเภทการเบิก</label>
         {editing ? (
-          <div id="petty-type" className={`${FIELD} flex items-center bg-[#f5f7fb] text-ink-900`} aria-readonly="true">{type?.name_th ?? typeCode}</div>
+          <div id="petty-type" className={`${FIELD} flex items-center bg-gray-50 text-ink-900 hover:border-gray-200`} aria-readonly="true">{type?.name_th ?? typeCode}</div>
         ) : (
           <ExpenseTypeCombobox id="petty-type" types={types} value={typeCode} onChange={setTypeCode} />
         )}
@@ -463,25 +460,21 @@ function PettyClaimForm() {
       </StepSection>
 
       {type && acked && (<>
-        <StepSection index={next()} label="วันที่และศูนย์" done={!!header.expense_date && !!costCenter}>
-          <div className="grid gap-4 sm:grid-cols-2">
+        {/* วันที่ ศูนย์ และวงเงินอยู่ส่วนเดียวกัน (ผู้ใช้สั่ง 2/12/2026) — วงเงินขึ้นกับศูนย์ที่เลือก */}
+        <StepSection index={next()} label="วันที่ ศูนย์ และวงเงินสดย่อย" done={!!header.expense_date && !!costCenter && !!fundId}
+          hint={total > 0 && !!fundId ? routeHint(route) : editing ? 'แก้ใบเดิม ศูนย์และวงเงินคงเดิม' : canPickFund ? 'คุณเป็น superadmin เลือกวงเงินเองได้ ไม่ล็อกตามแผนก' : 'ระบบเลือกวงเงินให้ตามแผนกและสาขา'}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block">
               <span className={LABEL}>วันที่ขอเบิก<Req /></span>
-              <input type="date" value={String(header.expense_date ?? '')}
-                onChange={e => setHeader({ ...header, expense_date: e.target.value })}
-                className={FIELD} />
+              <DateField value={String(header.expense_date ?? '')} aria-label="วันที่ขอเบิก"
+                onChange={iso => setHeader({ ...header, expense_date: iso })} />
             </label>
           <label className="block">
             <span className={LABEL}>ศูนย์และแผนก<Req /></span>
-            <select value={costCenter} onChange={e => { setCostCenter(e.target.value); setCostCenterPicked(true); }} className={FIELD}
-              disabled={editing} title={editing ? 'แก้ใบเดิม ศูนย์และแผนกคงเดิมตามวงเงินของใบ' : undefined}>
-              <option value="">เลือกศูนย์และแผนก</option>
-              {ccGroups.map(g => (
-                <optgroup key={g.center} label={g.center}>
-                  {g.items.map(c => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            <PettySelect value={costCenter} onChange={v => { setCostCenter(v); setCostCenterPicked(true); }} aria-label="ศูนย์และแผนก"
+              disabled={editing} title={editing ? 'แก้ใบเดิม ศูนย์และแผนกคงเดิมตามวงเงินของใบ' : undefined}
+              placeholder="เลือกศูนย์และแผนก"
+              options={ccGroups.flatMap(g => g.items.map(c => ({ value: c.code, label: `${c.code} ${c.name}`, group: g.center })))} />
             {myCenter && !showAllCenters && !editing && (
               <span className="mt-1 block text-xs text-ink-500">
                 แสดงเฉพาะ {myCenter} ตามศูนย์ของคุณ ·{' '}
@@ -489,15 +482,10 @@ function PettyClaimForm() {
               </span>
             )}
           </label>
-          </div>
-        </StepSection>
-
-        <StepSection index={next()} label="วงเงินสดย่อย" done={!!fundId}
-          hint={total > 0 && !!fundId ? routeHint(route) : editing ? 'วงเงินเดิมของใบ' : canPickFund ? 'คุณเป็น superadmin เลือกวงเงินเองได้ ไม่ล็อกตามแผนก' : 'ระบบเลือกวงเงินให้ตามแผนกและสาขา'}>
           {editing ? (
             <div className="block">
               <span className={LABEL}>วงเงินสดย่อย</span>
-              <div className={`${FIELD} flex items-center bg-[#f5f7fb] text-ink-900`} aria-readonly="true">
+              <div className={`${FIELD} flex items-center bg-gray-50 text-ink-900 hover:border-gray-200`} aria-readonly="true">
                 {(() => { const f = funds.find(x => String(x.id) === fundId); return f ? fundLabelWithHolder(f) : `วงเงิน #${fundId}`; })()}
               </div>
               <span className="mt-1 block text-xs text-ink-500">แก้ใบเดิม วงเงินคงเดิม</span>
@@ -505,12 +493,9 @@ function PettyClaimForm() {
           ) : canPickFund ? (
             <label className="block">
               <span className={LABEL}>วงเงินสดย่อย<Req /></span>
-              <select value={fundId} onChange={e => { setFundId(e.target.value); setFundPicked(true); }} className={FIELD}>
-                <option value="">เลือกวงเงินสดย่อย</option>
-                {shownFunds.map(f => (
-                  <option key={f.id} value={f.id}>{fundLabelWithHolder(f)}</option>
-                ))}
-              </select>
+              <PettySelect value={fundId} onChange={v => { setFundId(v); setFundPicked(true); }} aria-label="วงเงินสดย่อย"
+                placeholder="เลือกวงเงินสดย่อย"
+                options={shownFunds.map(f => ({ value: String(f.id), label: fundLabelWithHolder(f) }))} />
               {typeCode && shownFunds.length === 0 && (
                 <span className="mt-1 block text-xs text-ink-500">
                   {fundsFiltered ? 'ศูนย์นี้ยังไม่มีวงเงินที่เบิกประเภทนี้ได้' : 'ประเภทนี้ยังไม่มีวงเงินของแผนกที่บัญชีให้เบิกได้'}
@@ -527,7 +512,7 @@ function PettyClaimForm() {
             <div className="block">
               <span className={LABEL}>วงเงินสดย่อย</span>
               {/* ล็อกตามแผนกและสาขา เลือกเองไม่ได้ (ผู้ใช้สั่ง 7/11/2026) */}
-              <div className={`${FIELD} flex items-center bg-[#f5f7fb] text-ink-900`} aria-readonly="true">
+              <div className={`${FIELD} flex items-center bg-gray-50 text-ink-900 hover:border-gray-200`} aria-readonly="true">
                 {locked.fund ? fundLabelWithHolder(locked.fund) : <span className="text-ink-500">{costCenter ? 'ไม่มีวงเงินให้เบิกประเภทนี้' : 'เลือกศูนย์และแผนกก่อน'}</span>}
               </div>
               <span className="mt-1 block text-xs text-ink-500">
@@ -537,6 +522,7 @@ function PettyClaimForm() {
               </span>
             </div>
           )}
+          </div>
         </StepSection>
 
         {detailFields.length > 0 && (
@@ -597,10 +583,8 @@ function PettyClaimForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className={LABEL}>รหัสใบสำคัญจ่าย</span>
-              <select value={expenseCode} onChange={e => { setExpenseCode(e.target.value); setExpenseCodePicked(true); }} className={FIELD}>
-                <option value="">ตามแผนกผู้เบิก ({costCenter || '-'})</option>
-                {EXPENSE_CODES.map(code => <option key={code} value={code}>{expenseCodeLabel(code)}</option>)}
-              </select>
+              <PettySelect value={expenseCode} onChange={v => { setExpenseCode(v); setExpenseCodePicked(true); }} aria-label="รหัสใบสำคัญจ่าย"
+                options={[{ value: '', label: `ตามแผนกผู้เบิก (${costCenter || '-'})` }, ...EXPENSE_CODES.map(code => ({ value: code, label: expenseCodeLabel(code) }))]} />
               <span className="mt-1 block text-xs text-ink-500">
                 {expenseCodePicked ? <>เลือกเอง · <button type="button" className="underline underline-offset-2" onClick={() => setExpenseCodePicked(false)}>กลับไปใช้ที่ระบบเสนอ</button></>
                   : suggestedCode ? `ระบบเสนอ ${expenseCodeReason(codeRows)}` : 'ระบบจะเสนอให้เมื่อเลือกคนขับ/รถ (พจส. โม่ → บริการ · พจร. → รถร่วม)'}
@@ -631,7 +615,7 @@ function PettyClaimForm() {
                         setWhtRate(r.rate);
                         if (!whtBase.trim() && total > 0) setWhtBase(total.toFixed(2));
                       }}
-                      className={`h-11 shrink-0 rounded-[10px] border px-3 text-sm disabled:text-ink-300 ${picked ? 'border-brand-600 bg-brand-50 font-semibold text-brand-800' : 'border-[#dbe4f3] bg-white text-ink-700 hover:bg-[#f3f7fd]'}`}>
+                      className={`h-11 shrink-0 rounded-xl border px-3 text-sm transition-all duration-200 disabled:text-ink-300 ${picked ? 'border-brand-600 bg-brand-50 font-semibold text-brand-800' : 'border-gray-200 bg-white text-ink-700 hover:border-brand-600/40'}`}>
                       {r.label.split(' ')[0]}
                     </button>
                   );

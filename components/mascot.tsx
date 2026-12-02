@@ -1,7 +1,17 @@
 'use client';
 
 import { useId } from 'react';
+import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { groupIdForPath } from '@/app/home/menu-groups';
+
+/** สีตัวมาสคอต — blue = IT/OPS (เดิม) · green = Finance */
+export type MascotTone = 'blue' | 'green';
+
+const PALETTES: Record<MascotTone, { body: [string, string]; arm: [string, string]; line: string; badge: string }> = {
+    blue: { body: ['#6fd0ff', '#1c6ef2'], arm: ['#3da5ff', '#1556c9'], line: '#1556c9', badge: '#34d399' },
+    green: { body: ['#6ee7b7', '#059669'], arm: ['#34d399', '#047857'], line: '#047857', badge: '#1c6ef2' },
+};
 
 /**
  * น้องมีนา — menaIT V.2 mascot.
@@ -14,9 +24,13 @@ interface MascotProps {
     bubble?: React.ReactNode;
     bubbleSide?: 'left' | 'right';
     className?: string;
+    /** ไม่ใส่ = ตามหน้า: /finance/* เป็นสีเขียว ที่เหลือสีฟ้า */
+    tone?: MascotTone;
 }
 
-export function Mascot({ size = 104, motion = 'bob', bubble, bubbleSide = 'left', className }: MascotProps) {
+export function Mascot({ size = 104, motion = 'bob', bubble, bubbleSide = 'left', className, tone }: MascotProps) {
+    const pathname = usePathname();
+    const c = PALETTES[tone ?? (groupIdForPath(pathname) === 'finance' ? 'green' : 'blue')];
     const uid = useId().replace(/:/g, '');
     const body = `mBody-${uid}`;
     const arm = `mArm-${uid}`;
@@ -49,12 +63,12 @@ export function Mascot({ size = 104, motion = 'bob', bubble, bubbleSide = 'left'
             >
                 <defs>
                     <linearGradient id={body} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#6fd0ff" />
-                        <stop offset="1" stopColor="#1c6ef2" />
+                        <stop offset="0" stopColor={c.body[0]} />
+                        <stop offset="1" stopColor={c.body[1]} />
                     </linearGradient>
                     <linearGradient id={arm} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#3da5ff" />
-                        <stop offset="1" stopColor="#1556c9" />
+                        <stop offset="0" stopColor={c.arm[0]} />
+                        <stop offset="1" stopColor={c.arm[1]} />
                     </linearGradient>
                     <radialGradient id={glow} cx="0.5" cy="0.5" r="0.5">
                         <stop offset="0" stopColor="#b8ffe0" />
@@ -63,7 +77,7 @@ export function Mascot({ size = 104, motion = 'bob', bubble, bubbleSide = 'left'
                 </defs>
 
                 <ellipse cx="60" cy="112" rx="30" ry="4" fill="#0b2a5b" opacity=".15" />
-                <line x1="60" y1="24" x2="60" y2="11" stroke="#1556c9" strokeWidth="3.5" strokeLinecap="round" />
+                <line x1="60" y1="24" x2="60" y2="11" stroke={c.line} strokeWidth="3.5" strokeLinecap="round" />
                 <circle cx="60" cy="9" r="6" fill={`url(#${glow})`}>
                     <animate attributeName="r" values="5.5;7;5.5" dur="1.6s" repeatCount="indefinite" />
                 </circle>
@@ -93,10 +107,10 @@ export function Mascot({ size = 104, motion = 'bob', bubble, bubbleSide = 'left'
                 <ellipse cx="37" cy="68" rx="5" ry="3" fill="#ff9fb8" opacity=".8" />
                 <ellipse cx="83" cy="68" rx="5" ry="3" fill="#ff9fb8" opacity=".8" />
                 <path d="M53 67 Q60 74 67 67" stroke="#0f2748" strokeWidth="3" strokeLinecap="round" fill="none" />
-                <circle cx="60" cy="91" r="7.5" fill="#34d399" stroke="#fff" strokeWidth="2" />
+                <circle cx="60" cy="91" r="7.5" fill={c.badge} stroke="#fff" strokeWidth="2" />
                 <path d="M56.4 91 l2.6 2.6 l4.6 -5" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-                <ellipse cx="44" cy="103" rx="9" ry="5" fill="#1556c9" />
-                <ellipse cx="76" cy="103" rx="9" ry="5" fill="#1556c9" />
+                <ellipse cx="44" cy="103" rx="9" ry="5" fill={c.line} />
+                <ellipse cx="76" cy="103" rx="9" ry="5" fill={c.line} />
             </svg>
         </div>
     );

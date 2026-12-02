@@ -11,6 +11,8 @@ import { hasTrailer, splitPlate, withTail } from '@/lib/finance/petty-truck-plat
 import { DriverPicker } from './DriverPicker';
 import { TirePositionPicker } from './TirePositionPicker';
 import { TruckPicker } from './TruckPicker';
+import { PettySelect } from './PettySelect';
+import { DateField } from '../DateField';
 import { Button, FIELD_SM, Req } from './ui';
 
 type Row = PettyItemDraft & Record<string, unknown>;
@@ -23,15 +25,14 @@ const TH = 'px-3 py-2.5 text-left text-xs font-medium text-ink-500 whitespace-no
 /** มือถือ: แถวกลายเป็นการ์ดซ้อน (grid 2 คอลัมน์) · จอใหญ่: ตารางปกติ — DOM ชุดเดียว */
 const CELL = 'sm:table-cell sm:px-3 sm:py-2 sm:align-middle';
 const MOBILE_LABEL = 'mb-1 block text-[11px] font-medium text-ink-500 sm:hidden';
-const CELL_LABEL = 'mb-1 block overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-medium text-ink-500';
-/** คอลัมน์ของช่องตามชนิด เมื่อทั้งแถวอยู่บรรทัดเดียว (จอ md ขึ้นไป): บีบได้ถึงขั้นต่ำที่ยังอ่านออก
- *  (วันที่ dd/mm/yyyy ≈ 128px) ถ้าประเภทไหนช่องเยอะจนเกินกรอบ (ยาง 10 ช่อง) แถวเลื่อนซ้าย-ขวาในกรอบการ์ดแทน ไม่ยุบจนอ่านไม่ออก */
-const cellTrack = (type: string) =>
-  type === 'money' || type === 'number' ? 'minmax(80px,0.8fr)'
-  : type === 'select' ? 'minmax(90px,0.9fr)'
-  : type === 'date' ? 'minmax(118px,1fr)'
-  : type === 'tire_positions' ? 'minmax(112px,1.1fr)'
-  : 'minmax(96px,1fr)';
+const CELL_LABEL = 'mb-1.5 block text-xs font-medium text-gray-700';
+const CELL_INPUT = `${FIELD_SM} h-10 w-full`;
+/**
+ * การ์ดรายการ (ผู้ใช้สั่ง 2/12/2026 "กรอกง่ายและยังทางการ"): ช่องเรียงกริดคอลัมน์เท่ากัน ตัดบรรทัดเองตามความกว้าง
+ * ไม่เลื่อนซ้าย-ขวา ป้ายไม่ถูกตัด · ช่องข้อความยาว (รถ คนขับ รายการที่ทำ ตำแหน่งยาง) กว้าง 2 ช่อง · ตัวเลขชิดขวา
+ */
+const WIDE_KEYS = new Set(['driver_name', 'remark']);
+const isWide = (f: { key: string; type: string }) => WIDE_KEYS.has(f.key) || f.type === 'tire_positions';
 
 /**
  * รายการของใบเบิก
@@ -165,11 +166,8 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
     }
     if (f.type === 'select') {
       return (
-        <select value={value} onChange={e => setCell(index, f.key, e.target.value)} aria-label={label}
-          className={`${FIELD_SM} h-9 w-full`}>
-          <option value="">เลือก</option>
-          {(f.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
-        </select>
+        <PettySelect size="sm" value={value} onChange={v => setCell(index, f.key, v)} aria-label={label}
+          options={(f.options ?? []).map(o => ({ value: o, label: o }))} />
       );
     }
     // วันที่ของแถวเปลี่ยน + มีรถแล้ว → ถามฟลีท/พจส.-พจร. ของวันใหม่ (เดิมถามแค่ตอนเลือกรถ ใส่วันทีหลังเลยไม่ได้สถานะ)
@@ -182,18 +180,22 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
         lookupFleet(index, { truck_code: code, truck_plate: String(row.truck_plate ?? '') }, next, true);
       }
     };
+    if (f.type === 'date') {
+      return <DateField value={value} onChange={onInput} aria-label={label} className="h-10 rounded-lg px-2.5 text-sm" />;
+    }
     return (
-      <input value={value} type={f.type === 'date' ? 'date' : 'text'}
+      <input value={value} type="text"
         inputMode={numeric ? 'decimal' : undefined}
         onChange={e => onInput(e.target.value)} aria-label={label}
-        className={`${FIELD_SM} h-9 w-full ${numeric ? 'text-right tabular-nums' : ''}`} />
+        placeholder={numeric ? '0' : undefined}
+        className={`${CELL_INPUT} ${numeric ? 'text-right tabular-nums' : ''}`} />
     );
   }
 
   return (
     <div>
       {rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#dbe4f3] px-4 py-8 text-center text-sm text-ink-500">
+        <div className="rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 px-4 py-8 text-center text-sm text-ink-500">
           ยังไม่มีรายการ — กด &ldquo;เพิ่มแถว&rdquo;{onAddMany && <> หรือ &ldquo;{manyLabel}&rdquo;</>} ด้านล่าง
         </div>
       ) : (
@@ -204,26 +206,27 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
             const trailer = !!truckField && !!row.truck_code && hasTrailer(String(row.truck_code), String(row.truck_plate ?? ''));
             return (
               <li key={index}
-                className={`rounded-lg border ${hint?.level === 'hard' ? 'border-rose-300' : 'border-[#dbe4f3]'}`}>
-                <div className="flex items-center justify-between gap-3 rounded-t-lg border-b border-[#edf1f7] bg-[#f7f9fc] py-1.5 pl-3.5 pr-1.5">
-                  <span className="text-xs font-semibold text-ink-700">รายการที่ {index + 1}</span>
-                  <div className="flex items-center gap-3">
+                className={`overflow-hidden rounded-xl border bg-white ${hint?.level === 'hard' ? 'border-rose-300' : 'border-gray-200'}`}>
+                <div className="flex items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 py-2 pl-3.5 pr-2">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+                    <span className="grid size-6 place-items-center rounded-md bg-brand-600/10 text-xs font-bold tabular-nums text-brand-700">{index + 1}</span>
+                    รายการที่ {index + 1}
+                  </span>
+                  <div className="flex items-center gap-2 sm:gap-3">
                     <span className="text-xs text-ink-500">รวม
-                      <span className="ml-2 text-sm font-semibold tabular-nums text-ink-900">{money(lineAmount(row.qty ?? 1, row.rate))}</span>
+                      <span className="ml-1.5 text-sm font-semibold tabular-nums text-ink-900">{money(lineAmount(row.qty ?? 1, row.rate))}</span>
+                      <span className="ml-1">บาท</span>
                     </span>
-                    <button type="button" aria-label={`ลบแถวที่ ${index + 1}`}
+                    <button type="button" aria-label={`ลบแถวที่ ${index + 1}`} title="ลบรายการนี้"
                       onClick={() => onChange(rows.filter((_, i) => i !== index))}
-                      className="inline-flex size-8 items-center justify-center rounded-md text-ink-300 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 sm:size-7">
+                      className="inline-flex size-8 items-center justify-center rounded-md text-ink-300 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
-                {/* จอ md ขึ้นไป: ทุกช่องของแถวอยู่บรรทัดเดียวเสมอและบีบให้พอดีกรอบ ไม่มีช่องหลุดออกนอกการ์ด (ผู้ใช้สั่ง 5/11/2026) · มือถือยังเรียง 2 คอลัมน์ */}
-                <div className="grid grid-cols-2 gap-x-3 gap-y-3 p-3.5 md:gap-x-2 md:overflow-x-auto md:[grid-template-columns:var(--row-cols)]"
-                  style={{ '--row-cols': [...(truckField ? ['minmax(240px,2fr)'] : []), ...(trailer ? ['minmax(118px,1fr)'] : []),
-                    ...fields.map(f => cellTrack(f.type))].join(' ') } as React.CSSProperties}>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 sm:grid-cols-4 lg:grid-cols-6">
                   {truckField && (
-                    <div className="col-span-2 min-w-0 md:col-span-1">
+                    <div className="col-span-2 min-w-0">
                       <span className={CELL_LABEL}>รถ{truckField.required && <Req />}</span>
                       <TruckPicker lineNo={index + 1}
                         code={String(row.truck_code ?? '')} plate={String(row.truck_plate ?? '')} fleet={row.fleet ? String(row.fleet) : null}
@@ -237,21 +240,24 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                     </div>
                   )}
                   {trailer && (
-                    <label className="col-span-2 block min-w-0 md:col-span-1">
+                    <label className="col-span-2 block min-w-0 sm:col-span-1">
                       <span className={CELL_LABEL}>ทะเบียนหาง</span>
                       <input value={splitPlate(String(row.truck_plate ?? '')).tail ?? ''} autoComplete="off"
                         onChange={e => setCell(index, 'truck_plate', withTail(String(row.truck_plate ?? ''), e.target.value))}
                         placeholder="เช่น สบ.73-0280" aria-label={`ทะเบียนหาง แถวที่ ${index + 1}`}
                         title="หางที่ลากอยู่จริง ถ้าไม่ตรงกับที่ระบบเติมให้ แก้ได้เลย"
-                        className={`${FIELD_SM} h-9 w-full`} />
+                        className={CELL_INPUT} />
                     </label>
                   )}
-                  {fields.map(f => (
-                    <label key={f.key} className="block min-w-0">
-                      <span className={CELL_LABEL}>{f.label}{f.required && <Req />}</span>
-                      {editor(f, row, index)}
-                    </label>
-                  ))}
+                  {fields.map(f => {
+                    const numeric = f.type === 'money' || f.type === 'number';
+                    return (
+                      <label key={f.key} className={`block min-w-0 ${isWide(f) ? 'col-span-2' : numeric ? 'col-span-1' : 'col-span-2 sm:col-span-1'}`}>
+                        <span className={CELL_LABEL}>{f.label}{f.required && <Req />}</span>
+                        {editor(f, row, index)}
+                      </label>
+                    );
+                  })}
                 </div>
                 {hint && (
                   <p className={`border-t px-3.5 py-2 text-xs ${hint.level === 'hard' ? 'border-rose-100 text-rose-700' : 'border-[#edf1f7] text-ink-500'}`}>
@@ -276,9 +282,9 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
           )}
         </div>
         {rows.length > 0 && (
-          <div className="flex items-baseline justify-between gap-4 rounded-lg border border-[#dbe4f3] bg-[#f7f9fc] px-4 py-2 sm:justify-end">
+          <div className="flex items-baseline justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 sm:justify-end">
             <span className="text-xs text-ink-500">รวม {rows.length} รายการ</span>
-            <span className="text-base font-semibold tabular-nums text-ink-900">{money(total)}</span>
+            <span className="text-base font-semibold tabular-nums text-ink-900">{money(total)} <span className="text-xs font-normal text-ink-500">บาท</span></span>
           </div>
         )}
       </div>

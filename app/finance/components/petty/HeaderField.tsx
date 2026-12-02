@@ -9,6 +9,8 @@ import { applyDriver, applyFleet } from '@/lib/finance/petty-driver-fill';
 import { DriverPicker } from './DriverPicker';
 import { TruckPicker } from './TruckPicker';
 import { EMPLOYEE_ROLE } from '@/lib/finance/petty-expense-code';
+import { DateField } from '../DateField';
+import { PettySelect } from './PettySelect';
 import { FIELD, LABEL, Req } from './ui';
 
 /** ช่องหัวใบหนึ่งช่อง เรนเดอร์ตามชนิดที่ spec บอก — เพิ่มชนิดใหม่ต้องเพิ่มที่นี่ที่เดียว */
@@ -113,7 +115,7 @@ export function HeaderField({ field, value, form, onChange }: {
     return (
       <div className="sm:col-span-3">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-ink-500">{label}</span>
+          <span className="text-sm font-medium text-gray-700">{label}</span>
           <div className="inline-flex overflow-hidden rounded-lg border border-[#dbe4f3] bg-white" role="group" aria-label="ปลายทางเงิน">
             {tab('bank', 'บัญชีธนาคาร')}{tab('promptpay', 'พร้อมเพย์')}{tab('bill', 'ใบชำระหนี้')}
           </div>
@@ -129,12 +131,9 @@ export function HeaderField({ field, value, form, onChange }: {
           {type === 'bank' && (
             <label className="block">
               <span className={LABEL}>ธนาคาร</span>
-              <select value={String(form.payee_bank ?? '')} className={FIELD}
-                aria-label="ชื่อธนาคาร"
-                onChange={e => onChange({ payee_bank: e.target.value })}>
-                <option value="">ชื่อธนาคาร</option>
-                {Object.entries(BANKS).map(([code, bank]) => <option key={code} value={code}>{bank.label}</option>)}
-              </select>
+              <PettySelect value={String(form.payee_bank ?? '')} aria-label="ชื่อธนาคาร" placeholder="ชื่อธนาคาร"
+                onChange={v => onChange({ payee_bank: v })}
+                options={Object.entries(BANKS).map(([code, bank]) => ({ value: code, label: bank.label }))} />
             </label>
           )}
           {type === 'bill' && (
@@ -161,11 +160,18 @@ export function HeaderField({ field, value, form, onChange }: {
     return (
       <label className="block">
         <span className={LABEL}>{label}</span>
-        <select value={String(value ?? '')} className={FIELD}
-          onChange={e => onChange({ [field.key]: e.target.value })}>
-          <option value="">เลือก</option>
-          {(field.options ?? []).map(option => <option key={option} value={option}>{option}</option>)}
-        </select>
+        <PettySelect value={String(value ?? '')} aria-label={field.label}
+          onChange={v => onChange({ [field.key]: v })}
+          options={(field.options ?? []).map(option => ({ value: option, label: option }))} />
+      </label>
+    );
+  }
+
+  if (field.type === 'date') {
+    return (
+      <label className="block">
+        <span className={LABEL}>{label}</span>
+        <DateField value={String(value ?? '')} onChange={onDateChange} aria-label={field.label} />
       </label>
     );
   }

@@ -17,6 +17,9 @@ import { FinanceCanvas, FinanceHeading, SummaryTiles } from '../components/Finan
 
 const TITLE = 'ใบเบิกเงินสดย่อยของฉัน';
 const CAPTION = 'ใบที่คุณเปิด สถานะ และสิ่งที่ต้องแก้';
+const DEPT_CAPTION = 'ใบที่คนในแผนกเดียวกันเปิด ดูได้อย่างเดียว';
+
+type Scope = 'mine' | 'dept';
 
 const TABS: PettyTab[] = [
   { key: 'all', label: 'ทั้งหมด' },
@@ -38,6 +41,8 @@ export default function MyPettyClaimsPage() {
 
 function MyPettyClaims() {
   const [tab, setTab] = useState('all');
+  // ทั้งแผนก = ใบของคนแผนกเดียวกัน ดูอย่างเดียว (ผู้ใช้สั่ง 2/12/2026) · BE คัดแผนกจาก employee_id ใน session
+  const [scope, setScope] = useState<Scope>('mine');
   const [claims, setClaims] = useState<PettyClaim[] | null>(null);
   const [types, setTypes] = useState<PettyExpenseType[]>([]);
   const [funds, setFunds] = useState<PettyFund[]>([]);
@@ -46,15 +51,16 @@ function MyPettyClaims() {
   const typeFilter = usePettyTypeFilter(types);
 
   const load = useCallback(async () => {
+    setClaims(null);
     try {
       // ทุกหน้า ไม่ใช่แค่ 200 ใบแรก — กรองประเภทแล้วตัวเลขจะได้ครบ
-      const [page, t, f] = await Promise.all([listAllClaims({ view: 'mine' }), getExpenseTypes(), getFunds(true)]);
+      const [page, t, f] = await Promise.all([listAllClaims({ view: scope }), getExpenseTypes(), getFunds(true)]);
       setClaims(page.items); setTypes(t); setFunds(f);
     } catch (err) {
       setClaims([]);
       showAlert({ icon: 'error', title: 'โหลดรายการไม่สำเร็จ', text: (err as Error).message });
     }
-  }, []);
+  }, [scope]);
   useEffect(() => { void load(); }, [load]);
 
   // หน้าโชว์ทันที (แบบหน้า Advance) — ระหว่างโหลดตัวเลขเป็น "-" และตารางหมุนรอ
@@ -75,7 +81,7 @@ function MyPettyClaims() {
       <FinanceHeading
         icon={ClipboardCheck}
         title={TITLE}
-        caption={CAPTION}
+        caption={scope === 'dept' ? DEPT_CAPTION : CAPTION}
         actions={(
           <Link href="/finance/petty/new" className="v2-btn text-sm">
             <Plus className="h-4 w-4" /> เปิดใบใหม่
@@ -85,9 +91,29 @@ function MyPettyClaims() {
       <SummaryTiles items={stats} />
       <PettyListView variant="canvas" claims={list} loading={claims === null} types={types} funds={funds} tabs={TABS} activeTab={tab} onTabChange={setTab}
         onOpen={c => { setOpenId(c.form_id); setSheetOpen(true); }}
-        filters={<TypeFilter types={types} value={typeFilter.code} onChange={typeFilter.setCode} onCanvas />}
-        exportFileBase={typeFilter.code ? `เงินสดย่อยของฉัน-${typeFilter.name}` : 'เงินสดย่อยของฉัน'} hideColumns={['creator']} />
+        filters={(
+          <div className="flex flex-wrap items-center gap-2">
+            <ScopeSwitch value={scope} onChange={s => { setScope(s); setTab('all'); }} />
+            <TypeFilter types={types} value={typeFilter.code} onChange={typeFilter.setCode} onCanvas />
+          </div>
+        )}
+        exportFileBase={`${scope === 'dept' ? 'เงินสดย่อยของแผนก' : 'เงินสดย่อยของฉัน'}${typeFilter.code ? `-${typeFilter.name}` : ''}`}
+        hideColumns={scope === 'dept' ? [] : ['creator']} />
       <PettySheet formId={openId} isOpen={sheetOpen} onClose={() => setSheetOpen(false)} onChanged={() => void load()} />
     </FinanceCanvas>
+  );
+}
+
+function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (s: Scope) => void }) {
+  const opts: [Scope, string][] = [['mine', 'ของฉัน'], ['dept', 'ทั้งแผนก']];
+  return (
+    <div role="radiogroup" aria-label="ใบของใคร" className="inline-flex rounded-lg border border-white/40 bg-white/10 p-0.5">
+      {opts.map(([key, label]) => (
+        <button key={key} type="button" role="radio" aria-checked={value === key} onClick={() => onChange(key)}
+          className={`rounded-md px-3 py-1 text-sm transition-colors ${value === key ? 'bg-white font-medium text-brand-700' : 'text-white hover:bg-white/15'}`}>
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }

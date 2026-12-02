@@ -487,6 +487,30 @@
 .swal2-container { pointer-events: auto; }
 
 
+/* ธีม Advance = เขียวอมฟ้า (teal) — Finance ทั้งฝั่งเป็นเขียว (ผู้ใช้สั่ง 2/12/2026) แต่ต้องแยก Advance กับเงินสดย่อยออก
+   ครอบทุกหน้า /finance ที่ไม่ใช่ /finance/petty ผ่าน app/finance/layout.tsx · ต้องอยู่ก่อน .theme-petty (กฎ .v2-shell ชนกัน ตัวหลังชนะ) */
+.theme-advance {
+  --brand-50: #f0fdfa;
+  --brand-100: #ccfbf1;
+  --brand-200: #99f6e4;
+  --brand-300: #5eead4;
+  --brand-400: #2dd4bf;
+  --brand-500: #14b8a6;
+  --brand-600: #0d9488;
+  --brand-700: #0f766e;
+  --brand-800: #115e59;
+  --brand-900: #134e4a;
+}
+.theme-advance .v2-shell {
+  background: linear-gradient(140deg, #0f766e 0%, #0d9488 55%, #2dd4bf 100%);
+}
+.theme-advance .v2-btn {
+  background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
+  box-shadow: 0 8px 18px -8px rgba(13, 148, 136, .8);
+}
+.theme-advance .v2-btn:hover { box-shadow: 0 12px 24px -8px rgba(13, 148, 136, .85); }
+.theme-advance .v2-canvas { background: linear-gradient(180deg, #ccfbf1 0%, #f0fdfa 45%, #f7fbfb 100%); }
+
 /* ธีมเงินสดย่อย = เขียว (ผู้ใช้สั่ง 7/11/2026) — ครอบทุกหน้า /finance/petty ผ่าน app/finance/petty/layout.tsx
    เฉดเดียวกับ WMS (#1B8C4B) ไล่ระดับให้ตัดกับข้อความขาว/เข้มเท่าของเดิม · ink-900 ยังเป็นน้ำเงินเข้ม (ตัวหนังสือ) ไม่เปลี่ยน */
 .theme-petty {

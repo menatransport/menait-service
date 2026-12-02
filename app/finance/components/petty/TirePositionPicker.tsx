@@ -58,7 +58,7 @@ export function TirePositionPicker({ value, qty, onChange, readOnly = false, mis
   return (
     <div ref={box} className="relative">
       <button ref={trigger} type="button" onClick={toggle} aria-label={label} aria-expanded={open}
-        className={`h-9 w-full truncate rounded-lg border bg-white px-2.5 py-1.5 text-left text-sm ${missing ? 'border-rose-300' : 'border-[#dbe4f3]'} ${picked.length ? 'text-ink-900' : 'text-ink-300'}`}>
+        className={`h-10 w-full truncate rounded-lg border bg-white px-2.5 py-1.5 text-left text-sm transition-all duration-200 hover:border-brand-600/40 ${missing ? 'border-rose-300' : 'border-gray-200'} ${picked.length ? 'text-ink-900' : 'text-gray-400'}`}>
         {picked.length ? picked.join(', ') : 'เลือกตำแหน่ง'}
       </button>
       {hint && <p className="mt-0.5 text-[11px] text-ink-500">{hint}</p>}

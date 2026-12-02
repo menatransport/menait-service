@@ -68,7 +68,8 @@ export default function HomePage() {
     }, []);
 
     return (
-        <div className="h-dvh overflow-hidden">
+        // หน้าหลัก Finance ใช้ธีมเขียว (.theme-petty ใน globals.css) ให้ตรงกับน้องมีนาสีเขียว
+        <div className={cn('h-dvh overflow-hidden', group.id === 'finance' && 'theme-petty')}>
             <DesktopHome firstName={firstName} group={group} adminGroup={adminGroup} onNavigate={navigate} />
             <MobileHome firstName={firstName} group={group} adminGroup={adminGroup} onNavigate={navigate} />
             <AccessReviewReminder enabled={isClient && Boolean(user)} />
@@ -100,7 +101,7 @@ function DesktopHome({ firstName, group, adminGroup, onNavigate }: LayoutProps) 
                     <div className="absolute w-[260px] h-[260px] rounded-full bg-white/10 -right-[60px] -top-[80px]" />
                 </div>
 
-                <NavbarHeader isHome className="z-40 sm:pt-[clamp(6px,1.6vh,24px)] pb-0" />
+                <NavbarHeader isHome group={group.id} className="z-40 sm:pt-[clamp(6px,1.6vh,24px)] pb-0" />
 
                 {/* Sits under the user menu, so it stays below the menu's z-40 dropdown */}
                 <OrganizationShortcut
@@ -109,7 +110,7 @@ function DesktopHome({ firstName, group, adminGroup, onNavigate }: LayoutProps) 
                 />
 
                 <div className="relative flex flex-col items-center gap-[clamp(4px,1vh,10px)] px-6 text-center animate-fade-in-up motion-reduce:animate-none">
-                    <Mascot size={150} className="-mt-[clamp(8px,3vh,28px)] [&>svg]:w-[clamp(64px,12vh,150px)] [&>svg]:h-[clamp(64px,12vh,150px)]" />
+                    <Mascot size={150} tone={group.id === 'finance' ? 'green' : 'blue'} className="-mt-[clamp(8px,3vh,28px)] [&>svg]:w-[clamp(64px,12vh,150px)] [&>svg]:h-[clamp(64px,12vh,150px)]" />
                     <h1 className="font-display text-[clamp(24px,4.3vh,44px)] font-bold text-white leading-tight">
                         สวัสดีค่ะ{' '}
                         <span className="bg-linear-to-r from-[#fff6b0] to-[#ffd166] bg-clip-text text-transparent drop-shadow-[0_2px_8px_rgba(15,39,72,0.18)]">
@@ -408,10 +409,10 @@ function MobileHome({ firstName, group, adminGroup, onNavigate }: LayoutProps) {
                 <div className="v2-orb w-[260px] h-[260px] -left-[120px] top-[120px] opacity-85" />
             </div>
 
-            <NavbarHeader isHome className="z-40 pb-0" />
+            <NavbarHeader isHome group={group.id} className="z-40 pb-0" />
 
             <div className="relative shrink-0 flex items-center gap-2.5 px-5 pb-[clamp(12px,2.6vh,24px)]">
-                <Mascot size={96} className="[&>svg]:w-[clamp(60px,11vh,96px)] [&>svg]:h-[clamp(60px,11vh,96px)]" />
+                <Mascot size={96} tone={group.id === 'finance' ? 'green' : 'blue'} className="[&>svg]:w-[clamp(60px,11vh,96px)] [&>svg]:h-[clamp(60px,11vh,96px)]" />
                 <div className="v2-bubble text-sm max-w-[220px]" style={{ borderRadius: '18px 18px 18px 4px' }}>
                     สวัสดีค่ะ <strong className="font-semibold text-brand-600">คุณ{firstName}</strong><br />เลือกแอปที่ต้องการได้เลย
                 </div>

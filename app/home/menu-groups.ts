@@ -42,11 +42,46 @@ export function focusGroup(groups: readonly MenuGroup[], id: string | null | und
     return groups.find(g => g.id === key) ?? null;
 }
 
+const underPath = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+/** หน้าที่เป็นของกลุ่มนั้นแน่ ๆ นอกจาก /<group id>/* — หน้าแอดมินอยู่ใต้ IT Service */
+const GROUP_PATHS: Record<string, string[]> = {
+    it: ['/issue', '/service', '/mytickets', '/access-review', '/survey-it', '/dashboard', '/builder', '/master'],
+    ops: ['/ops', '/survey-ops'],
+    finance: ['/finance'],
+};
+
+/**
+ * กลุ่มของหน้านี้ (it / ops / finance) — null = หน้ากลาง เช่น /settings, /u, /home, /organization
+ * (navbar ใช้กลุ่มล่าสุดที่เปิดอยู่แทน)
+ */
+export function groupIdForPath(pathname: string | null | undefined): string | null {
+    if (!pathname) return null;
+    return Object.entries(GROUP_PATHS).find(([, prefixes]) => prefixes.some(p => underPath(pathname, p)))?.[0] ?? null;
+}
+
+/** ชื่อเว็บตามกลุ่ม (โลโก้มุมซ้ายบน + ชื่อแท็บ): it → menaIT · ops → menaOPS · finance → menaFinance */
+export function siteNameFor(groupId: string | null | undefined): string {
+    if (groupId === 'ops') return 'menaOPS';
+    if (groupId === 'finance') return 'menaFinance';
+    return 'menaIT';
+}
+
+/** หน้าหลักของกลุ่ม: it → /home · ops → /home?group=ops · finance → /home?group=finance */
+export function groupHomeHref(groupId: string | null | undefined): string {
+    return groupId && groupId !== DEFAULT_GROUP_ID ? `/home?group=${groupId}` : '/home';
+}
+
 /** "หน้าหลัก" link that keeps you in the group you came from: /ops/* → /home?group=ops, /finance/* → /home?group=finance */
 export function homeHrefFor(pathname: string | null | undefined): string {
-    const id = MENU_GROUPS.find(g => !g.adminOnly && g.id !== DEFAULT_GROUP_ID
-        && (pathname === `/${g.id}` || pathname?.startsWith(`/${g.id}/`)))?.id;
-    return id ? `/home?group=${id}` : '/home';
+    return groupHomeHref(groupIdForPath(pathname));
+}
+
+/** เมนูของกลุ่มแบบแบนสำหรับ navbar — เมนูย่อยได้ section = ชื่อกลุ่มย่อย, ตัดรายการที่ยังไม่เปิดใช้ */
+export function flatMenuItems(items: readonly MenuItem[]): MenuItem[] {
+    return items.flatMap(item => item.children
+        ? flatMenuItems(item.children).map(c => ({ ...c, section: c.section ?? item.title }))
+        : isMenuItemReady(item) ? [item] : []);
 }
 
 /** An item with a link or with sub-items can be opened; anything else is "เร็ว ๆ นี้". */

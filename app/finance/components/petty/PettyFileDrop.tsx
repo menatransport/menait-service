@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, type DragEvent } from 'react';
-import { FileText, Upload, X } from 'lucide-react';
+import { Paperclip, X } from 'lucide-react';
 import { Req, Tag } from './ui';
 
 /**
@@ -47,10 +47,10 @@ export function PettyFileDrop({ label, required = false, max, note, files, onCha
       <label htmlFor={id}
         onDragOver={e => { e.preventDefault(); if (!disabled) setOver(true); }}
         onDragLeave={() => setOver(false)} onDrop={onDrop}
-        className={`flex min-h-16 items-center gap-3 rounded-xl border-[1.5px] border-dashed bg-white px-3.5 py-3 transition-colors ${
-          disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-ink-300'} ${
-          over ? 'border-brand-600 bg-[#f6f9fe]' : 'border-[#dbe4f3]'} focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15`}>
-        <Upload className="h-[18px] w-[18px] shrink-0 text-ink-500" aria-hidden />
+        className={`flex min-h-16 items-center gap-3 rounded-xl border-2 border-dashed px-3.5 py-3 transition-colors ${
+          disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-brand-600/40 hover:bg-brand-50'} ${
+          over ? 'border-brand-600 bg-brand-50' : 'border-gray-200 bg-gray-50'} focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15`}>
+        <Paperclip className="h-4 w-4 shrink-0 text-gray-500" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13.5px] text-ink-700">{label}{required && <Req />}</span>
           <span className="block truncate text-[11.5px] text-ink-500">{note || hint}</span>
@@ -63,12 +63,11 @@ export function PettyFileDrop({ label, required = false, max, note, files, onCha
       {files.length > 0 && (
         <ul className="mt-2 space-y-1">
           {files.map((f, i) => (
-            <li key={`${f.name}-${i}`} className="flex items-center gap-2 text-xs text-ink-700">
-              <FileText className="h-3.5 w-3.5 shrink-0 text-ink-300" aria-hidden />
+            <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-1.5 text-xs text-ink-700">
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
               {!disabled && (
                 <button type="button" aria-label={`เอาไฟล์ ${f.name} ออก`} onClick={() => onChange(files.filter((_, j) => j !== i))}
-                  className="inline-flex size-6 items-center justify-center rounded text-ink-300 hover:bg-rose-50 hover:text-rose-600">
+                  className="inline-flex size-6 items-center justify-center rounded text-gray-400 hover:text-rose-600">
                   <X className="h-3.5 w-3.5" />
                 </button>
               )}

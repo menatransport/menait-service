@@ -5,6 +5,8 @@ import type { PettySpec } from '@/app/finance/types-petty';
 import { searchTrucks } from '@/app/finance/petty-api';
 import { parseTruckPaste, type PettyItemDraft } from '@/lib/finance/petty-items';
 import { blankItem, itemFields } from '@/lib/finance/petty-spec';
+import { DateField } from '../DateField';
+import { PettySelect } from './PettySelect';
 import { Button, FIELD, LABEL, Notice } from './ui';
 
 /** ของจริงมี 16 แถว ถ้ากรอกทีละช่องคงไม่มีใครใช้ — วางรหัสรถรวดเดียวแล้วเติมเลขบัตรทีหลัง */
@@ -65,17 +67,15 @@ export function AddManyTrucksDialog({ spec, onClose, onAdd }: {
         </label>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="block"><span className={LABEL}>วันที่</span>
-            <input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} className={FIELD} />
+            <DateField value={eventDate} onChange={setEventDate} aria-label="วันที่" />
           </label>
           <label className="block"><span className={LABEL}>ราคา/ครั้ง</span>
             <input value={rate} onChange={e => setRate(e.target.value)} inputMode="decimal" className={`${FIELD} text-right`} />
           </label>
           {typeField && (
             <label className="block"><span className={LABEL}>{typeField.label}</span>
-              <select value={truckType} onChange={e => setTruckType(e.target.value)} className={FIELD}>
-                <option value="">เลือก</option>
-                {(typeField.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
-              </select>
+              <PettySelect value={truckType} onChange={setTruckType} aria-label={typeField.label}
+                options={(typeField.options ?? []).map(o => ({ value: o, label: o }))} />
             </label>
           )}
         </div>

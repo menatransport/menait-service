@@ -13,13 +13,14 @@ import { cn } from '@/lib/utils';
  */
 
 export const LINE = 'border-[#edf1f7]';
-export const FIELD = 'h-11 w-full rounded-[10px] border border-[#dbe4f3] bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-ink-300 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15 disabled:bg-[#f7f9fc] disabled:text-ink-500';
-export const FIELD_SM = 'rounded-lg border border-[#dbe4f3] bg-white px-2.5 py-1.5 text-sm text-ink-900 placeholder:text-ink-300 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15 disabled:bg-[#f7f9fc]';
-export const LABEL = 'mb-1.5 block text-xs font-medium text-ink-500';
+// ช่องกรอกหน้าตาเดียวกับฟอร์ม Advance (renderForm INPUT_BASE_CLASS) — ผู้ใช้สั่ง 2/12/2026
+export const FIELD = 'h-11 w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-ink-900 placeholder:text-gray-400 transition-all duration-200 hover:border-brand-600/40 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:bg-gray-50 disabled:text-ink-500 disabled:hover:border-gray-200 aria-[invalid=true]:border-rose-300 aria-[invalid=true]:bg-rose-50/50';
+export const FIELD_SM = 'rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-ink-900 placeholder:text-gray-400 transition-all duration-200 hover:border-brand-600/40 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:bg-gray-50 disabled:hover:border-gray-200';
+export const LABEL = 'mb-1.5 block text-sm font-medium text-gray-700';
 
 /** เครื่องหมายช่องบังคับ */
 export function Req() {
-  return <span className="text-rose-600" aria-hidden> *</span>;
+  return <span className="text-xs text-rose-400" aria-hidden> *</span>;
 }
 
 /** หน้าของเงินสดย่อย: หัวเรื่องบนพื้นน้ำเงิน + แผ่นขาวแผ่นเดียว (footer = แถบติดล่าง) */
@@ -50,22 +51,6 @@ export function PettyPage({ title, caption, aside, children, footer, width = 'ma
         </div>
       </main>
     </Navbar>
-  );
-}
-
-/** การ์ดผู้เบิกบนพื้นน้ำเงิน: วงกลมอักษรแรก + ชื่อ + รหัส · แผนก · สาขา (ผู้ใช้ขอให้เด่นกว่าข้อความลอย 5/11/2026) */
-export function HeaderMeta({ primary, secondary }: { primary: ReactNode; secondary?: ReactNode }) {
-  const initial = typeof primary === 'string' ? primary.trim().charAt(0) : '';
-  return (
-    <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-white/15 px-3.5 py-2 ring-1 ring-white/30 backdrop-blur-sm sm:px-4 sm:py-2.5">
-      {initial && (
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-base font-semibold text-brand-700" aria-hidden>{initial}</span>
-      )}
-      <div className="min-w-0 leading-tight">
-        <p className="truncate text-sm font-semibold text-white sm:text-[15px]">{primary}</p>
-        {secondary && <p className="mt-0.5 truncate text-xs text-white/85">{secondary}</p>}
-      </div>
-    </div>
   );
 }
 
@@ -227,16 +212,17 @@ export function StepSection({ index, label, done = false, optional = false, hint
   index: number; label: ReactNode; done?: boolean; optional?: boolean; hint?: ReactNode; actions?: ReactNode; children?: ReactNode;
 }) {
   return (
-    <section className={`border-t ${LINE} py-6 first:border-t-0 first:pt-1 last:pb-1`} aria-label={`ขั้นที่ ${index}`}>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+    <section className="py-5 first:pt-1 last:pb-1" aria-label={`ขั้นที่ ${index}`}>
+      {/* หัวข้อเป็นแถบพื้นสีอ่อน + เส้นสีแบรนด์ด้านซ้าย ให้เห็นแต่ละส่วนชัด (ผู้ใช้สั่ง 2/12/2026) */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border-l-4 border-brand-600 bg-brand-50 px-3.5 py-2.5">
         <div className="flex min-w-0 items-start gap-3">
           <div className="min-w-0">
-            <h2 className="font-display text-[15px] font-semibold leading-7 text-ink-900">
+            <h2 className="font-display text-[15px] font-semibold leading-7 text-brand-900">
               {label}
               {optional && <span className="ml-2 text-xs font-normal text-ink-500">ไม่บังคับ</span>}
-              {done && <span className="ml-2 rounded-full bg-[#e7f5ec] px-2 py-0.5 align-middle text-[11px] font-medium text-brand-800">✓ ครบ</span>}
+              {done && <span className="ml-2 rounded-full bg-white px-2 py-0.5 align-middle text-[11px] font-medium text-brand-800 ring-1 ring-brand-200">✓ ครบ</span>}
             </h2>
-            {hint && <p className="text-xs text-ink-500">{hint}</p>}
+            {hint && <p className="text-xs text-ink-700">{hint}</p>}
           </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
