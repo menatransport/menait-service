@@ -55,17 +55,19 @@ export function documentControlFooter(d: DocumentControl): string {
 const IMAGE_RE = /\.(jpe?g|png|gif|webp)$/i;
 export const isImageFile = (name: string) => IMAGE_RE.test(name);
 
-export interface PrintFile { fileName: string; url: string; folder: string }
+/** image = แสดงเป็นรูป (หน้า PDF ที่แปลงแล้ว) · ไม่ใส่ดูจากนามสกุลไฟล์ */
+export interface PrintFile { fileName: string; url: string; folder: string; image?: boolean }
 
 /** Image pages (2 per row, caption "folder label · file name") + a list of non-image files. '' when nothing is attached. */
 export function attachmentPagesHtml(files: PrintFile[], folders: string[], labels: Record<string, string>): string {
   const picked = folders.flatMap(f => files.filter(x => x.folder === f));
   if (!picked.length) return '';
-  const images = picked.filter(f => isImageFile(f.fileName));
-  const others = picked.filter(f => !isImageFile(f.fileName));
+  const isImg = (f: PrintFile) => f.image ?? isImageFile(f.fileName);
+  const images = picked.filter(isImg);
+  const others = picked.filter(f => !isImg(f));
   const cap = (f: PrintFile) => `${esc(labels[f.folder] ?? f.folder)} · ${esc(displayFileName(f.fileName))}`;
   const imgs = images.length
-    ? `<div class="att-grid">${images.map(f => `<figure><img src="${esc(f.url)}" alt=""><figcaption>${cap(f)}</figcaption></figure>`).join('')}</div>`
+    ? `<div class="att-grid">${images.map(f => `<figure${f.image ? ' class="page"' : ''}><img src="${esc(f.url)}" alt=""><figcaption>${cap(f)}</figcaption></figure>`).join('')}</div>`
     : '';
   const list = others.length
     ? `<div class="att-other"><div class="att-h">ไฟล์แนบอื่น ๆ (ไม่แสดงเป็นรูป)</div><ul>${others.map(f => `<li>${cap(f)}</li>`).join('')}</ul></div>`
@@ -96,6 +98,9 @@ table.print-wrap > thead > tr > td, table.print-wrap > tbody > tr > td, table.pr
 .att-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .att-grid figure { break-inside: avoid; border: 1px solid var(--line); border-radius: 3px; padding: 6px; }
 .att-grid img { display: block; width: 100%; max-height: 105mm; object-fit: contain; }
+/* หน้า PDF ที่แปลงเป็นภาพ: เต็มความกว้าง หน้าละหน้า อ่านตัวหนังสือออก */
+.att-grid figure.page { grid-column: 1 / -1; }
+.att-grid figure.page img { max-height: 225mm; }
 .att-grid figcaption { font-size: 9px; color: var(--muted); margin-top: 4px; word-break: break-all; }
 .att-other { margin-top: 12px; font-size: 10.5px; }
 .att-other .att-h { font-weight: 600; color: var(--teal); margin-bottom: 3px; }

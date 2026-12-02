@@ -161,6 +161,25 @@ export async function GET(req: NextRequest) {
 
   const folderPath = `${BASE_PATH}/${form_id}/`;
 
+  // ?key= ส่งตัวไฟล์ผ่านเว็บเราเอง (ไม่ติด CORS ของ S3) — ใช้แปลง PDF แนบเป็นภาพตอนพิมพ์ (2/12/2026)
+  const key = searchParams.get('key');
+  if (key !== null) {
+    if (!key.startsWith(folderPath) || key.includes('..')) {
+      return NextResponse.json({ error: 'ไฟล์ไม่ได้อยู่ในเอกสารนี้' }, { status: 400 });
+    }
+    try {
+      const obj = await s3.send(new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+      const bytes = await obj.Body?.transformToByteArray();
+      if (!bytes) return NextResponse.json({ error: 'ไม่พบไฟล์' }, { status: 404 });
+      return new NextResponse(Buffer.from(bytes), {
+        headers: { 'Content-Type': obj.ContentType ?? 'application/octet-stream', 'Cache-Control': 'private, no-store' },
+      });
+    } catch (err) {
+      console.error('S3 Get Error:', err);
+      return NextResponse.json({ error: 'ดึงไฟล์ไม่สำเร็จ' }, { status: 404 });
+    }
+  }
+
   try {
     const listCommand = new ListObjectsV2Command({
       Bucket: BUCKET_NAME,

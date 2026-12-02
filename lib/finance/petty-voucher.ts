@@ -124,6 +124,13 @@ const PETTY_SET_CSS = `
 .seg.fill > tbody > tr > td > .doc-part { min-height: 247mm; }
 `;
 
+/** ไฟล์แนบทุกขั้นตอนอย่างเดียว (เมนู "ไฟล์แนบทุกขั้นตอน" 2/12/2026) · ไม่มีไฟล์ = หน้าบอกว่ายังไม่มี */
+export function pettyAttachmentsHtml(claim: PettyClaim, attachmentsHtml: string): string {
+  const body = attachmentsHtml.replace('<section class="att">', '<section class="att" style="break-before:auto">')
+    || `<section class="att" style="break-before:auto"><div class="att-title">เอกสารแนบ <small>Attachments</small></div><p>ใบ ${esc(claim.form_id)} ยังไม่มีไฟล์แนบ</p></section>`;
+  return singleDoc({ title: `${claim.form_id} — ไฟล์แนบ`, body, footerHtml: footer(claim, 'Attachments (PC)') });
+}
+
 export function pettyVoucherHtml(opts: VoucherOpts): string {
   return singleDoc(pettyVoucherPart(opts));
 }
