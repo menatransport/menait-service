@@ -284,6 +284,7 @@ export function approveSummaryHtml(claim: PettyClaim,
   balance: { available: number } | null, debtDocNo: string | null | undefined = claim.debt_doc_no): string {
   const payeeType = typeof claim.detail?.payee_type === 'string' ? claim.detail.payee_type : null;
   const calc = transferCalc(claim.amount, payeeType, claim.wht_amount);
+  const cash = paidInCash(claim.detail);
   const rows: string[] = [];
   if (balance) {
     const after = balance.available - claim.amount;
@@ -295,8 +296,8 @@ export function approveSummaryHtml(claim: PettyClaim,
   }
   const transfer = `<div style="margin-top:10px;padding:10px 0 0;border-top:1px solid #edf1f7">
 <div style="display:flex;justify-content:space-between"><span>ยอดตามบิล</span><span>${money(calc.bill)} บาท</span></div>
-<div style="display:flex;justify-content:space-between;font-size:16px"><span>ยอดที่ต้องโอนจริง</span><b>${money(calc.transfer)} บาท</b></div>
-<div style="font-size:12px;color:#6b7f9e;margin-top:4px">${escapeHtml(calc.note)}</div></div>`;
+<div style="display:flex;justify-content:space-between;font-size:16px"><span>${cash ? 'ยอดที่ต้องจ่ายเงินสด' : 'ยอดที่ต้องโอนจริง'}</span><b>${money(calc.transfer)} บาท</b></div>
+<div style="font-size:12px;color:#6b7f9e;margin-top:4px">${escapeHtml(cash ? calc.note.replace(/โอนตามยอดบิล/, 'จ่ายตามยอดบิล') : calc.note)}</div></div>`;
   // เลขรับสภาพหนี้ไม่ต้องมีตอนอนุมัติ ใส่หลังโอนได้ แต่ต้องมีก่อนส่งเคลียร์
   const debtText = debtDocNo ? `ใบรับสภาพหนี้เลขที่ ${escapeHtml(debtDocNo)}` : 'ใส่เลขรับสภาพหนี้หลังโอนเงินได้ ต้องมีก่อนส่งเคลียร์';
   const debt = debtDocNo || needsDebtDoc(claim)
