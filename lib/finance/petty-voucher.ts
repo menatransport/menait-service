@@ -341,6 +341,7 @@ export function itemSummaryHtml(opts: VoucherOpts & {
       if (f.key === 'ref_no') return item?.ref_no ?? claim.receipt_no ?? '';
       if (f.key === 'truck') return [item?.truck_code, item?.truck_plate].filter(Boolean).join(' / ');
       if (f.key === 'driver' || f.key === 'driver_name') return claim.driver_name ?? '';
+      if (f.key === 'remark') return item?.remark ?? String(detail.remark ?? '');
       // ช่องที่เป็นคอลัมน์ของใบเอง (เลขที่ใบเสร็จ เลข DD ฯลฯ) มาก่อนค่าใน detail
       const own = (claim as unknown as Record<string, unknown>)[f.key];
       if (own !== undefined && own !== null && own !== '') return String(own);
@@ -349,7 +350,9 @@ export function itemSummaryHtml(opts: VoucherOpts & {
     };
     const fields = (spec?.header_fields ?? []).map(f => field(f.label, value(f)) +
       (f.type === 'truck' ? field('ฟลีท', claimFleets(claim) || String(detail.fleet ?? '') || '-') : '')).join('');
-    content = `<div class="kv">${fields}${field('หมายเหตุ', item?.remark ?? '')}</div>` +
+    // ประเภทที่มีช่องหมายเหตุในหน้าเปิดใบ (ค่าทางด่วน ค่าเดินทาง 2/12/2026) พิมพ์ตามลำดับใน spec ไม่ต่อท้ายซ้ำ
+    const hasRemark = (spec?.header_fields ?? []).some(f => f.key === 'remark');
+    content = `<div class="kv">${fields}${hasRemark ? '' : field('หมายเหตุ', item?.remark ?? '')}</div>` +
       `<div class="sum"><div class="dates"></div>${totalBox('รวมทั้งสิ้น', money(Number(claim.amount)), bahtText(Number(claim.amount)))}</div>`;
   }
 

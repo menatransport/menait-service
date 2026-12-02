@@ -273,6 +273,19 @@ describe('ใบสรุปรายการประกอบ — คอล�
     expect(out).toContain('<div class="kv">');
     expect(out).toMatch(/\.kv \.f \.v \{ white-space: normal;/);
   });
+  test('ช่องหมายเหตุใน spec (ค่าทางด่วน/ค่าเดินทาง 2/12/2026) พิมพ์ค่าที่กรอก ช่องเดียว ไม่ซ้ำ', () => {
+    const spec = { item_based: false, header_fields: [
+      { key: 'route_from', label: 'ขึ้นด่าน', type: 'text' }, { key: 'remark', label: 'หมายเหตุ', type: 'text' } ] };
+    const toll = { ...claim, expense_type: 'TOLL', detail: { route_from: 'โป่ง2', remark: 'รถติดหนัก ใช้ทางด่วนแทน' },
+      items: [{ line_no: 1, event_date: '2026-11-30', qty: 1, rate: 235, amount: 235, remark: 'รถติดหนัก ใช้ทางด่วนแทน' }] } as unknown as PettyClaim;
+    const out = itemSummaryHtml({ claim: toll, fund, typeName: 'ค่าทางด่วน', spec: spec as never });
+    expect(out).toContain('รถติดหนัก ใช้ทางด่วนแทน');
+    expect(out.match(/>หมายเหตุ</g)?.length).toBe(1);
+  });
+  test('ประเภทที่ไม่มีช่องหมายเหตุใน spec ยังมีหมายเหตุท้ายตารางเหมือนเดิม', () => {
+    const out = itemSummaryHtml({ claim, fund, typeName: 'x', spec: { item_based: false, header_fields: [] } as never });
+    expect(out.match(/>หมายเหตุ</g)?.length).toBe(1);
+  });
 });
 
 describe('ใบสรุปรายการ ครบทุกประเภท (ผู้ใช้สั่ง 2026-10-13)', () => {
