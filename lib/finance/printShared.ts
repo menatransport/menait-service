@@ -124,7 +124,8 @@ export function wrapDocument(opts: { title: string; body: string; footerHtml: st
 </body></html>`;
 }
 
-export interface DocSegment { body: string; className?: string }
+/** footerHtml = Document Control ของส่วนนี้เอง (ชุดพิมพ์เงินสดย่อย ใบละชื่อเอกสาร) · ไม่ใส่ใช้ของทั้งชุด */
+export interface DocSegment { body: string; className?: string; footerHtml?: string }
 
 /**
  * Several print-wrap tables in one document (each starts a new page), for segments on different page sizes
@@ -135,7 +136,7 @@ export interface DocSegment { body: string; className?: string }
  */
 export function wrapSegments(opts: { title: string; segments: DocSegment[]; footerHtml: string; extraCss?: string; fontCss?: boolean }): string {
   const tables = opts.segments.map(sg =>
-    `<table class="print-wrap seg${sg.className ? ` ${esc(sg.className)}` : ''}"><thead><tr><td><div class="head-space"></div></td></tr></thead><tbody><tr><td>${sg.body}</td></tr></tbody><tfoot><tr><td><div class="seg-footer">${opts.footerHtml}</div></td></tr></tfoot></table>`);
+    `<table class="print-wrap seg${sg.className ? ` ${esc(sg.className)}` : ''}"><thead><tr><td><div class="head-space"></div></td></tr></thead><tbody><tr><td>${sg.body}</td></tr></tbody><tfoot><tr><td><div class="seg-footer">${sg.footerHtml ?? opts.footerHtml}</div></td></tr></tfoot></table>`);
   return `${head(opts.title, (opts.extraCss ?? '') + SEGMENT_CSS, opts.fontCss)}<body>
 ${tables.join('\n')}
 </body></html>`;

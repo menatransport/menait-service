@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { claimFleets, itemSummaryHtml, pettyVoucherHtml, receiptSubstituteHtml, travelRequestFormHtml } from './petty-voucher';
+import { claimFleets, itemSummaryHtml, itemSummaryPart, pettyPrintSetHtml, pettyVoucherHtml, pettyVoucherPart, receiptSubstituteHtml, travelRequestFormHtml } from './petty-voucher';
 import type { PettyClaim, PettyFund } from '@/app/finance/types-petty';
 
 const fund: PettyFund = {
@@ -544,5 +544,26 @@ describe('ฟลีทใน PDF (ข้อ 10 ผู้ใช้สั่ง 16
   test('claimFleets ไม่ซ้ำ ข้ามค่าว่าง', () => {
     expect(claimFleets({ items: [{ fleet: 'Mixer L' }, { fleet: 'Trailer' }, { fleet: 'Mixer L' }, { fleet: null }] } as any)).toBe('Mixer L, Trailer');
     expect(claimFleets({ items: [{ fleet: '' }] } as any)).toBe('');
+  });
+});
+
+describe('พิมพ์ทั้ง 2 ใบ (ใบสำคัญจ่าย + ใบสรุปรายการ) แบบ Advance (2/12/2026)', () => {
+  const html = pettyPrintSetHtml([
+    pettyVoucherPart({ claim, fund, typeName: 'ค่าชั่งน้ำหนัก' }),
+    itemSummaryPart({ claim, fund, typeName: 'ค่าชั่งน้ำหนัก', spec: null, attachmentsHtml: '<section class="att">A</section>' }),
+  ]);
+  test('มีทั้งสองใบในเอกสารเดียว ใบละหน้า', () => {
+    expect(html).toContain('ใบสำคัญจ่ายเงินสดย่อย');
+    expect(html).toContain('ใบสรุปรายการ');
+    expect(html.match(/<table class="print-wrap seg/g)?.length).toBe(2);
+  });
+  test('แต่ละใบมี Document Control ของตัวเอง', () => {
+    expect(html).toContain('Petty Cash Voucher (PC)');
+    expect(html).toContain('Item Summary (PC)');
+  });
+  test('ไฟล์แนบต่อท้ายใบสรุปรายการ', () => expect(html.indexOf('<section class="att">A</section>')).toBeGreaterThan(html.indexOf('Item Summary (PC)') - 2000));
+  test('ใบเดี่ยวยังเหมือนเดิม', () => {
+    expect(pettyVoucherHtml({ claim, fund, typeName: 'x' })).toContain('class="print-wrap"');
+    expect(itemSummaryHtml({ claim, fund, typeName: 'x', spec: null })).not.toContain('print-wrap seg');
   });
 });

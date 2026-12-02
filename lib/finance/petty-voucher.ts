@@ -8,7 +8,7 @@ import { claimCostCenterLine } from '@/lib/finance/petty-cost-centers';
 import { claimExpenseCode, expenseCodeLabel } from '@/lib/finance/petty-expense-code';
 import { fundPlaceWithHolder } from '@/lib/finance/petty-fund-label';
 import { payeeBankText, type PayeeBank } from '@/lib/finance/petty-payee';
-import { documentControlFooter, esc, money, printedNow, wrapDocument, type ESign } from '@/lib/finance/printShared';
+import { documentControlFooter, esc, money, printedNow, wrapDocument, wrapSegments, type ESign } from '@/lib/finance/printShared';
 
 export const COMPANY = 'บริษัท มีนาทรานสปอร์ต จำกัด (มหาชน)';
 
@@ -101,7 +101,34 @@ function requestedDate(claim: PettyClaim): string {
 }
 
 /** ใบสำคัญจ่ายเงินสดย่อย — ช่องและลำดับตามฟอร์มกระดาษของบริษัท โครงและสไตล์เดียวกับใบ Advance */
+/** เนื้อใบหนึ่งใบ (ยังไม่ห่อเป็นเอกสาร) — ห่อเดี่ยวด้วย singleDoc หรือรวมหลายใบด้วย pettyPrintSetHtml */
+export type PettyDocPart = { title: string; body: string; footerHtml: string };
+
+function singleDoc(part: PettyDocPart): string {
+  return wrapDocument({ title: part.title, body: part.body, extraCss: PETTY_DOC_CSS, fontCss: true, footerHtml: part.footerHtml });
+}
+
+/** หลายใบในการพิมพ์ครั้งเดียว ใบละหน้าใหม่ แต่ละใบมี Document Control ของตัวเอง
+ *  บัญชีพิมพ์ใบสำคัญจ่าย + ใบสรุปรายการให้ทุกฝ่ายพร้อมกันแบบ Advance (ฝางขอ 2/12/2026) */
+export function pettyPrintSetHtml(parts: PettyDocPart[]): string {
+  return wrapSegments({
+    title: parts[0]?.title ?? '',
+    segments: parts.map(p => ({ body: p.body, footerHtml: p.footerHtml, className: 'fill' })),
+    footerHtml: parts[0]?.footerHtml ?? '',
+    extraCss: PETTY_DOC_CSS + PETTY_SET_CSS, fontCss: true,
+  });
+}
+
+/* ในชุดพิมพ์ Document Control อยู่ใน tfoot ของแต่ละใบ ไม่ใช่ fixed ท้ายหน้า · ความสูงเท่าใบเดี่ยว ลงนามยังชิดล่าง */
+const PETTY_SET_CSS = `
+.seg.fill > tbody > tr > td > .doc-part { min-height: 247mm; }
+`;
+
 export function pettyVoucherHtml(opts: VoucherOpts): string {
+  return singleDoc(pettyVoucherPart(opts));
+}
+
+export function pettyVoucherPart(opts: VoucherOpts): PettyDocPart {
   const { claim, fund, typeName } = opts;
   const groups = groupForPrint(claim.items, typeName, { unit: opts.unit });
   const total = groups.reduce((s, g) => s + g.total, 0);
@@ -146,11 +173,10 @@ ${signBlock(3, 'ลงนามและอนุมัติ', 'Signatures', [
   ])}
 </section>`;
 
-  return wrapDocument({
+  return {
     title: `${claim.form_id} — ใบสำคัญจ่ายเงินสดย่อย`,
-    body, extraCss: PETTY_DOC_CSS, fontCss: true,
-    footerHtml: footer(claim, 'Petty Cash Voucher (PC)'),
-  });
+    body, footerHtml: footer(claim, 'Petty Cash Voucher (PC)'),
+  };
 }
 
 /** ใบรับรองแทนใบเสร็จรับเงิน — ตามต้นฉบับ: หัวบริษัท+สาขา+ที่อยู่+เลขผู้เสียภาษี · ตาราง 4 คอลัมน์ · คำรับรองครอบช่วงวัน */
@@ -295,11 +321,17 @@ function columnsFromSpec(fields: PettySpecField[], unit: string): Column[] {
  * ใบสรุปรายการประกอบ — หนึ่งแถวต่อรายการ คอลัมน์ตามประเภท (ค่าชั่ง: วันที่ เบอร์รถ ทะเบียน ประเภทรถ พจส. เลขที่บัตรชั่ง)
  * สรุปย่อยรายวันแล้วรวมทั้งสิ้น · ประเภทที่ไม่ใช่รายการรถพิมพ์เป็นตารางหัวใบ
  */
-export function itemSummaryHtml(opts: VoucherOpts & {
+export function itemSummaryHtml(opts: ItemSummaryOpts): string {
+  return singleDoc(itemSummaryPart(opts));
+}
+
+type ItemSummaryOpts = VoucherOpts & {
   spec: PettySpec | null | undefined;
   /** หน้าแนบไฟล์ต่อท้าย (printShared.attachmentPagesHtml) — มีแค่ใบนี้ ใบอื่นไม่แนบ (ผู้ใช้สั่ง 29/10/2026) */
   attachmentsHtml?: string;
-}): string {
+};
+
+export function itemSummaryPart(opts: ItemSummaryOpts): PettyDocPart {
   const { claim, fund, typeName, spec } = opts;
   const itemBased = spec?.item_based !== false && (spec?.item_fields?.length ?? 0) > 0;
   let content: string;
@@ -375,9 +407,8 @@ ${signBlock(3, 'ลงนาม', 'Signatures', [
   ])}
 </section>${opts.attachmentsHtml ?? ''}`;
 
-  return wrapDocument({
+  return {
     title: `${claim.form_id} — ใบสรุปรายการ`,
-    body, extraCss: PETTY_DOC_CSS, fontCss: true,
-    footerHtml: footer(claim, 'Item Summary (PC)'),
-  });
+    body, footerHtml: footer(claim, 'Item Summary (PC)'),
+  };
 }

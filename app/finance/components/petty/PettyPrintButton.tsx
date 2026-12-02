@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { PettyClaim, PettyFund, PettySpec } from '@/app/finance/types-petty';
-import { itemSummaryHtml, pettyVoucherHtml, receiptSubstituteHtml, travelRequestFormHtml, TRAVEL_FORM_TITLE } from '@/lib/finance/petty-voucher';
+import { itemSummaryHtml, itemSummaryPart, pettyPrintSetHtml, pettyVoucherHtml, pettyVoucherPart, receiptSubstituteHtml, travelRequestFormHtml, TRAVEL_FORM_TITLE } from '@/lib/finance/petty-voucher';
 import { attachmentPagesHtml, openPrintWindow, type PrintFile } from '@/lib/finance/printShared';
 import { printUnit } from '@/lib/finance/petty-spec';
 import { showAlert } from '@/app/finance/api';
 import { itemSummaryLabel, printsFor } from './approvals/model';
 
-type Kind = 'PETTY_VOUCHER' | 'RECEIPT_SUBSTITUTE' | 'ITEM_SUMMARY' | 'REQUEST_FORM';
+/** SET = ใบสำคัญจ่าย + ใบสรุปรายการในการพิมพ์ครั้งเดียว แบบ Advance (บัญชีพิมพ์ให้ทุกฝ่าย 2/12/2026) */
+type Kind = 'SET' | 'PETTY_VOUCHER' | 'RECEIPT_SUBSTITUTE' | 'ITEM_SUMMARY' | 'REQUEST_FORM';
 
 /** เอกสารที่พิมพ์ได้มาจาก spec.prints ของประเภทนั้น (ตัดใบที่ print_when ไม่เข้าเงื่อนไข) — ประเภทที่ไม่มีใบรับรองก็ไม่ขึ้นปุ่ม · ใบสรุปรายการมีทุกประเภท */
 export function PettyPrintButton({ claim, fund, spec, typeName, payeePosition }: {
@@ -48,7 +49,9 @@ export function PettyPrintButton({ claim, fund, spec, typeName, payeePosition }:
         claim, fund, typeName, payeePosition, unit: printUnit(spec),
         logoUrl: `${window.location.origin}/mena.png`,
       };
-      const html = kind === 'PETTY_VOUCHER' ? pettyVoucherHtml(opts)
+      const html = kind === 'SET'
+        ? pettyPrintSetHtml([pettyVoucherPart(opts), itemSummaryPart({ ...opts, spec, attachmentsHtml: await attachments() })])
+        : kind === 'PETTY_VOUCHER' ? pettyVoucherHtml(opts)
         : kind === 'RECEIPT_SUBSTITUTE' ? receiptSubstituteHtml(opts)
         : kind === 'REQUEST_FORM' ? travelRequestFormHtml(opts)
         : itemSummaryHtml({ ...opts, spec, attachmentsHtml: await attachments() });
@@ -76,7 +79,9 @@ export function PettyPrintButton({ claim, fund, spec, typeName, payeePosition }:
         <Printer className="h-4 w-4" /> {busy ? 'กำลังเตรียม…' : 'พิมพ์เอกสาร'}
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 w-60 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+        <div className="absolute right-0 z-20 mt-1 w-72 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          {prints.includes('PETTY_VOUCHER') && item('SET', 'พิมพ์ทั้ง 2 ใบ (ใบสำคัญจ่าย + ใบสรุปรายการ)')}
+          {prints.includes('PETTY_VOUCHER') && <div className="my-1 border-t border-slate-100" />}
           {prints.includes('PETTY_VOUCHER') && item('PETTY_VOUCHER', 'ใบสำคัญจ่ายเงินสดย่อย')}
           {prints.includes('RECEIPT_SUBSTITUTE') && item('RECEIPT_SUBSTITUTE', 'ใบรับรองแทนใบเสร็จรับเงิน')}
           {item('ITEM_SUMMARY', itemSummaryLabel(spec))}
