@@ -18,7 +18,7 @@ import { fundLabelWithHolder } from '@/lib/finance/petty-fund-label';
 import { fundsForExpenseType } from '@/lib/finance/petty-account-code';
 import { bangkokToday } from '@/lib/finance/petty-doc';
 import {
-  COST_CENTER_GROUPS, centerOfSite, costCenterGroupsForSite, defaultCostCenterForUser, fundForCostCenter, fundsInCenter,
+  COST_CENTER_GROUPS, centerOfSite, costCenterGroupsForSite, costCenterLabel, defaultCostCenterForUser, fundForCostCenter, fundsInCenter,
   lockedFundFor,
 } from '@/lib/finance/petty-cost-centers';
 import { requiredDocs } from '@/lib/finance/petty-preset';
@@ -37,7 +37,7 @@ import { ItemGrid, type DupHint } from '../../components/petty/ItemGrid';
 import { PettyFileDrop } from '../../components/petty/PettyFileDrop';
 import { PettyTypeGuide } from '../../components/petty/PettyTypeGuide';
 import { PettyTypeNote } from '../../components/petty/PettyTypeNote';
-import { pettyReview } from '../../components/petty/petty-confirm';
+import { pettyConfirm, pettyReview, pettySwalTheme } from '../../components/petty/petty-confirm';
 import { Button, EmptyState, FIELD, LABEL, PettyPage, Req, Section, StepSection, StickyBar, baht2 } from '../../components/petty/ui';
 
 type Row = PettyItemDraft & Record<string, unknown>;
@@ -206,10 +206,47 @@ function PettyClaimForm() {
   // แผนกที่ map ไม่ได้ยังเลือกเองได้ · superadmin เลือกได้เสมอ (เปิดแทนคนอื่น)
   const canPickFund = !!user?.is_petty_super || PETTY_FUND_PICK_IDS.includes(String(user?.employee_id ?? ''));
   const ownCostCenter = defaultCostCenterForUser(user);
-  const costCenterLocked = !editing && !!ownCostCenter && !canPickFund;
+  // เบิกให้ศูนย์/แผนกอื่นได้ แต่ต้องกดยืนยันก่อนปลดล็อก และกล่องส่งใบเตือนอีกรอบ (Bew 2/12/2026)
+  const [otherCenter, setOtherCenter] = useState(false);
+  const costCenterLocked = !editing && !!ownCostCenter && !canPickFund && !otherCenter;
+  const isOtherCenter = !editing && !!ownCostCenter && !!costCenter && costCenter !== ownCostCenter;
   useEffect(() => {
     if (costCenterLocked && costCenter !== ownCostCenter) setCostCenter(ownCostCenter);
   }, [costCenterLocked, ownCostCenter, costCenter]);
+
+  async function unlockOtherCenter() {
+    const res = await pettyConfirm({
+      icon: 'warning',
+      title: 'เบิกให้ศูนย์หรือแผนกอื่น?',
+      html: `ตอนนี้ใช้ <b>${costCenterLabel(ownCostCenter)}</b> ตามแผนกของคุณ<br>`
+        + 'ถ้าเปลี่ยน รหัสค่าใช้จ่ายและวงเงินสดย่อยจะเปลี่ยนตามศูนย์ที่เลือก<br>'
+        + '<span style="font-size:.875em;color:#6b7f9e">ใช้เฉพาะค่าใช้จ่ายที่เป็นของศูนย์หรือแผนกนั้นจริง ฝ่ายบัญชีตรวจทุกใบ</span>',
+      confirmButtonText: 'เลือกศูนย์อื่น',
+      cancelButtonText: 'ใช้แผนกของฉัน',
+    });
+    if (!res.isConfirmed) return;
+    setOtherCenter(true);
+    setShowAllCenters(true);
+  }
+
+  function backToOwnCenter() {
+    setOtherCenter(false);
+    setCostCenter(ownCostCenter);
+  }
+
+  // เลือกศูนย์แล้วไม่มีวงเงินที่เบิกประเภทนี้ได้ — แจ้งทันที ไม่ต้องรอไปเห็นช่องวงเงินว่าง
+  function pickCostCenter(code: string) {
+    setCostCenter(code);
+    setCostCenterPicked(true);
+    if (!code || !typeCode || !funds) return;
+    const hasFund = canPickFund
+      ? fundsForExpenseType(typeCode, fundsInCenter(funds, code, user?.site)).length > 0
+      : !!lockedFundFor(funds, code, typeCode).fund;
+    if (!hasFund) {
+      showAlert({ ...pettySwalTheme(), icon: 'warning', title: 'ศูนย์นี้ยังไม่มีวงเงินที่เบิกประเภทนี้ได้',
+        text: `${costCenterLabel(code)} ไม่มีวงเงินสดย่อยสำหรับ ${type?.name_th ?? 'ประเภทนี้'} — เลือกศูนย์อื่น หรือติดต่อฝ่ายบัญชี` });
+    }
+  }
 
   // วงเงินที่เลือกได้: สาขาของศูนย์และแผนก (หรือทั้งหมดถ้ากดดูทุกวงเงิน) และแผนกที่บัญชีให้เบิกประเภทนี้
   const shownFunds = useMemo(() => {
@@ -309,7 +346,7 @@ function PettyClaimForm() {
       title: editing ? `ส่งใบ ${editId} ที่แก้แล้วขออนุมัติใหม่` : 'ส่งใบเบิกให้ผู้อนุมัติ',
       rows: [
         ['ประเภท', type.name_th],
-        ['ศูนย์และแผนก', costCenter],
+        ['ศูนย์และแผนก', costCenterLabel(costCenter)],
         ['รหัสใบสำคัญจ่าย', expenseCode ? expenseCodeLabel(expenseCode) : 'ตามแผนกผู้เบิก'],
         ['วงเงินสดย่อย', fund ? fundLabelWithHolder(fund) : '-'],
         ['วันที่ขอเบิก', formatDate(String(header.expense_date ?? '')) || String(header.expense_date ?? '')],
@@ -322,7 +359,10 @@ function PettyClaimForm() {
         ['ส่งไปที่', routeHint(route)],
       ],
       // หัก ณ ที่จ่ายไม่บังคับเสมอ (1/12/2026) — ไม่เตือนเรื่องเจ้าที่จ่ายเกิน 1,000 ในกล่องยืนยัน
-      warning: soft.length ? `มี ${soft.length} แถวที่อาจซ้ำ — ผู้อนุมัติจะเห็นคำเตือนนี้` : null,
+      warning: [
+        isOtherCenter ? `เบิกให้ศูนย์อื่น ไม่ใช่แผนกของคุณ (${costCenterLabel(ownCostCenter)}) — ตรวจว่าถูกศูนย์ก่อนส่ง` : '',
+        soft.length ? `มี ${soft.length} แถวที่อาจซ้ำ — ผู้อนุมัติจะเห็นคำเตือนนี้` : '',
+      ].filter(Boolean).join(' · ') || null,
       confirmButtonText: 'ส่งให้ผู้อนุมัติ',
       cancelButtonText: 'กลับไปแก้ไข',
     });
@@ -478,13 +518,22 @@ function PettyClaimForm() {
             </label>
           <label className="block">
             <span className={LABEL}>ศูนย์และแผนก<Req /></span>
-            <PettySelect value={costCenter} onChange={v => { setCostCenter(v); setCostCenterPicked(true); }} aria-label="ศูนย์และแผนก"
+            <PettySelect value={costCenter} onChange={pickCostCenter} aria-label="ศูนย์และแผนก"
               disabled={editing || costCenterLocked}
               title={editing ? 'แก้ใบเดิม ศูนย์และแผนกคงเดิมตามวงเงินของใบ' : costCenterLocked ? 'ตามแผนกของผู้เปิดใบ' : undefined}
               placeholder="เลือกศูนย์และแผนก"
               options={ccGroups.flatMap(g => g.items.map(c => ({ value: c.code, label: `${c.code} ${c.name}`, group: g.center })))} />
             {costCenterLocked && (
-              <span className="mt-1 block text-xs text-ink-500">ตามแผนกของคุณ ใช้เป็นรหัสค่าใช้จ่ายของผู้เบิก</span>
+              <span className="mt-1 block text-xs text-ink-500">
+                ตามแผนกของคุณ ใช้เป็นรหัสค่าใช้จ่ายของผู้เบิก ·{' '}
+                <button type="button" onClick={() => void unlockOtherCenter()} className="font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">เบิกให้ศูนย์อื่น</button>
+              </span>
+            )}
+            {otherCenter && !editing && (
+              <span className={`mt-1 block text-xs ${isOtherCenter ? 'font-medium text-amber-700' : 'text-ink-500'}`}>
+                {isOtherCenter ? 'เบิกให้ศูนย์อื่น ไม่ใช่แผนกของคุณ' : 'เลือกศูนย์และแผนกที่จะเบิกให้'} ·{' '}
+                <button type="button" onClick={backToOwnCenter} className="font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">กลับใช้แผนกของฉัน</button>
+              </span>
             )}
             {myCenter && !showAllCenters && !editing && !costCenterLocked && (
               <span className="mt-1 block text-xs text-ink-500">
@@ -527,9 +576,9 @@ function PettyClaimForm() {
                 {locked.fund ? fundLabelWithHolder(locked.fund) : <span className="text-ink-500">{costCenter ? 'ไม่มีวงเงินให้เบิกประเภทนี้' : 'เลือกศูนย์และแผนกก่อน'}</span>}
               </div>
               <span className="mt-1 block text-xs text-ink-500">
-                {locked.via === 'department' && 'วงเงินของแผนกคุณ ระบบล็อกให้ตามแผนกและสาขา'}
-                {locked.via === 'accounting' && 'แผนกคุณไม่มีวงเงินสดย่อย ใช้วงเงินของฝ่ายบัญชีสาขาเดียวกัน'}
-                {!locked.fund && costCenter && typeCode && 'สาขานี้ไม่มีวงเงินของแผนกคุณและไม่มีวงเงินบัญชีที่เบิกประเภทนี้ได้ ติดต่อฝ่ายบัญชี'}
+                {locked.via === 'department' && (isOtherCenter ? 'วงเงินของศูนย์และแผนกที่เลือก ระบบล็อกให้ตามแผนกและสาขา' : 'วงเงินของแผนกคุณ ระบบล็อกให้ตามแผนกและสาขา')}
+                {locked.via === 'accounting' && (isOtherCenter ? 'แผนกที่เลือกไม่มีวงเงินสดย่อย ใช้วงเงินของฝ่ายบัญชีสาขาเดียวกัน' : 'แผนกคุณไม่มีวงเงินสดย่อย ใช้วงเงินของฝ่ายบัญชีสาขาเดียวกัน')}
+                {!locked.fund && costCenter && typeCode && (isOtherCenter ? 'ศูนย์ที่เลือกไม่มีวงเงินของแผนกและไม่มีวงเงินบัญชีที่เบิกประเภทนี้ได้ เลือกศูนย์อื่นหรือติดต่อฝ่ายบัญชี' : 'สาขานี้ไม่มีวงเงินของแผนกคุณและไม่มีวงเงินบัญชีที่เบิกประเภทนี้ได้ ติดต่อฝ่ายบัญชี')}
               </span>
             </div>
           )}
