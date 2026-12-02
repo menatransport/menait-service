@@ -7,6 +7,7 @@ import { claimTotal, lineAmount, type PettyItemDraft } from '@/lib/finance/petty
 import { addsByTruck, blankItem, itemFields } from '@/lib/finance/petty-spec';
 import { fleetAt } from '@/app/finance/petty-api';
 import { applyDriver, applyFleet } from '@/lib/finance/petty-driver-fill';
+import { hasTrailer, splitPlate, withTail } from '@/lib/finance/petty-truck-plate';
 import { DriverPicker } from './DriverPicker';
 import { TirePositionPicker } from './TirePositionPicker';
 import { TruckPicker } from './TruckPicker';
@@ -199,6 +200,8 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
         <ol className="space-y-3">
           {rows.map((row, index) => {
             const hint = hintFor(index + 1);
+            // หัวลาก: หางใน master อาจไม่ใช่หางที่ลากอยู่จริง ให้แก้ทะเบียนหางเองได้ (ผู้ใช้สั่ง 2/12/2026)
+            const trailer = !!truckField && !!row.truck_code && hasTrailer(String(row.truck_code), String(row.truck_plate ?? ''));
             return (
               <li key={index}
                 className={`rounded-lg border ${hint?.level === 'hard' ? 'border-rose-300' : 'border-[#dbe4f3]'}`}>
@@ -217,7 +220,8 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                 </div>
                 {/* จอ md ขึ้นไป: ทุกช่องของแถวอยู่บรรทัดเดียวเสมอและบีบให้พอดีกรอบ ไม่มีช่องหลุดออกนอกการ์ด (ผู้ใช้สั่ง 5/11/2026) · มือถือยังเรียง 2 คอลัมน์ */}
                 <div className="grid grid-cols-2 gap-x-3 gap-y-3 p-3.5 md:gap-x-2 md:overflow-x-auto md:[grid-template-columns:var(--row-cols)]"
-                  style={{ '--row-cols': [...(truckField ? ['minmax(240px,2fr)'] : []), ...fields.map(f => cellTrack(f.type))].join(' ') } as React.CSSProperties}>
+                  style={{ '--row-cols': [...(truckField ? ['minmax(240px,2fr)'] : []), ...(trailer ? ['minmax(118px,1fr)'] : []),
+                    ...fields.map(f => cellTrack(f.type))].join(' ') } as React.CSSProperties}>
                   {truckField && (
                     <div className="col-span-2 min-w-0 md:col-span-1">
                       <span className={CELL_LABEL}>รถ{truckField.required && <Req />}</span>
@@ -231,6 +235,16 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                           lookupFleet(index, truck, row.event_date);
                         }} />
                     </div>
+                  )}
+                  {trailer && (
+                    <label className="col-span-2 block min-w-0 md:col-span-1">
+                      <span className={CELL_LABEL}>ทะเบียนหาง</span>
+                      <input value={splitPlate(String(row.truck_plate ?? '')).tail ?? ''} autoComplete="off"
+                        onChange={e => setCell(index, 'truck_plate', withTail(String(row.truck_plate ?? ''), e.target.value))}
+                        placeholder="เช่น สบ.73-0280" aria-label={`ทะเบียนหาง แถวที่ ${index + 1}`}
+                        title="หางที่ลากอยู่จริง ถ้าไม่ตรงกับที่ระบบเติมให้ แก้ได้เลย"
+                        className={`${FIELD_SM} h-9 w-full`} />
+                    </label>
                   )}
                   {fields.map(f => (
                     <label key={f.key} className="block min-w-0">
