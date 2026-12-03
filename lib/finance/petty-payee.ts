@@ -52,6 +52,12 @@ export function paidInCash(detail: Record<string, unknown> | null | undefined): 
   return String(detail?.payment_method ?? '').trim() === 'เงินสด';
 }
 
+/** เลขบัญชี/พร้อมเพย์แบบตัวเลขล้วน สำหรับปุ่มคัดลอกไปวางในแอปธนาคาร (ผู้ใช้ขอ 3/12/2026) · ใบชำระหนี้/ไม่มีเลข = '' */
+export function payeeAccountCopyText(detail: PayeeBank | null | undefined): string {
+  if (payeeAccountType(detail) === 'bill') return '';
+  return normalizeAccountNo(String(detail?.payee_account_no ?? ''));
+}
+
 /** ประเภทที่ให้เลือก "วิธีจ่าย" (ยาง/ซ่อม) บังคับบัญชีเฉพาะตอนโอน · ประเภทอื่นเงินถึงมือคนโดยโอนเสมอ */
 export function payeeBankRequired(spec: PettySpec | null | undefined, header: Record<string, unknown>): boolean {
   const hasMethod = (spec?.header_fields ?? []).some(f => f.key === 'payment_method');

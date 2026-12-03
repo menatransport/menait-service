@@ -11,7 +11,8 @@ import { claimCostCenterLine } from '@/lib/finance/petty-cost-centers';
 import { canApprove, canReview } from '@/lib/finance/petty-access';
 import { needsDebtDoc } from '@/lib/finance/petty-debt';
 import { fundLabelWithHolder } from '@/lib/finance/petty-fund-label';
-import { payeeBankText } from '@/lib/finance/petty-payee';
+import { payeeAccountCopyText, payeeBankText } from '@/lib/finance/petty-payee';
+import { CopyTextButton } from '../../CopyTextButton';
 import { isItemBased } from '@/lib/finance/petty-spec';
 import { transferCalc } from '@/lib/finance/petty-transfer';
 import { canUploadPettyFile } from '@/lib/finance/petty-upload';
@@ -170,6 +171,7 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
   const isClerk = !!user?.employee_id && user.employee_id === claim.created_by;
   const calc = transferCalc(claim.amount, typeof claim.detail?.payee_type === 'string' ? claim.detail.payee_type : null, claim.wht_amount);
   const payeeBank = payeeBankText(claim.detail);
+  const payeeAccountNo = payeeAccountCopyText(claim.detail);
   const roundLink = claim.batch_id === null ? null : onOpenRound ? (
     <button type="button" onClick={() => onOpenRound(claim.batch_id!)} className="text-brand-600 hover:underline">ดูรอบส่งเคลียร์</button>
   ) : (
@@ -184,7 +186,12 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
         <div className="mb-4 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2"><FlowSteps status={claim.status} /></div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Field label="ประเภท" value={typeName} />
-          <Field label="จ่ายให้" value={payeeBank ? `${claim.payee_name ?? '-'} · ${payeeBank}` : (claim.payee_name ?? '-')} />
+          <Field label="จ่ายให้" value={(
+            <span>
+              {payeeBank ? `${claim.payee_name ?? '-'} · ${payeeBank}` : (claim.payee_name ?? '-')}
+              {payeeAccountNo && <span className="ml-1.5 inline-block align-middle"><CopyTextButton text={payeeAccountNo} label="คัดลอกเลขบัญชี" /></span>}
+            </span>
+          )} />
           <Field label="ยอดเงิน" value={`${formatBaht(claim.amount)} บาท`} />
           <Field label="ยอดที่ต้องโอนจริง" value={(
             <span title={calc.note}>{formatBaht(calc.transfer)} บาท{calc.kind !== 'none' && (

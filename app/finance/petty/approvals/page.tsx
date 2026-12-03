@@ -286,7 +286,7 @@ function PettyApprovals() {
 
       {view === 'clear' && (
         <Section label="ใบที่รอส่งเคลียร์" actions={
-          <RoundExcelButton rounds={myRounds} types={types}
+          <RoundExcelButton rounds={myRounds} types={types} funds={funds ?? []}
             fileTag={(() => { const f = (funds ?? []).find(x => x.id === fundId); return f ? `${f.branch_code}-${f.division_code}` : 'fund'; })()} />
         }>
           <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

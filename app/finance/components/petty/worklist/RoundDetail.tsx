@@ -7,7 +7,7 @@ import { MascotLoader } from '@/components/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import type { PettyClaim, PettyExpenseType, PettyFund, PettyRound } from '@/app/finance/types-petty';
 import { canUploadRoundSlip, worklistPerms } from '@/lib/finance/petty-access';
-import { exportRoundsXlsx } from '@/lib/finance/petty-round-export';
+import { exportLedgerXlsx } from '@/lib/finance/petty-ledger-xlsx';
 import { clearWaitingText, roundHistory } from '@/lib/finance/petty-worklist';
 import { formatBaht, formatDate } from '@/lib/finance/status';
 import { showAlert } from '../../../api';
@@ -107,9 +107,9 @@ export function RoundDetail({ roundId, onChanged, onOpenClaim, onLoaded }: {
   return (
     <>
       <div className="flex justify-end gap-2">
-        {/* Excel ของรอบนี้ ชุดเดียวกับปุ่ม Excel รอบที่ส่งเคลียร์ของเจ้าของเงินสด (ผู้ใช้ขอ 25/11/2026) */}
+        {/* Excel ของรอบนี้แบบสมุดเงินสดย่อยของบัญชี (ตัวอย่าง 12.xlsx 3/12/2026) ชุดเดียวกับปุ่มของเจ้าของเงินสด */}
         <Button type="button" variant="outline" size="sm"
-          onClick={() => void exportRoundsXlsx([{ ...round, claims }], types, `petty-round_${round.batch_no}.xlsx`)
+          onClick={() => void exportLedgerXlsx([{ ...round, claims }], types, funds, `petty-round_${round.batch_no}.xlsx`)
             .catch(err => showAlert({ icon: 'error', title: 'ออก Excel ไม่สำเร็จ', text: (err as Error).message }))}>
           <FileSpreadsheet className="mr-1 h-4 w-4" /> Export Excel
         </Button>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { payeeAccountHint, payeeBankProblem, payeeBankRequired, payeeBankText } from './petty-payee';
+import { payeeAccountCopyText, payeeAccountHint, payeeBankProblem, payeeBankRequired, payeeBankText } from './petty-payee';
 
 const weigh = { header_fields: [{ key: 'payee_name', label: 'จ่ายให้', type: 'employee', required: true }] };
 const tire = { header_fields: [
@@ -89,4 +89,12 @@ describe('ใบชำระหนี้ แทนเลขบัญชี (25/1
     expect(payeeAccountHint({ payee_account_type: 'bill', payee_account_no: '12' })).toBeNull());
   test('cash payment (tire/repair) does not need the file', () =>
     expect(payeeBankProblem({ header_fields: [{ key: 'payment_method', type: 'select', label: 'วิธีจ่าย' }] }, { payee_account_type: 'bill', payment_method: 'เงินสด' })).toBeNull());
+});
+
+describe('payeeAccountCopyText — เลขบัญชีตัวเลขล้วนให้ปุ่มคัดลอก (3/12/2026)', () => {
+  test('บัญชีธนาคาร ตัดขีดออก', () =>
+    expect(payeeAccountCopyText({ payee_bank: 'KBANK', payee_account_no: '002-1-33251-8' } as never)).toBe('0021332518'));
+  test('ใบชำระหนี้ ไม่มีเลขให้คัดลอก', () =>
+    expect(payeeAccountCopyText({ payee_account_type: 'bill' } as never)).toBe(''));
+  test('ไม่มีเลข = ว่าง', () => expect(payeeAccountCopyText(null)).toBe(''));
 });
