@@ -336,7 +336,14 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
             </Button>
           </div>
           {claim.status === 'RETURNED' && (
-            <p className="mt-2 text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด "แก้ไขใบ" · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกดส่งอีกครั้ง</p>
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด "แก้ไขใบ" · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกดส่งอีกครั้ง</p>
+              {/* ไม่เบิกแล้ว: ยกเลิกได้เฉพาะตอนใบอยู่กับผู้เปิด (ผู้ใช้สั่ง 4/12/2026) */}
+              <button type="button" onClick={() => void act('cancel')} disabled={busy !== null}
+                className="shrink-0 text-sm font-medium text-rose-700 hover:underline disabled:opacity-50">
+                {busy === 'cancel' ? 'กำลังยกเลิก...' : 'ไม่เบิกแล้ว ยกเลิกใบนี้'}
+              </button>
+            </div>
           )}
         </Panel>
       )}

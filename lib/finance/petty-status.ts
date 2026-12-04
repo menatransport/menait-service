@@ -7,6 +7,8 @@
 export type PettyStatus =
   | 'PENDING_HEAD' | 'PENDING_APPROVAL' | 'RETURNED' | 'APPROVED' | 'CLEAR_PENDING'
   | 'AWAITING_REVIEW' | 'SENT_BACK' | 'REVIEWED' | 'CLOSED'
+  /** ผู้เปิดใบยกเลิกเอง ได้เฉพาะใบที่ถูกตีกลับ (ผู้ใช้สั่ง 4/12/2026) — จบใบ */
+  | 'CANCELLED'
   /** flow เดิม (โอนแยกขั้น) เลิกใช้แล้ว — เก็บไว้ให้ใบเก่ายังมีป้าย */
   | 'TRANSFERRED';
 
@@ -20,6 +22,7 @@ export const PETTY_STATUS_LABELS: Record<PettyStatus, string> = {
   SENT_BACK: 'ส่งกลับแก้ไข',
   REVIEWED: 'บัญชีตรวจผ่าน รอตั้งเบิก',
   CLOSED: 'ปิดแล้ว',
+  CANCELLED: 'ยกเลิกแล้ว',
   TRANSFERRED: 'โอนแล้ว (ขั้นตอนเดิม)',
 };
 
@@ -34,19 +37,21 @@ export const PETTY_STATUS_STYLES: Record<PettyStatus, string> = {
   SENT_BACK: 'bg-orange-50 text-sun-700 border-orange-200',
   REVIEWED: 'bg-teal-50 text-teal-700 border-teal-200',
   CLOSED: 'bg-emerald-50 text-mint-700 border-emerald-200',
+  CANCELLED: 'bg-gray-100 text-ink-500 border-gray-200',
   TRANSFERRED: 'bg-slate-50 text-ink-700 border-slate-200',
 };
 
 export const PETTY_ALLOWED: Record<PettyStatus, PettyStatus[]> = {
   PENDING_HEAD: ['PENDING_APPROVAL', 'RETURNED'],
   PENDING_APPROVAL: ['APPROVED', 'RETURNED'],
-  RETURNED: ['PENDING_HEAD'],
+  RETURNED: ['PENDING_HEAD', 'CANCELLED'],
   APPROVED: ['CLEAR_PENDING'],
   CLEAR_PENDING: ['AWAITING_REVIEW', 'APPROVED'],
   AWAITING_REVIEW: ['REVIEWED', 'SENT_BACK'],
   SENT_BACK: ['AWAITING_REVIEW'],
   REVIEWED: ['CLOSED'],
   CLOSED: [],
+  CANCELLED: [],
   TRANSFERRED: [],
 };
 

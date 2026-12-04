@@ -100,6 +100,15 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
     if (!res?.isConfirmed) return false;
     body.reason = res.value;
   }
+  if (action === 'cancel') {
+    // ผู้เปิดใบยกเลิกใบที่ถูกตีกลับ (ผู้ใช้สั่ง 4/12/2026) — จบใบ แก้/ส่งใหม่ไม่ได้ ต้องเบิกให้เปิดใบใหม่
+    const res = await showConfirm({ title: 'ยกเลิกใบเบิกนี้?', text: `ฟอร์ม ${claim.form_id} · ${baht} บาท · ยกเลิกแล้วแก้หรือส่งใหม่ไม่ได้`,
+      input: 'textarea', inputLabel: 'เหตุผลที่ยกเลิก', inputPlaceholder: 'เช่น เปิดใบซ้ำ ไม่ได้ใช้เงินแล้ว',
+      inputValidator: (v: string) => (!v || !v.trim()) ? 'กรุณาระบุเหตุผล' : null,
+      confirmButtonText: 'ยกเลิกใบ', cancelButtonText: 'ไม่ยกเลิก' }, { danger: true }) as Prompt;
+    if (!res?.isConfirmed) return false;
+    body.reason = res.value;
+  }
   if (action === 'dd') {
     const res = await showConfirm({ title: claim.dd_no ? 'แก้เลข DD' : 'ใส่เลข DD', text: `ฟอร์ม ${claim.form_id}`, input: 'text',
       inputLabel: 'เลขที่ใบรับสินค้า (DD) จาก ATMS', inputPlaceholder: 'เช่น LBDD26090931', inputValue: claim.dd_no ?? '',
@@ -165,6 +174,7 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
 /** ข้อความแจ้งสำเร็จหลัง runPettyAction คืน true — ผู้เรียกเป็นคนแจ้ง (หน้าอนุมัติมีข้อความของตัวเอง) */
 export function actionDoneText(action: PettyAction, pass?: boolean): string {
   if (action === 'head-approve') return 'อนุมัติแล้ว ใบไปรอเจ้าของเงินสดอนุมัติจ่าย';
+  if (action === 'cancel') return 'ยกเลิกใบแล้ว';
   return action === 'approve' ? 'อนุมัติจ่ายแล้ว' : action === 'return' ? 'ตีกลับแล้ว' : action === 'dd' ? 'บันทึกเลข DD แล้ว'
     : action === 'debt-doc' ? 'บันทึกเลขรับสภาพหนี้แล้ว' : pass ? 'ตรวจผ่านแล้ว' : 'ตีกลับแล้ว';
 }

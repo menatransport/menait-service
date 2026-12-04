@@ -17,7 +17,7 @@ import { FinanceCanvas, FinanceHeading, SummaryTiles } from '../components/Finan
 
 const TITLE = 'ใบเบิกเงินสดย่อยของฉัน';
 const CAPTION = 'ใบที่คุณเปิด สถานะ และสิ่งที่ต้องแก้';
-const DEPT_CAPTION = 'ใบที่คนในแผนกเดียวกันเปิด ดูได้อย่างเดียว';
+const DEPT_CAPTION = 'ใบของคนในแผนกเดียวกัน รวมใบของคุณ · ใบของคนอื่นดูได้อย่างเดียว';
 
 type Scope = 'mine' | 'dept';
 
@@ -28,6 +28,7 @@ const TABS: PettyTab[] = [
   { key: 'fix', label: 'ต้องแก้ไข', statuses: ['RETURNED', 'SENT_BACK'], tone: 'alert' },
   { key: 'review', label: 'อยู่ที่บัญชี', statuses: ['AWAITING_REVIEW', 'REVIEWED'] },
   { key: 'closed', label: 'ปิดแล้ว', statuses: ['CLOSED'] },
+  { key: 'cancelled', label: 'ยกเลิก', statuses: ['CANCELLED'] },
 ];
 
 export default function MyPettyClaimsPage() {

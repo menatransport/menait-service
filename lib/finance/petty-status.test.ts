@@ -4,8 +4,8 @@ import {
 } from './petty-status';
 
 describe('labels — flow v2 (29/10/2026)', () => {
-  test('nine live statuses plus the old TRANSFERRED for history', () =>
-    expect(Object.keys(PETTY_STATUS_LABELS)).toHaveLength(10));
+  test('ten live statuses (CANCELLED 4/12/2026) plus the old TRANSFERRED for history', () =>
+    expect(Object.keys(PETTY_STATUS_LABELS)).toHaveLength(11));
   test('flow v3 (30/10/2026): หัวหน้าอนุมัติก่อนโอน', () =>
     expect(PETTY_STATUS_LABELS.PENDING_HEAD).toBe('รอหัวหน้าอนุมัติ'));
   test('wording matches the backend', () => {
@@ -43,4 +43,13 @@ describe('transitions mirror the backend', () => {
   test('sent back goes straight back to accounting', () => expect(canGo('SENT_BACK', 'AWAITING_REVIEW')).toBe(true));
   test('closed is terminal', () => expect(PETTY_ALLOWED.CLOSED).toEqual([]));
   test('old TRANSFERRED no longer moves', () => expect(PETTY_ALLOWED.TRANSFERRED).toEqual([]));
+});
+
+describe('ยกเลิกใบ (4/12/2026)', () => {
+  test('ยกเลิกได้จากใบที่ถูกตีกลับเท่านั้น และจบใบ', () => {
+    expect(canGo('RETURNED', 'CANCELLED')).toBe(true);
+    expect(canGo('PENDING_HEAD', 'CANCELLED')).toBe(false);
+    expect(canGo('PENDING_APPROVAL', 'CANCELLED')).toBe(false);
+    expect(PETTY_ALLOWED.CANCELLED).toEqual([]);
+  });
 });

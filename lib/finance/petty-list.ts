@@ -62,7 +62,7 @@ export function quickAction(claim: PettyClaim, role: PettyRole): QuickAction | n
  * ขั้น "หัวหน้าอนุมัติ" มีเฉพาะเมื่อยอดเกินอำนาจเจ้าของเงินสดตาม TOA (7/11/2026) ใบที่ข้ามจะเห็นเป็นผ่านแล้ว
  * ตีกลับคือ "หลุดราง" อยู่ที่ขั้นที่ต้องทำซ้ำ · 23/11/2026 แก้ใบรอเจ้าของเงินสดที่เคยไฮไลต์ขั้นหัวหน้า + เพิ่มขั้นส่งเคลียร์ */
 export const FLOW_STEPS: { key: string; label: string; at: PettyStatus[] }[] = [
-  { key: 'submit', label: 'ขออนุมัติ', at: ['RETURNED'] },
+  { key: 'submit', label: 'ขออนุมัติ', at: ['RETURNED', 'CANCELLED'] },
   { key: 'head', label: 'หัวหน้า (ถ้าเกิน TOA)', at: ['PENDING_HEAD'] },
   { key: 'holder', label: 'เจ้าของเงินสดอนุมัติ', at: ['PENDING_APPROVAL'] },
   { key: 'round', label: 'ส่งเคลียร์', at: ['APPROVED', 'TRANSFERRED'] },
@@ -74,7 +74,7 @@ export const FLOW_STEPS: { key: string; label: string; at: PettyStatus[] }[] = [
 
 export function flowPosition(status: PettyStatus): { index: number; offTrack: boolean } {
   const index = Math.max(0, FLOW_STEPS.findIndex(s => s.at.includes(status)));
-  return { index, offTrack: status === 'RETURNED' || status === 'SENT_BACK' };
+  return { index, offTrack: status === 'RETURNED' || status === 'SENT_BACK' || status === 'CANCELLED' };
 }
 
 export const statusLabel = (status: PettyStatus) => PETTY_STATUS_LABELS[status];

@@ -1,5 +1,5 @@
 import {
-  Banknote, CircleCheck, CircleX, CornerUpLeft, FileCheck2, FilePen, Hourglass, SearchCheck, ShieldCheck, ThumbsUp, Undo2, UserCheck,
+  Ban, Banknote, CircleCheck, CircleX, CornerUpLeft, FileCheck2, FilePen, Hourglass, SearchCheck, ShieldCheck, ThumbsUp, Undo2, UserCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { PETTY_STATUS_STYLES, type PettyRoundStatus, type PettyStatus } from '@/lib/finance/petty-status';
@@ -25,6 +25,7 @@ const CLAIM_ICONS: Record<PettyStatus, LucideIcon> = {
   SENT_BACK: Undo2,
   REVIEWED: FileCheck2,
   CLOSED: CircleCheck,
+  CANCELLED: Ban,
   TRANSFERRED: Banknote,
 };
 
