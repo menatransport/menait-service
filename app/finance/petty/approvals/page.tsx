@@ -2,13 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Send } from 'lucide-react';
+import { Search, Send, X } from 'lucide-react';
 import { MascotLoader } from '@/components/loading';
 import { PaginationControls } from '@/components/pagination-controls';
 import { useSessionContext } from '@/app/context/SessionContext';
 import type { PettyBalance, PettyClaim, PettyExpenseType, PettyFund, PettyRound } from '@/app/finance/types-petty';
 import { ApiError } from '@/lib/finance/api-error';
-import { pageCount, paginate, paidInRange } from '@/lib/finance/petty-list';
+import { matchesSearch, pageCount, paginate, paidInRange } from '@/lib/finance/petty-list';
 import { fundLabel } from '@/lib/finance/petty-fund-label';
 import { filterByType, filterRoundsByType, roundTypeHint } from '@/lib/finance/petty-type-filter';
 import { formatBaht, formatDate } from '@/lib/finance/status';
@@ -76,6 +76,8 @@ function PettyApprovals() {
   // รวมรอบตามช่วงวันที่จ่าย (ผู้ใช้สั่ง 29/10/2026) — เว้นว่าง = ทุกวัน
   const [paidFrom, setPaidFrom] = useState('');
   const [paidTo, setPaidTo] = useState('');
+  // ค้นเลขที่ใบในแท็บส่งเคลียร์ (ผู้ใช้ขอ 4/12/2026)
+  const [clearQuery, setClearQuery] = useState('');
   const [historyTab, setHistoryTab] = useState<HistoryTab>('claims');
   const [historyPage, setHistoryPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -165,7 +167,7 @@ function PettyApprovals() {
     } finally { setBusy(null); }
   }
 
-  const inRange = clearableT.filter(c => paidInRange(c, paidFrom, paidTo));
+  const inRange = clearableT.filter(c => paidInRange(c, paidFrom, paidTo) && matchesSearch(c, clearQuery, typeNameOf(c.expense_type)));
   const tickable = inRange.filter(c => !roundBlocker(c, specOf(c.expense_type)));
   const { picked, sum } = pickSummary(tickable, selected);
   const toggle = (id: number) => setSelected(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]));
@@ -289,6 +291,18 @@ function PettyApprovals() {
           <RoundExcelButton rounds={myRounds} types={types} funds={funds ?? []}
             fileTag={(() => { const f = (funds ?? []).find(x => x.id === fundId); return f ? `${f.branch_code}-${f.division_code}` : 'fund'; })()} />
         }>
+          <div className="relative mb-3">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" aria-hidden />
+            <input type="search" value={clearQuery} onChange={e => setClearQuery(e.target.value)} aria-label="ค้นหาใบเบิก"
+              placeholder="ค้นเลขที่ใบ / ผู้เปิดใบ / จ่ายให้ / DD"
+              className={`${FIELD_SM} h-11 w-full pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`} />
+            {clearQuery && (
+              <button type="button" onClick={() => setClearQuery('')} aria-label="ล้างคำค้น"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-300 hover:text-ink-900">
+                <X size={14} />
+              </button>
+            )}
+          </div>
           <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <div className="space-y-1">
               <p className="text-xs text-gray-500">จ่ายตั้งแต่วันที่</p>
@@ -304,7 +318,7 @@ function PettyApprovals() {
             </button>
           </div>
           {inRange.length === 0 ? (
-            <EmptyState text={clearableT.length === 0 ? `ไม่มีใบ${ofType}รอส่งเคลียร์` : `ไม่มีใบ${ofType}ที่จ่ายในช่วงวันที่นี้`} />
+            <EmptyState text={clearableT.length === 0 ? `ไม่มีใบ${ofType}รอส่งเคลียร์` : clearQuery.trim() ? `ไม่เจอใบที่ตรงกับ "${clearQuery.trim()}"` : `ไม่มีใบ${ofType}ที่จ่ายในช่วงวันที่นี้`} />
           ) : (
             <>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
