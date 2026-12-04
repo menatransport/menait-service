@@ -188,7 +188,7 @@ describe('ใบปะหน้าแนวนอน (ผู้ใช้สั�
   });
 });
 
-describe('ใบปะหน้า 1 แผ่นต่อฟลีท × พจส./พจร. มีรหัสด้านบนและ WHT (ผู้ใช้สั่ง 25/11/2026)', () => {
+describe('ใบปะหน้าแผ่นเดียว เรียงตามฟลีท × พจส./พจร. มีรหัสด้านบนและ WHT', () => {
   const item = (fleet: string | null, role: string | null) => ({ event_date: '2026-11-10', qty: 1, rate: 1, amount: 1, fleet, driver_role: role });
   const c = (form_id: string, amount: number, code: string, items: object[], wht = 0) =>
     ({ ...CLAIMS[0], form_id, amount, expense_code: code, wht_amount: wht, items }) as unknown as PettyClaim;
@@ -213,18 +213,19 @@ describe('ใบปะหน้า 1 แผ่นต่อฟลีท × พจ
     expect(parts[1].total).toBe(1200);
   });
   const html = coverSheetHtml({ group, types: TYPES, clerkName: 'x', branchCode: '03', divisionCode: 'B02', mode: 'round', batchNo: 'B1' });
-  test('one section per part, each with its code at the top (no fleet in the box)', () => {
-    expect(html.match(/<section class="doc-part">/g)).toHaveLength(4);
-    expect(html).toContain('<span>รหัสใบสำคัญจ่าย</span><b>3300</b>');
-    expect(html).not.toContain('<span>ฟลีท</span>');
-    expect(html).toContain('<span>แผ่น</span><b>2/4</b>');
+  test('one sheet for the whole round, rows grouped by fleet × role with a role column (Noon 4/12/2026)', () => {
+    expect(html.match(/<section class="doc-part">/g)).toHaveLength(1);
+    expect(html).not.toContain('<span>แผ่น</span>');
+    expect(html).toContain('<span>รหัสใบสำคัญจ่าย</span><b>3200, 3300, 3B02</b>');
+    const order = ['A2', 'A1', 'A4', 'A3', 'A5'].map(id => html.indexOf(`<td class="nw">${id}</td>`));
+    expect(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1]))).toBe(true);
+    expect(html).toContain('<th class="c" style="width:16mm">พจส./พจร.</th>');
   });
   test('section is "รายการใบเบิก" with the code summary on top, rows show expense, WHT and net', () => {
     expect(html).toContain('รายการใบเบิก');
-    expect(html).not.toContain('ใบเบิกที่ส่งมาด้วย');
     expect(html.indexOf('<th>รหัสใบสำคัญจ่าย</th>')).toBeLessThan(html.indexOf('<th style="width:34mm">เลขที่ใบเบิก</th>'));
-    expect(html).toContain('<td class="a">1,200.00</td><td class="a">30.00</td><td class="a">1,170.00</td>');
-    expect(html).toContain('<td class="nw">ML</td><td>LBDD26090931</td><td class="a">1,000.00</td><td class="a">30.00</td><td class="a">970.00</td>');
+    expect(html).toContain('<td class="a">1,600.00</td><td class="a">30.00</td><td class="a">1,570.00</td>');
+    expect(html).toContain('<td class="nw">ML</td><td class="c nw">พจส.</td><td>LBDD26090931</td><td class="a">1,000.00</td><td class="a">30.00</td><td class="a">970.00</td>');
   });
   test('a single part has no page counter', () => {
     const one = coverSheetHtml({ group: roundGroup({ holder_employee_id: 'h', claims: [claims[0]] }), types: TYPES, clerkName: 'x', branchCode: '03', divisionCode: 'B02' });

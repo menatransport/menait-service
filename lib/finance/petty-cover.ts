@@ -40,7 +40,7 @@ export function clerkNameOf(group: ClerkGroup): string {
 
 export type CoverRow = {
   no: number; formId: string; typeName: string; payee: string; ddNo: string;
-  period: string; amount: number; code: string; fleet: string; wht: number; net: number;
+  period: string; amount: number; code: string; fleet: string; role: string; wht: number; net: number;
 };
 
 const whtOf = (c: PettyClaim) => round2(Number(c.wht_amount ?? 0));
@@ -57,7 +57,7 @@ export function claimRole(claim: Pick<PettyClaim, 'items' | 'detail'>): string {
 export type CoverPart = ClerkGroup & { fleet: string; role: string };
 
 /**
- * ใบปะหน้า 1 แผ่นต่อฟลีท × พจส./พจร. (ผู้ใช้สั่ง 25/11/2026) — บัญชีลงรหัสใบสำคัญจ่ายแยกกองได้เลย
+ * กลุ่มฟลีท × พจส./พจร. (ผู้ใช้สั่ง 25/11/2026) — เดิม 1 แผ่นต่อกลุ่ม ตั้งแต่ 4/12/2026 ใช้เรียงใบในแผ่นเดียว
  * เรียงฟลีทตามตัวอักษร ใบไม่มีรถไว้ท้าย · ใบในแผ่นคงลำดับเดิม
  */
 export function splitByFleetRole(group: ClerkGroup): CoverPart[] {
@@ -109,6 +109,7 @@ export function coverRows(group: ClerkGroup, types: readonly PettyExpenseType[])
     amount: claim.amount,
     code: claimExpenseCode(claim),
     fleet: fleetShortOf(claim) || '-',
+    role: claimRole(claim),
     wht: whtOf(claim),
     net: netOf(claim),
   }));
@@ -146,8 +147,9 @@ export function coverSheetHtml(opts: {
   const isRound = opts.mode === 'round';
   const ref = opts.batchNo ?? opts.group.claims[0]?.form_id ?? '-';
   const today = thaiDate(bangkokDate((opts.now ?? new Date()).toISOString()));
-  const parts = splitByFleetRole(opts.group);  // 1 แผ่นต่อฟลีท × พจส./พจร. (25/11/2026)
-  const body = parts.map((part, i) => coverPart(part, i, parts.length)).join('\n');
+  // แผ่นเดียวทั้งรอบ (Noon บอก 4/12/2026 แยกแผ่นแล้วตรวจยาก) — เรียงใบให้ฟลีท × พจส./พจร. เดียวกันอยู่ติดกัน มีคอลัมน์ พจส./พจร. ให้เห็นกลุ่ม
+  const ordered = splitByFleetRole(opts.group).flatMap(p => p.claims);
+  const body = coverPart({ ...opts.group, claims: ordered, fleet: '', role: '' }, 0, 1);
 
   function coverPart(part: CoverPart, index: number, count: number): string {
   const rows = coverRows(part, opts.types);
@@ -174,10 +176,10 @@ ${sec(2, 'รายการใบเบิก', 'Documents')}
     `<td class="a">${whtCell(c.wht)}</td><td class="a">${money(c.net)}</td></tr>`).join('')}
 ${codes.length > 1 ? `<tr><td><b>รวม</b></td><td class="c">${rows.length}</td><td class="a">${money(amount)}</td><td class="a">${whtCell(wht)}</td><td class="a">${money(net)}</td></tr>` : ''}</tbody></table>
 <table class="items"><thead><tr><th class="c" style="width:8mm">#</th><th style="width:34mm">เลขที่ใบเบิก</th><th>ประเภท</th>
-<th>จ่ายให้</th><th style="width:34mm">ช่วงวันที่</th><th style="width:14mm">ฟลีท</th><th style="width:28mm">เลขที่ DD</th>
+<th>จ่ายให้</th><th style="width:34mm">ช่วงวันที่</th><th style="width:14mm">ฟลีท</th><th class="c" style="width:16mm">พจส./พจร.</th><th style="width:28mm">เลขที่ DD</th>
 <th class="a" style="width:24mm">ยอดค่าใช้จ่าย</th><th class="a" style="width:18mm">WHT</th><th class="a" style="width:24mm">ยอดจ่ายสุทธิ</th></tr></thead>
 <tbody>${rows.map(r => `<tr><td class="c">${r.no}</td><td class="nw">${esc(r.formId)}</td><td>${esc(r.typeName)}</td><td>${esc(r.payee)}</td>` +
-    `<td>${esc(r.period)}</td><td class="nw">${esc(r.fleet)}</td><td>${esc(r.ddNo)}</td><td class="a">${money(r.amount)}</td>` +
+    `<td>${esc(r.period)}</td><td class="nw">${esc(r.fleet)}</td><td class="c nw">${esc(r.role || '-')}</td><td>${esc(r.ddNo)}</td><td class="a">${money(r.amount)}</td>` +
     `<td class="a">${whtCell(r.wht)}</td><td class="a">${money(r.net)}</td></tr>`).join('')}</tbody></table>
 
 ${sec(3, 'รายการเอกสารที่ต้องรวบรวม', 'Checklist')}
