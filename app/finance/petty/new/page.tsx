@@ -9,7 +9,7 @@ import { useSessionContext } from '@/app/context/SessionContext';
 import type { PettyExpenseType, PettyFund } from '@/app/finance/types-petty';
 import { claimTotal, periodOf, type PettyItemDraft } from '@/lib/finance/petty-items';
 import { PETTY_CLAIM_CAP, claimCapProblem, routeHint, singleDriverRoleProblem } from '@/lib/finance/petty-rules';
-import { EXPENSE_CODES, expenseCodeFor, expenseCodeLabel, expenseCodeReason } from '@/lib/finance/petty-expense-code';
+import { expenseCodeLabel } from '@/lib/finance/petty-expense-code';
 import {
   addsByTruck, blankHeader, claimPayload, dupCheckParams, headerFields, isHolderAttachment, isItemBased, itemsFrom, missingAtCreate,
 } from '@/lib/finance/petty-spec';
@@ -93,15 +93,12 @@ function PettyClaimForm() {
   const [dups, setDups] = useState<DupHint[]>([]);
   const [saving, setSaving] = useState(false);
   const [route, setRoute] = useState<RoutePreview | null>(null);
-  // รหัสใบสำคัญจ่าย (ข้อ 8): ระบบเสนอจาก พจส./พจร.+ฟลีทในใบ แก้เองได้ · '' = ใช้รหัสแผนกผู้เบิก
-  const [expenseCode, setExpenseCode] = useState('');
   // หัก ณ ที่จ่าย (ข้อ 12): ผู้เบิกใส่ยอดเอง ปุ่ม 1%/3% ช่วยคำนวณ · เจ้าที่จ่ายบ่อย (ข้อ 13) เตือนจากยอดเดือนนี้
   // ช่องนี้คือ "ยอดก่อนหัก" (ว่าง = ไม่หัก) · ยอดหัก = ยอดก่อนหัก × อัตรา · legacyWht = ยอดหักของใบเก่าที่ไม่ตรงอัตราไหน (โชว์ไว้ ไม่ให้หาย)
   const [whtBase, setWhtBase] = useState('');
   const [whtRate, setWhtRate] = useState<number | null>(null);
   const [legacyWht, setLegacyWht] = useState(0);
   const [payeeInfo, setPayeeInfo] = useState<PayeeMonth | null>(null);
-  const [expenseCodePicked, setExpenseCodePicked] = useState(false);
 
   const type = useMemo(() => types?.find(t => t.code === typeCode) ?? null, [types, typeCode]);
   const spec = type?.spec ?? {};
@@ -123,11 +120,6 @@ function PettyClaimForm() {
     return () => clearTimeout(timer);
   }, [payeeName, header.expense_date, editClaim?.id]);
   const payeeNote = payeeWarning(payeeInfo, total, whtAmount);
-  const codeRows = itemBased ? rows : [header];
-  const suggestedCode = expenseCodeFor(costCenter, codeRows);
-  useEffect(() => {
-    if (!expenseCodePicked) setExpenseCode(suggestedCode);
-  }, [suggestedCode, expenseCodePicked]);
 
   // ใบนี้จะไปหาใคร (TOA): เจ้าของเงินสดอนุมัติเองได้ → ไม่มีขั้นหัวหน้า · ถามใหม่เมื่อวงเงินหรือยอดเปลี่ยน (7/11/2026)
   useEffect(() => {
@@ -173,7 +165,6 @@ function PettyClaimForm() {
         setDdNo(p.ddNo);
         const w = restoreWht(c);
         setWhtBase(w.base); setWhtRate(w.rate); setLegacyWht(w.legacyAmount);
-        if (p.expenseCode) { setExpenseCode(p.expenseCode); setExpenseCodePicked(true); }
         setEditClaim(c);
         setTypeCode(p.typeCode);
       } catch (err) {
@@ -206,6 +197,9 @@ function PettyClaimForm() {
   // แผนกที่ map ไม่ได้ยังเลือกเองได้ · superadmin เลือกได้เสมอ (เปิดแทนคนอื่น)
   const canPickFund = !!user?.is_petty_super || PETTY_FUND_PICK_IDS.includes(String(user?.employee_id ?? ''));
   const ownCostCenter = defaultCostCenterForUser(user);
+  // รหัสใบสำคัญจ่าย = รหัสแผนกของ user ผู้ขอเบิกเสมอ (ผู้ใช้สั่ง 4/12/2026) แม้เบิกให้ศูนย์อื่น — เลิกเสนอจาก พจส./พจร.+ฟลีท
+  // ส่งค่าไปตรง ๆ ไม่ส่งว่าง เพราะ BE เติมจากคนขับ/รถให้เมื่อว่าง (petty_routes expense_code_for) · แก้ใบเดิมใช้ศูนย์ของใบ
+  const expenseCode = (!editing && ownCostCenter) || costCenter;
   // เบิกให้ศูนย์/แผนกอื่นได้ แต่ต้องกดยืนยันก่อนปลดล็อก และกล่องส่งใบเตือนอีกรอบ (Bew 2/12/2026)
   const [otherCenter, setOtherCenter] = useState(false);
   const costCenterLocked = !editing && !!ownCostCenter && !canPickFund && !otherCenter;
@@ -680,12 +674,9 @@ function PettyClaimForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className={LABEL}>รหัสใบสำคัญจ่าย</span>
-              <PettySelect value={expenseCode} onChange={v => { setExpenseCode(v); setExpenseCodePicked(true); }} aria-label="รหัสใบสำคัญจ่าย"
-                options={[{ value: '', label: `ตามแผนกผู้เบิก (${costCenter || '-'})` }, ...EXPENSE_CODES.map(code => ({ value: code, label: expenseCodeLabel(code) }))]} />
-              <span className="mt-1 block text-xs text-ink-500">
-                {expenseCodePicked ? <>เลือกเอง · <button type="button" className="underline underline-offset-2" onClick={() => setExpenseCodePicked(false)}>กลับไปใช้ที่ระบบเสนอ</button></>
-                  : suggestedCode ? `ระบบเสนอ ${expenseCodeReason(codeRows)}` : 'ระบบจะเสนอให้เมื่อเลือกคนขับ/รถ (พจส. โม่ → บริการ · พจร. → รถร่วม)'}
-              </span>
+              <PettySelect value={expenseCode} onChange={() => {}} disabled aria-label="รหัสใบสำคัญจ่าย"
+                options={[{ value: expenseCode, label: expenseCode ? expenseCodeLabel(expenseCode) : 'ยังไม่มีรหัสแผนก' }]} />
+              <span className="mt-1 block text-xs text-ink-500">ตามแผนกของผู้ขอเบิก เปลี่ยนเองไม่ได้</span>
             </label>
           </div>
         </StepSection>
