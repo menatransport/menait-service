@@ -15,6 +15,9 @@ describe('ค่าชั่ง 1 ใบ = พจส. หรือ พจร. �
     expect(singleDriverRoleProblem('WEIGH', [{ driver_role: 'พจส.' }, { driver_role: 'พจร.' }])).toContain('แยกเปิดคนละใบ');
     expect(singleDriverRoleProblem('WEIGH', [{ driver_role: 'พจส.' }, { driver_role: '' }, {}])).toBeNull();
     expect(singleDriverRoleProblem('TOLL', [{ driver_role: 'พจส.' }, { driver_role: 'พจร.' }])).toBeNull();
+    // 4/12/2026 ซีเนียร์ / พจส.สแปร์ นับเป็น พจส.
+    expect(singleDriverRoleProblem('WEIGH', [{ driver_role: 'พจส.' }, { driver_role: 'ซีเนียร์' }, { driver_role: 'พจส.สแปร์' }])).toBeNull();
+    expect(singleDriverRoleProblem('WEIGH', [{ driver_role: 'ซีเนียร์' }, { driver_role: 'พจร.' }])).toContain('แยกเปิดคนละใบ');
   });
 });
 

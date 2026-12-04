@@ -1,4 +1,5 @@
 import type { RoutePreview } from '@/app/finance/petty-api';
+import { roleClass } from '@/lib/finance/petty-expense-code';
 
 /** กติกาหัวใบที่ BE บังคับเหมือนกัน (petty_logic.assert_claim_cap / assert_single_driver_role) — เช็กที่หน้าจอก่อนกดส่ง */
 
@@ -10,10 +11,10 @@ export function claimCapProblem(total: number): string | null {
   return `ยอดรวม ${total.toLocaleString('th-TH', { minimumFractionDigits: 2 })} เกิน ${PETTY_CLAIM_CAP.toLocaleString('th-TH')} บาทต่อใบ ยอดเกินนี้เบิก Advance แทน`;
 }
 
-/** ค่าชั่ง 1 ใบ = พจส. หรือ พจร. อย่างเดียว (ลงบัญชีคนละรหัส) — แถวที่ยังไม่เลือกไม่นับ */
+/** ค่าชั่ง 1 ใบ = พจส. หรือ พจร. อย่างเดียว (ลงบัญชีคนละรหัส) — แถวที่ยังไม่เลือกไม่นับ · ซีเนียร์/พจส.สแปร์ นับเป็น พจส. */
 export function singleDriverRoleProblem(expenseType: string, rows: ReadonlyArray<Record<string, unknown>>): string | null {
   if (expenseType !== 'WEIGH') return null;
-  const roles = new Set(rows.map(r => String(r.driver_role ?? '').trim()).filter(Boolean));
+  const roles = new Set(rows.map(r => roleClass(r.driver_role) || String(r.driver_role ?? '').trim()).filter(Boolean));
   if (roles.size <= 1) return null;
   return 'ใบค่าชั่งหนึ่งใบใส่ได้แค่ พจส. หรือ พจร. อย่างเดียว แยกเปิดคนละใบ';
 }

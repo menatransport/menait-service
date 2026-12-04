@@ -14,9 +14,17 @@ type RowLike = { driver_role?: unknown; fleet?: unknown };
 
 /** พนักงาน (ไม่ใช่คนขับ) เลือกได้ในค่าทางด่วน/ค่าเดินทาง (27/11/2026) — ไม่บอกรหัสใบสำคัญจ่าย ใช้รหัสแผนกผู้เบิก */
 export const EMPLOYEE_ROLE = 'พนักงาน';
-const DRIVER_ROLES = new Set(['พจส.', 'พจร.']);
+/** ซีเนียร์ / พจส.สแปร์ เป็นคนขับบริษัท ลงบัญชีแบบ พจส. (ผู้ใช้สั่ง 4/12/2026 "ประเภทคนขับ") · BE: petty_cost_centers.role_class */
+const PJS_ROLES = new Set(['พจส.', 'ซีเนียร์', 'พจส.สแปร์']);
+
+/** ประเภทคนขับ → กลุ่มที่ลงบัญชี: 'พจส.' / 'พจร.' · อื่น ๆ (พนักงาน ว่าง) = '' */
+export function roleClass(role: unknown): string {
+  const r = String(role ?? '').trim();
+  if (r === 'พจร.') return 'พจร.';
+  return PJS_ROLES.has(r) ? 'พจส.' : '';
+}
 const driverRoles = (rows: ReadonlyArray<RowLike>) =>
-  new Set(rows.map(r => String(r.driver_role ?? '').trim()).filter(r => DRIVER_ROLES.has(r)));
+  new Set(rows.map(r => roleClass(r.driver_role)).filter(Boolean));
 
 export function expenseCodeFor(costCenter: string | null | undefined, rows: ReadonlyArray<RowLike>): string {
   const digit = costCenter?.[0];

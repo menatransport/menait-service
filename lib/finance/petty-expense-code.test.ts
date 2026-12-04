@@ -36,3 +36,11 @@ describe('พนักงาน ไม่บอกรหัส (27/11/2026)', ()
   });
   test('ปนกับ พจร. ยังเป็นรถร่วม', () => expect(expenseCodeFor('3B02', [{ driver_role: 'พนักงาน' }, { driver_role: 'พจร.' }])).toBe('3500'));
 });
+
+describe('ประเภทคนขับ ซีเนียร์ / พจส.สแปร์ (4/12/2026)', () => {
+  test('ลงบัญชีแบบ พจส.', () => {
+    expect(expenseCodeFor('3A03', [{ driver_role: 'ซีเนียร์' }])).toBe('3200');
+    expect(expenseCodeFor('3A03', [{ driver_role: 'พจส.สแปร์', fleet: 'Trailer' }])).toBe('3300');
+    expect(expenseCodeFor('2A03', [{ driver_role: 'ซีเนียร์' }, { driver_role: 'พจร.' }])).toBe('2500');
+  });
+});

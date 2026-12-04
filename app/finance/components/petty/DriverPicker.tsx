@@ -79,7 +79,7 @@ export function DriverPicker({ value, date, lineNo, block = false, onChange, onP
         ) : list.length === 0 ? (
           <div className="px-3 py-2 text-sm">
             <p className="text-ink-700">ไม่พบ “{typed}” ในรายงานรถประจำวัน 45 วันล่าสุด</p>
-            <p className="mt-0.5 text-xs text-ink-500">พิมพ์ชื่อต่อได้เลย แล้วเลือก พจส./พจร. เอง</p>
+            <p className="mt-0.5 text-xs text-ink-500">พิมพ์ชื่อต่อได้เลย แล้วเลือกประเภทคนขับเอง</p>
           </div>
         ) : (
           <ul id={listId} role="listbox" aria-label="คนขับที่ตรงกับคำค้น" className="max-h-64 overflow-auto py-1 text-sm">

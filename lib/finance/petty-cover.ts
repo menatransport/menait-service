@@ -4,7 +4,7 @@ import { bangkokDate, docHead, field, PETTY_LANDSCAPE_CSS, sec, signBlock, thaiD
 import { printableDocs, requiredDocs } from '@/lib/finance/petty-preset';
 import { documentControlFooter, esc, money, printedNow, wrapDocument, type ESign } from '@/lib/finance/printShared';
 import { fundCostCenterLine } from '@/lib/finance/petty-cost-centers';
-import { claimExpenseCode, expenseCodeLabel } from '@/lib/finance/petty-expense-code';
+import { claimExpenseCode, expenseCodeLabel, roleClass } from '@/lib/finance/petty-expense-code';
 import { fleetShortOf } from '@/lib/finance/petty-report';
 
 export type ClerkGroup = { clerk: string; claims: PettyClaim[]; total: number };
@@ -46,10 +46,11 @@ export type CoverRow = {
 const whtOf = (c: PettyClaim) => round2(Number(c.wht_amount ?? 0));
 const netOf = (c: PettyClaim) => round2(c.amount - whtOf(c));
 
-/** พจส. / พจร. ของใบ จากแถวรายการ (ใบหัวเดียวใช้ detail) · ไม่มีคนขับ = '' */
+/** พจส. / พจร. ของใบ จากแถวรายการ (ใบหัวเดียวใช้ detail) · ไม่มีคนขับ = '' · ซีเนียร์/พจส.สแปร์ รวมกอง พจส. (4/12/2026) */
 export function claimRole(claim: Pick<PettyClaim, 'items' | 'detail'>): string {
-  const roles = new Set((claim.items ?? []).map(i => String(i.driver_role ?? '').trim()).filter(Boolean));
-  const head = String(claim.detail?.driver_role ?? '').trim();
+  const group = (role: unknown) => roleClass(role) || String(role ?? '').trim();
+  const roles = new Set((claim.items ?? []).map(i => group(i.driver_role)).filter(Boolean));
+  const head = group(claim.detail?.driver_role);
   if (head) roles.add(head);
   return [...roles].sort().join('+');
 }
