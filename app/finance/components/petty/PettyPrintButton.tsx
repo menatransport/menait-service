@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { PettyClaim, PettyFund, PettySpec } from '@/app/finance/types-petty';
 import { itemSummaryHtml, itemSummaryPart, pettyAttachmentsHtml, pettyPrintSetHtml, pettyVoucherHtml, pettyVoucherPart, receiptSubstituteHtml, travelRequestFormHtml, TRAVEL_FORM_TITLE } from '@/lib/finance/petty-voucher';
-import { attachmentPagesHtml, openPrintWindow, type PrintFile } from '@/lib/finance/printShared';
+import { openPrintWindow } from '@/lib/finance/printShared';
 import { printUnit } from '@/lib/finance/petty-spec';
-import { printFolders, withPdfPages } from '@/lib/finance/petty-print-files';
 import { showAlert } from '@/app/finance/api';
 import { itemSummaryLabel, printsFor } from './approvals/model';
+import { claimAttachmentsHtml } from './petty-print-set';
 
 /** SET = ใบสำคัญจ่าย + ใบสรุปรายการในการพิมพ์ครั้งเดียว แบบ Advance (บัญชีพิมพ์ให้ทุกฝ่าย 2/12/2026) */
 type Kind = 'SET' | 'ATTACHMENTS' | 'PETTY_VOUCHER' | 'RECEIPT_SUBSTITUTE' | 'ITEM_SUMMARY' | 'REQUEST_FORM';
@@ -25,23 +25,7 @@ export function PettyPrintButton({ claim, fund, spec, typeName, payeePosition }:
   const [busy, setBusy] = useState(false);
   const prints = printsFor(spec, claim);
 
-  // ไฟล์แนบทุกขั้นตอน (ทุกช่องรวมใบชำระหนี้/QR) ต่อท้ายใบสรุปรายการ · PDF แปลงเป็นภาพทีละหน้า (2/12/2026)
-  // โหลดไม่ได้ก็พิมพ์ตัวเอกสารไปก่อน
-  async function attachments(): Promise<string> {
-    try {
-      const res = await fetch(`/api/uploads3?form_id=${encodeURIComponent(claim.form_id)}`, { cache: 'no-store' });
-      if (!res.ok) return '';
-      const data = await res.json().catch(() => ({ files: [] })) as { files?: (PrintFile & { key?: string })[] };
-      const { folders, labels } = printFolders(spec, data.files ?? []);
-      const files = await withPdfPages(data.files ?? [], async key => {
-        const r = await fetch(`/api/uploads3?form_id=${encodeURIComponent(claim.form_id)}&key=${encodeURIComponent(key)}`, { cache: 'no-store' });
-        return r.ok ? r.arrayBuffer() : null;
-      });
-      return attachmentPagesHtml(files, folders, labels);
-    } catch {
-      return '';
-    }
-  }
+  const attachments = () => claimAttachmentsHtml(claim, spec);
 
   async function print(kind: Kind) {
     if (!fund) {

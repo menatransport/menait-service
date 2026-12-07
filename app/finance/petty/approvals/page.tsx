@@ -23,6 +23,7 @@ import { runPettyAction } from '../../components/petty/petty-actions';
 import { pettyConfirm, pettyReview } from '../../components/petty/petty-confirm';
 import { FIELD_SM, LINE, PettyPage, Section } from '../../components/petty/ui';
 import { printRoundCover } from '../../components/petty/round-actions';
+import { BulkPrintButton } from '../../components/petty/approvals/BulkPrintButton';
 import { ClearClaimCard } from '../../components/petty/approvals/ClearClaimCard';
 import { HandledClaimCard } from '../../components/petty/approvals/HandledClaimCard';
 import { PendingClaimCard } from '../../components/petty/approvals/PendingClaimCard';
@@ -73,6 +74,8 @@ function PettyApprovals() {
   const [files, setFiles] = useState<Record<string, ClaimFile[]>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
+  // ติ๊กใบรออนุมัติจ่ายไว้พิมพ์ใบสำคัญจ่าย + ใบสรุปรายการทีเดียว (ผู้ใช้ขอ 7/12/2026)
+  const [printPick, setPrintPick] = useState<number[]>([]);
   // รวมรอบตามช่วงวันที่จ่าย (ผู้ใช้สั่ง 29/10/2026) — เว้นว่าง = ทุกวัน
   const [paidFrom, setPaidFrom] = useState('');
   const [paidTo, setPaidTo] = useState('');
@@ -103,6 +106,7 @@ function PettyApprovals() {
   useEffect(() => { if (user?.employee_id) void load(); }, [user?.employee_id, load]);
   useEffect(() => { if (fundId) getBalance(fundId).then(setBalance).catch(() => setBalance(null)); }, [fundId, claims]);
   useEffect(() => { setSelected([]); }, [fundId, view, paidFrom, paidTo, typeCode]);
+  useEffect(() => { setPrintPick([]); }, [fundId, view, typeCode]);
   useEffect(() => { setHistoryPage(1); }, [historyTab, fundId, typeCode]);
 
   const specOf = useCallback((code: string) => types.find(t => t.code === code)?.spec, [types]);
@@ -226,6 +230,9 @@ function PettyApprovals() {
   const docFirst = (rows: PettyClaim[]) => (doc ? [...rows].sort((a, b) => Number(b.form_id === doc) - Number(a.form_id === doc)) : rows);
   const shownPending = docFirst(pendingT);
   const shownHandled = docFirst(handledT);
+  const printPicked = shownPending.filter(c => printPick.includes(c.id));
+  const allPrintPicked = shownPending.length > 0 && printPicked.length === shownPending.length;
+  const togglePrint = (id: number) => setPrintPick(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]));
   const historyRows = historyTab === 'claims' ? shownHandled : roundsT;
   const typeName = typeFilter.name;
   const ofType = typeCode ? typeName : '';
@@ -272,16 +279,25 @@ function PettyApprovals() {
             <HintLine>มีอีก {waitingHeadT.length} ใบ{ofType}รอหัวหน้าของผู้ขอเบิกอนุมัติ หัวหน้าอนุมัติแล้วใบจะมาขึ้นที่นี่</HintLine>
           )}
           {shownPending.length === 0 ? <EmptyState text={`ไม่มีใบ${ofType}รอคุณอนุมัติจ่าย`} /> : (
-            <div className="space-y-4">
-              {shownPending.map(c => (
-                <PendingClaimCard key={c.id} claim={c} typeName={typeNameOf(c.expense_type)} spec={specOf(c.expense_type)}
-                  files={files[c.form_id]} highlight={!!doc && c.form_id === doc}
-                  processing={busy === `approve-${c.form_id}` || busy === `return-${c.form_id}`}
-                  onView={() => setOpenId(c.form_id)}
-                  onReturn={() => void act(c, 'return')} onApprove={() => void act(c, 'approve')}
-                  onFilesChanged={() => reloadFiles(c.form_id)} />
-              ))}
-            </div>
+            <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onClick={() => setPrintPick(allPrintPicked ? [] : shownPending.map(c => c.id))} className={BTN_VIEW}>
+                  {allPrintPicked ? 'ไม่เลือกเลย' : `เลือกทั้งหมด (${shownPending.length})`}
+                </button>
+                <BulkPrintButton claims={printPicked} types={types} funds={funds} />
+              </div>
+              <div className="space-y-4">
+                {shownPending.map(c => (
+                  <PendingClaimCard key={c.id} claim={c} typeName={typeNameOf(c.expense_type)} spec={specOf(c.expense_type)}
+                    files={files[c.form_id]} highlight={!!doc && c.form_id === doc}
+                    processing={busy === `approve-${c.form_id}` || busy === `return-${c.form_id}`}
+                    checked={printPick.includes(c.id)} onToggle={() => togglePrint(c.id)}
+                    onView={() => setOpenId(c.form_id)}
+                    onReturn={() => void act(c, 'return')} onApprove={() => void act(c, 'approve')}
+                    onFilesChanged={() => reloadFiles(c.form_id)} />
+                ))}
+              </div>
+            </>
           )}
         </Section>
       )}
@@ -346,9 +362,12 @@ function PettyApprovals() {
                 <p className="text-sm text-gray-700">
                   เลือก <b className="tabular-nums">{picked.length}</b> ใบ · รวม <b className="tabular-nums text-brand-800">{formatBaht(sum)}</b> บาท
                 </p>
-                <button type="button" onClick={() => void sendRound()} disabled={busy !== null || picked.length === 0} className={BTN_APPROVE}>
-                  <Send className="h-4 w-4" /> {busy === 'round' ? 'กำลังส่ง…' : 'ส่งเคลียร์'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <BulkPrintButton claims={picked} types={types} funds={funds} />
+                  <button type="button" onClick={() => void sendRound()} disabled={busy !== null || picked.length === 0} className={BTN_APPROVE}>
+                    <Send className="h-4 w-4" /> {busy === 'round' ? 'กำลังส่ง…' : 'ส่งเคลียร์'}
+                  </button>
+                </div>
               </div>
             </>
           )}
