@@ -26,6 +26,7 @@ import { DdSheet } from '../DdSheet';
 import { DocumentPreset } from '../DocumentPreset';
 import { FlowSteps } from '../FlowSteps';
 import { GatePanel, type GateDup, type GateItem } from '../GatePanel';
+import { HeaderItemTable } from '../HeaderItemTable';
 import { ItemGrid } from '../ItemGrid';
 import { PettyAttachments } from '../PettyAttachments';
 import { PettyPrintButton } from '../PettyPrintButton';
@@ -37,6 +38,9 @@ import { HistoryPanel } from './HistoryPanel';
 import { PRIMARY_BTN } from './RoundVoucherForm';
 import { ClaimBadge } from './StatusBadges';
 import { pettyConfirm } from '../petty-confirm';
+
+/** ประเภทกรอกหัวใบที่โชว์ตารางรายการค่าใช้จ่ายแบบดูอย่างเดียว (ผู้ใช้สั่ง 7/12/2026) */
+const HEADER_ITEM_TYPES = new Set(['TOLL', 'TRAVEL']);
 
 type FileRow = { key: string; fileName?: string; url: string; folder?: string };
 type Gate = { missing: GateItem[]; holderMissing: GateItem[]; hard: GateDup[]; soft: GateDup[] };
@@ -217,6 +221,11 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
       {isItemBased(spec) && (
         <Panel title={`${spec.item_label ?? 'รายการ'} (${claim.items.length})`}>
           <ItemGrid spec={spec} rows={claim.items as never[]} onChange={() => {}} readOnly />
+        </Panel>
+      )}
+      {HEADER_ITEM_TYPES.has(claim.expense_type) && (
+        <Panel title={`รายการค่าใช้จ่าย (${claim.items.length || 1})`}>
+          <HeaderItemTable claim={claim} />
         </Panel>
       )}
 
