@@ -8,9 +8,10 @@ import type { PettyClaim, PettyExpenseType, PettyFund } from '@/app/finance/type
 import type { PettyTab } from '@/lib/finance/petty-list';
 import { filterByType } from '@/lib/finance/petty-type-filter';
 import { formatBaht } from '@/lib/finance/status';
-import { showAlert } from '../api';
+import { showAlert, showSuccess } from '../api';
 import { getExpenseTypes, getFunds, listAllClaims } from '../petty-api';
 import { PettyListView } from '../components/petty/PettyListView';
+import { actionDoneText, runPettyAction } from '../components/petty/petty-actions';
 import { PettySheet } from '../components/petty/PettySheet';
 import { TypeFilter, usePettyTypeFilter } from '../components/petty/TypeFilter';
 import { FinanceCanvas, FinanceHeading, SummaryTiles } from '../components/FinanceShell';
@@ -49,6 +50,7 @@ function MyPettyClaims() {
   const [funds, setFunds] = useState<PettyFund[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const typeFilter = usePettyTypeFilter(types);
 
   const load = useCallback(async () => {
@@ -77,6 +79,25 @@ function MyPettyClaims() {
     { label: 'ยอดที่ยังไม่ปิด (บาท)', value: claims ? formatBaht(sum('PENDING_HEAD', 'PENDING_APPROVAL', 'APPROVED', 'CLEAR_PENDING', 'TRANSFERRED', 'AWAITING_REVIEW', 'SENT_BACK', 'REVIEWED')) : '-' },
   ];
 
+  // ปุ่มยกเลิกท้ายแถวในแท็บต้องแก้ไข (ผู้ใช้สั่ง 7/12/2026) — BE ยอมเฉพาะผู้เปิดใบ + ใบตีกลับ (RETURNED) · SENT_BACK จ่ายเงินไปแล้ว ยกเลิกไม่ได้
+  async function cancelClaim(c: PettyClaim) {
+    setCancelling(c.form_id);
+    try {
+      if (await runPettyAction(c, 'cancel')) {
+        showSuccess(actionDoneText('cancel'), `ใบ ${c.form_id} ย้ายไปแท็บยกเลิก`);
+        await load();
+      }
+    } finally { setCancelling(null); }
+  }
+  const cancelAction = tab === 'fix' && scope === 'mine'
+    ? (c: PettyClaim) => c.status !== 'RETURNED' ? null : (
+      <button type="button" disabled={cancelling !== null} onClick={() => void cancelClaim(c)}
+        className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3 text-xs font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-50 sm:min-h-7">
+        {cancelling === c.form_id ? 'กำลังยกเลิก...' : 'ยกเลิก'}
+      </button>
+    )
+    : undefined;
+
   return (
     <FinanceCanvas title={TITLE} width="max-w-[1600px]">
       <FinanceHeading
@@ -91,7 +112,7 @@ function MyPettyClaims() {
       />
       <SummaryTiles items={stats} />
       <PettyListView variant="canvas" claims={list} loading={claims === null} types={types} funds={funds} tabs={TABS} activeTab={tab} onTabChange={setTab}
-        onOpen={c => { setOpenId(c.form_id); setSheetOpen(true); }}
+        onOpen={c => { setOpenId(c.form_id); setSheetOpen(true); }} rowAction={cancelAction}
         filters={(
           <div className="flex flex-wrap items-center gap-2">
             <ScopeSwitch value={scope} onChange={s => { setScope(s); setTab('all'); }} />
