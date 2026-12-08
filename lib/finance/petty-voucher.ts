@@ -258,7 +258,9 @@ export function travelRequestFormHtml(opts: VoucherOpts): string {
     `<td>${cell(row, 'leg')}</td><td>${cell(row, 'service')}</td><td class="nw">${cell(row, 'ref_no')}</td>` +
     `<td>${cell(row, 'route_from')}</td><td>${cell(row, 'route_to')}</td><td>${cell(row, 'reason')}</td>` +
     `<td class="a">${money(Number(row.amount ?? 0))}</td></tr>`).join('');
-  const depts = DEPARTMENTS.map(x => `<span class="cbi"><span class="cb${x === str('dept') ? ' checked' : ''}"></span>${esc(x)}</span>`).join('');
+  // แผนกผู้ขออยู่ต่อแถว (Bew 8/12/2026) — ติ๊กทุกแผนกที่มีในใบ · ใบเก่ายืมจากหัวใบผ่าน claimItemRows
+  const picked = new Set([...rows.map(r => String(r.dept ?? '').trim()), str('dept')].filter(Boolean));
+  const depts = DEPARTMENTS.map(x => `<span class="cbi"><span class="cb${picked.has(x) ? ' checked' : ''}"></span>${esc(x)}</span>`).join('');
 
   const body = `<section class="doc-part">
 ${docHead({ title: TRAVEL_FORM_TITLE, english: 'เอกสารประกอบ 1', logoUrl: opts.logoUrl,

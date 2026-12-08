@@ -17,7 +17,7 @@ const COLUMN_SET = new Set<string>(ITEM_COLUMNS);
 const NOT_EXTRA = new Set(['id', 'line_no', 'amount', 'extra', 'truck']);
 
 /** ใบเก่า (เปิดก่อน 8/12/2026) เก็บช่องเหล่านี้ที่หัวใบ — ตรงกับ LEGACY_ITEM_KEYS ของ BE petty_validate */
-export const LEGACY_ITEM_KEYS = ['route_from', 'route_to', 'reason', 'service', 'leg'] as const;
+export const LEGACY_ITEM_KEYS = ['route_from', 'route_to', 'reason', 'service', 'leg', 'dept'] as const;
 const TOLL_REMARK = 'ค่าทางด่วน';
 
 type Row = PettyItemDraft & Record<string, unknown>;

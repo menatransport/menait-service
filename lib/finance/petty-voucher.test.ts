@@ -450,8 +450,8 @@ describe('แบบฟอร์มขอใช้บริการเดิน�
     expect(html).toContain('เมกาบางนา คลองตัน');
   });
   test('ใบหลายเที่ยว: หนึ่งแถวต่อเที่ยว อ่านจาก item.extra', () => {
-    const multi = { ...travel, detail: { dept: 'ยานยนต์' }, items: [
-      { event_date: '2026-12-01', qty: 1, rate: 120, amount: 120, ref_no: 'T1', extra: { leg: 'ขาไป', service: 'Grab', route_from: 'อู่', route_to: 'แพลนท์', reason: 'รับรถ' } },
+    const multi = { ...travel, detail: {}, items: [
+      { event_date: '2026-12-01', qty: 1, rate: 120, amount: 120, ref_no: 'T1', extra: { dept: 'ยานยนต์', leg: 'ขาไป', service: 'Grab', route_from: 'อู่', route_to: 'แพลนท์', reason: 'รับรถ' } },
       { event_date: '2026-12-01', qty: 1, rate: 60, amount: 60, extra: { leg: 'ขากลับ', service: 'ค่าทางด่วน', route_from: 'แพลนท์', route_to: 'อู่', reason: 'รับรถ' } },
     ] } as unknown as PettyClaim;
     const out = travelRequestFormHtml({ claim: multi, fund, typeName: 'ค่าเดินทางคนขับ' });

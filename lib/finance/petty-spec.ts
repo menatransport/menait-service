@@ -29,7 +29,7 @@ export function itemTruckField(spec: PettySpec | null | undefined): PettySpecFie
 
 /** ช่องที่แถวใหม่ยกมาจากแถวก่อน — ค่าทางด่วน/ค่าเดินทาง วิ่งหลายด่าน/หลายเที่ยวมักวันเดียว รถคันเดียว คนเดิม (Bew 8/12/2026)
  *  เฉพาะประเภทที่แถวมีเส้นทาง (route_from) · ประเภทอื่นเพิ่มแถวเปล่าเหมือนเดิม */
-const CARRY_KEYS = ['event_date', 'truck_code', 'truck_plate', 'truck_type', 'fleet', 'driver_role', 'driver_name', 'driver_code', 'service'];
+const CARRY_KEYS = ['event_date', 'truck_code', 'truck_plate', 'truck_type', 'fleet', 'driver_role', 'driver_name', 'driver_code', 'service', 'dept'];
 export function nextItem(spec: PettySpec | null | undefined, prev?: Record<string, unknown>): PettyItemDraft & Record<string, unknown> {
   const row = blankItem(spec);
   if (!prev || !itemFields(spec).some(f => f.key === 'route_from')) return row;
