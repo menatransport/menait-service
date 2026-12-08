@@ -3,7 +3,7 @@
 import { Fragment, useRef } from 'react';
 import { ListPlus, Plus, Trash2, Truck } from 'lucide-react';
 import type { PettySpec } from '@/app/finance/types-petty';
-import { claimTotal, lineAmount, type PettyItemDraft } from '@/lib/finance/petty-items';
+import { claimTotal, rowTotal, type PettyItemDraft } from '@/lib/finance/petty-items';
 import { addsByTruck, itemFields, itemTruckField, nextItem } from '@/lib/finance/petty-spec';
 import { fleetAt } from '@/app/finance/petty-api';
 import { applyDriver, applyFleet } from '@/lib/finance/petty-driver-fill';
@@ -132,7 +132,7 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                 })}
                 <td className={`col-span-2 flex items-center justify-between border-t border-[#f3f6fa] pt-2 tabular-nums text-ink-900 sm:border-0 sm:pt-2 sm:text-right ${CELL}`}>
                   <span className="text-xs text-ink-500 sm:hidden">รวม</span>
-                  <span className="font-semibold sm:font-normal">{money(lineAmount(row.qty ?? 1, row.rate))}</span>
+                  <span className="font-semibold sm:font-normal">{money(rowTotal(row))}</span>
                 </td>
               </tr>
             ))}
@@ -253,7 +253,7 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                   </span>
                   <div className="flex items-center gap-2 sm:gap-3">
                     <span className="text-xs text-ink-500">รวม
-                      <span className="ml-1.5 text-sm font-semibold tabular-nums text-ink-900">{money(lineAmount(row.qty ?? 1, row.rate))}</span>
+                      <span className="ml-1.5 text-sm font-semibold tabular-nums text-ink-900">{money(rowTotal(row))}</span>
                       <span className="ml-1">บาท</span>
                     </span>
                     <button type="button" aria-label={`ลบแถวที่ ${index + 1}`} title="ลบรายการนี้"

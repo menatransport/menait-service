@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { PettyClaim, PettyClaimItem } from '@/app/finance/types-petty';
-import { claimItemRows, flattenItem, headerWithoutItemKeys, isLegacyHeaderClaim, packItem } from './petty-item-extra';
+import { claimItemRows, expandTollRows, flattenItem, headerWithoutItemKeys, isLegacyHeaderClaim, packItem } from './petty-item-extra';
+import { claimTotal } from './petty-items';
 import { claimPayload, nextItem } from './petty-spec';
 import { editPrefill, itemDraftsFrom } from './petty-edit';
 
@@ -54,16 +55,27 @@ describe('claimItemRows', () => {
     expect(claimItemRows(c)[0]).toMatchObject(ROUTE);
   });
 
-  test('old travel claim: toll row becomes service ค่าทางด่วน, receipt on the first row', () => {
+  test('old travel claim: toll row folds back into the trip row, receipt on the first row', () => {
     const c = claim({
       expense_type: 'TRAVEL',
-      detail: { ...ROUTE, service: 'Grab', leg: 'ขาไป', receipt_no: 'RC-9' },
-      items: [item({ ref_no: 'TRIP1', rate: 200 }), item({ remark: 'ค่าทางด่วน', rate: 50 })],
+      detail: { ...ROUTE, service: 'Grab', leg: 'ขาไป', receipt_no: 'RC-9', dept: 'HR' },
+      items: [item({ ref_no: 'TRIP1', rate: 200, amount: 200 }), item({ remark: 'ค่าทางด่วน', rate: 50, amount: 50 })],
     });
     const rows = claimItemRows(c);
-    expect(rows[0]).toMatchObject({ service: 'Grab', leg: 'ขาไป', receipt_no: 'RC-9' });
-    expect(rows[1]).toMatchObject({ service: 'ค่าทางด่วน', leg: 'ขาไป', route_from: 'ดินแดง' });
-    expect(rows[1].receipt_no).toBeUndefined();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ service: 'Grab', leg: 'ขาไป', dept: 'HR', receipt_no: 'RC-9', rate: 200, toll_amount: 50, amount: 250 });
+  });
+
+  test('new travel claim: each trip keeps its own toll', () => {
+    const trip = (rate: number, extra: Record<string, string>) => item({ rate, amount: rate, remark: null, extra });
+    const toll = (rate: number) => item({ rate, amount: rate, remark: 'ค่าทางด่วน', ref_no: null, extra: ROUTE });
+    const rows = claimItemRows(claim({ expense_type: 'TRAVEL', items: [trip(200, ROUTE), toll(50), trip(120, ROUTE), toll(30)] }));
+    expect(rows.map(r => [r.rate, r.toll_amount, r.amount])).toEqual([[200, 50, 250], [120, 30, 150]]);
+  });
+
+  test('toll claims are never folded', () => {
+    const rows = claimItemRows(claim({ items: [item({ extra: ROUTE }), item({ remark: 'ค่าทางด่วน', extra: ROUTE })] }));
+    expect(rows).toHaveLength(2);
   });
 
   test('a claim of another type is untouched', () => {
@@ -123,5 +135,23 @@ describe('nextItem', () => {
   test('types without a route add a blank row as before', () => {
     const general = { item_based: true, item_fields: [{ key: 'event_date', label: 'วันที่', type: 'date' }, { key: 'rate', label: 'ราคา', type: 'money' }] };
     expect(nextItem(general, prev)).toEqual({ qty: 1, event_date: '', rate: '' } as never);
+  });
+});
+
+describe('travel toll field', () => {
+  test('a trip with a toll is sent as two lines; total counts both', () => {
+    const row = { event_date: '2026-12-08', rate: '200', toll_amount: '50', ref_no: 'TRIP1', receipt_no: 'RC1', ...ROUTE };
+    const lines = expandTollRows([row]);
+    expect(lines).toHaveLength(2);
+    expect(lines[0].toll_amount).toBeUndefined();
+    expect(lines[1]).toMatchObject({ rate: 50, remark: 'ค่าทางด่วน', ref_no: null, route_from: 'ดินแดง' });
+    expect(claimTotal([row])).toBe(250);
+    const body = claimPayload({}, [row]);
+    expect(body.items.map(i => (i as { extra?: Record<string, string> }).extra?.toll_amount)).toEqual([undefined, undefined]);
+    expect(body.items[0]).toMatchObject({ extra: { ...ROUTE, receipt_no: 'RC1' } });
+  });
+
+  test('no toll = one line', () => {
+    expect(expandTollRows([{ rate: '200', toll_amount: '' }])).toHaveLength(1);
   });
 });

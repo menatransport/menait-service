@@ -13,12 +13,48 @@ export const ITEM_COLUMNS = [
   'driver_name', 'driver_role', 'tire_position', 'fleet', 'driver_code',
 ] as const;
 const COLUMN_SET = new Set<string>(ITEM_COLUMNS);
+/** ค่าทางด่วนที่รวมในแถวค่าเดินทาง (ดู expandTollRows) */
+const TOLL_KEY = 'toll_amount';
+export const TOLL_REMARK = 'ค่าทางด่วน';
 /** ช่องของ BE/ฟอร์มที่ไม่ใช่ข้อมูลของแถว ไม่ส่งไปใน extra */
-const NOT_EXTRA = new Set(['id', 'line_no', 'amount', 'extra', 'truck']);
+const NOT_EXTRA = new Set(['id', 'line_no', 'amount', 'extra', 'truck', TOLL_KEY]);
+
+/**
+ * ค่าเดินทางที่รวมค่าทางด่วน: ช่อง toll_amount ต่อแถว (Bew 8/12/2026 "แยก field แบบเดิม")
+ * BE ไม่มีช่องนี้ — ตอนส่งแตกเป็นแถว "ค่าทางด่วน" ต่อท้ายแถวนั้น (แบบเดียวกับใบเก่า) · ตอนอ่านรวมกลับเป็นแถวเดียว
+ */
+const num = (v: unknown) => {
+  const n = Number(String(v ?? '').replace(/,/g, '').trim());
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** แถวแบนที่มีค่าทางด่วน → แถวหลัก + แถว "ค่าทางด่วน" (ยกวันที่ เส้นทาง ผู้ใช้ จากแถวหลัก · ไม่ยกเลขอ้างอิง/ใบเสร็จ) */
+export function expandTollRows<T extends Record<string, unknown>>(rows: readonly T[]): T[] {
+  return rows.flatMap(row => {
+    const toll = num(row[TOLL_KEY]);
+    const { [TOLL_KEY]: _toll, ...main } = row;
+    if (!(toll > 0)) return [main as T];
+    return [main as T, { ...main, qty: 1, rate: toll, ref_no: null, receipt_no: null, remark: TOLL_REMARK } as unknown as T];
+  });
+}
+
+/** แถว "ค่าทางด่วน" ที่ต่อท้ายแถวเที่ยว → รวมกลับเป็นช่องค่าทางด่วนของแถวนั้น (amount = ค่าเดินทาง + ค่าทางด่วน) */
+function mergeTollRows<T extends Record<string, unknown>>(rows: T[]): T[] {
+  const out: T[] = [];
+  for (const row of rows) {
+    const prev = out[out.length - 1];
+    if (prev && text(row.remark) === TOLL_REMARK && !text(prev.remark) && !num(prev[TOLL_KEY])) {
+      out[out.length - 1] = { ...prev, [TOLL_KEY]: num(row.rate), amount: num(prev.amount) + num(row.amount) };
+      continue;
+    }
+    out.push(row);
+  }
+  return out;
+}
 
 /** ใบเก่า (เปิดก่อน 8/12/2026) เก็บช่องเหล่านี้ที่หัวใบ — ตรงกับ LEGACY_ITEM_KEYS ของ BE petty_validate */
 export const LEGACY_ITEM_KEYS = ['route_from', 'route_to', 'reason', 'service', 'leg', 'dept'] as const;
-const TOLL_REMARK = 'ค่าทางด่วน';
+
 
 type Row = PettyItemDraft & Record<string, unknown>;
 type ExtraItem = Partial<PettyClaimItem> & { extra?: Record<string, unknown> | null };
@@ -58,19 +94,19 @@ export function isLegacyHeaderClaim(claim: Pick<PettyClaim, 'detail'> & { items:
 
 /**
  * แถวของใบสำหรับตาราง ใบพิมพ์ และฟอร์มแก้ใบ — แบนเสมอ
- * ใบเก่า: ยืมเส้นทาง/เหตุผล/บริการ/เที่ยวจากหัวใบลงทุกแถว · แถว "ค่าทางด่วน" ที่ BE แตกจาก toll_amount ของค่าเดินทาง
- * ได้บริการ = ค่าทางด่วน · เลขที่ใบเสร็จของค่าเดินทางอยู่แถวแรก
+ * ค่าเดินทาง: แถว "ค่าทางด่วน" รวมกลับเป็นช่องค่าทางด่วนของแถวก่อนหน้า
+ * ใบเก่า: ยืมเส้นทาง/เหตุผล/บริการ/เที่ยว/แผนกจากหัวใบลงทุกแถว · เลขที่ใบเสร็จของค่าเดินทางอยู่แถวแรก
  */
 export function claimItemRows<T extends ExtraItem>(claim: Pick<PettyClaim, 'detail' | 'expense_type'> & { items: T[] }): (T & Record<string, unknown>)[] {
-  const rows = (claim.items ?? []).map(i => flattenItem(i));
+  const travel = claim.expense_type === 'TRAVEL';
+  const flat = (claim.items ?? []).map(i => flattenItem(i));
+  const rows = travel ? mergeTollRows(flat) : flat;
   if (!isLegacyHeaderClaim(claim)) return rows;
   const d = claim.detail ?? {};
   const fromHeader: Record<string, string> = {};
   for (const k of LEGACY_ITEM_KEYS) if (text(d[k])) fromHeader[k] = text(d[k]);
-  const travel = claim.expense_type === 'TRAVEL';
   return rows.map((row, index) => {
     const out: Record<string, unknown> = { ...fromHeader, ...row };
-    if (travel && index > 0 && text(row.remark) === TOLL_REMARK) out.service = TOLL_REMARK;
     if (travel && index === 0 && text(d.receipt_no) && !text(row.receipt_no)) out.receipt_no = text(d.receipt_no);
     return out as T & Record<string, unknown>;
   });

@@ -1,6 +1,6 @@
 import type { PettySpec, PettySpecAttachment, PettySpecField } from '@/app/finance/types-petty';
 import type { PettyItemDraft } from '@/lib/finance/petty-items';
-import { packItem } from '@/lib/finance/petty-item-extra';
+import { expandTollRows, packItem } from '@/lib/finance/petty-item-extra';
 
 export function isItemBased(spec: PettySpec | null | undefined): boolean {
   return spec?.item_based === true;
@@ -91,7 +91,9 @@ export function claimPayload(
 ): Record<string, unknown> & { items: PettyItemDraft[] } {
   const { amount: _amount, created_by: _createdBy, ...rest } = form;
   // ช่องที่ไม่มีคอลัมน์ (ขึ้นด่าน/ลงด่าน ฯลฯ) ห่อลง item.extra
-  return { ...rest, items: items.filter(i => String(i.rate ?? '').trim() !== '').map(packItem) };
+  // ค่าเดินทางที่มีค่าทางด่วนแตกเป็นแถว "ค่าทางด่วน" ต่อท้าย
+  const rows = items.filter(i => String(i.rate ?? '').trim() !== '') as (PettyItemDraft & Record<string, unknown>)[];
+  return { ...rest, items: expandTollRows(rows).map(packItem) };
 }
 
 /** พารามิเตอร์เตือนซ้ำขณะกรอกของแถวหนึ่ง · null = ยังไม่พอจะเช็ก

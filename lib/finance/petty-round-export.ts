@@ -75,8 +75,6 @@ const text = (v: unknown) => String(v ?? '').trim();
 /** ใบนี้จ่ายค่าอะไร (UAT 26/11/2026 ขอคอลัมน์ "รายละเอียดค่าใช้จ่าย" ใน Excel)
  * รายการ/อาการ/รายการที่ทำ ของทุกแถวไม่ซ้ำ · ทางด่วน/เดินทางใช้ เส้นทาง (+ เหตุที่ใช้) · ค่าชั่งบอกจำนวนครั้ง */
 export function expenseDetailText(claim: Pick<PettyClaim, 'items' | 'detail' | 'expense_type'>): string {
-  const remarks = [...new Set((claim.items ?? []).map(i => text(i.remark)).filter(Boolean))];
-  if (remarks.length) return remarks.join(', ');
   // ค่าทางด่วน/ค่าเดินทาง: เส้นทาง (+ เหตุที่ใช้) ของทุกแถวไม่ซ้ำ — แถวเก็บใน item.extra ใบเก่าอยู่หัวใบ (8/12/2026)
   const legs = [...new Set(claimItemRows({ ...claim, items: claim.items ?? [] }).map(row => {
     const from = text(row.route_from), to = text(row.route_to);
@@ -84,6 +82,8 @@ export function expenseDetailText(claim: Pick<PettyClaim, 'items' | 'detail' | '
     return [route, text(row.reason)].filter(Boolean).join(' · ');
   }).filter(Boolean))];
   if (legs.length) return legs.join(', ');
+  const remarks = [...new Set((claim.items ?? []).map(i => text(i.remark)).filter(Boolean))];
+  if (remarks.length) return remarks.join(', ');
   if (claim.expense_type === 'WEIGH' && claim.items?.length) return `ชั่งน้ำหนัก ${claim.items.length} ครั้ง`;
   return '';
 }

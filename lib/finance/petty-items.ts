@@ -31,9 +31,14 @@ export function lineAmount(qty: number | string | null | undefined, rate: number
   return round2(num(qty) * num(rate));
 }
 
+/** ยอดของแถวในฟอร์ม = จำนวน × ราคา + ค่าทางด่วนที่รวมไว้ในแถว (ค่าเดินทาง 8/12/2026 — ตอนส่งแตกเป็นอีกแถว) */
+export function rowTotal(row: PettyItemDraft & { toll_amount?: unknown }): number {
+  return round2(lineAmount(row.qty ?? 1, row.rate) + num(row.toll_amount as number | string | null | undefined));
+}
+
 /** ยอดรวม = ผลรวมของยอดรายบรรทัดที่ปัดแล้ว ให้ตรงกับใบที่พิมพ์ */
 export function claimTotal(items: readonly PettyItemDraft[]): number {
-  return round2(items.reduce((sum, i) => sum + lineAmount(i.qty ?? 1, i.rate), 0));
+  return round2(items.reduce((sum, i) => sum + rowTotal(i), 0));
 }
 
 export function periodOf(items: readonly PettyItemDraft[]): { from: string | null; to: string | null } {

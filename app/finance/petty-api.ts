@@ -1,5 +1,5 @@
 import { itemDraftsFrom } from '@/lib/finance/petty-edit';
-import { packItem } from '@/lib/finance/petty-item-extra';
+import { expandTollRows, packItem } from '@/lib/finance/petty-item-extra';
 import type { PettyBalance, PettyClaim, PettyExpenseType, PettyFund, PettyRound } from './types-petty';
 import { roundDuplicateText, type RoundDocField, type RoundDupField } from '@/lib/finance/petty-worklist';
 import { fetchAllClaimPages } from '@/lib/finance/petty-type-filter';
@@ -50,7 +50,7 @@ export const postAction = (formId: string, action: PettyAction, body: Record<str
 
 /** ส่งใบเดิมกลับเข้าคิวโดยไม่แก้รายการ — ใช้หลังแนบเอกสารที่ขาด (ตีกลับผู้เบิก → ผู้อนุมัติ · บัญชีตีกลับ → บัญชี) */
 export function resubmitClaim(claim: PettyClaim) {
-  const items = itemDraftsFrom(claim).map(packItem);
+  const items = expandTollRows(itemDraftsFrom(claim)).map(packItem);
   return updateClaim(claim.form_id, {
     fund_id: claim.fund_id, expense_type: claim.expense_type, expense_date: claim.expense_date,
     driver_employee_id: claim.driver_employee_id, driver_name: claim.driver_name, payee_name: claim.payee_name,

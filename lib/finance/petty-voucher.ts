@@ -322,6 +322,8 @@ function columnsFromSpec(fields: PettySpecField[], unit: string): Column[] {
     if (f.key === 'event_date') { cols.push({ head: f.label, cell: i => esc(thaiDate(i.event_date)), cls: 'c' }); continue; }
     if (f.key === 'driver' || f.key === 'driver_name') { cols.push({ head: f.label, cell: i => esc(i.driver_name || '-'), cls: 'nw' }); continue; }
     const key = f.key as keyof PettyClaim['items'][number];
+    // ยอดเงินอื่นในแถว (ค่าทางด่วนของค่าเดินทาง) จัดรูปเงิน ชิดขวา
+    if (f.type === 'money') { cols.push({ head: f.label, cell: i => (Number(i[key]) ? money(Number(i[key])) : '-'), cls: 'a' }); continue; }
     // เลขอ้างอิง (บัตรชั่ง/ใบเสร็จ) ไม่ตัดกลางเลข
     cols.push({ head: f.label, cell: i => esc((i[key] as string | null | undefined) || '-'), cls: f.key === 'ref_no' ? 'nw' : undefined });
   }
