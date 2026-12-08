@@ -14,6 +14,7 @@ import { fundLabelWithHolder } from '@/lib/finance/petty-fund-label';
 import { payeeAccountCopyText, payeeBankText } from '@/lib/finance/petty-payee';
 import { CopyTextButton } from '../../CopyTextButton';
 import { isItemBased } from '@/lib/finance/petty-spec';
+import { claimItemRows } from '@/lib/finance/petty-item-extra';
 import { transferCalc } from '@/lib/finance/petty-transfer';
 import { canUploadPettyFile } from '@/lib/finance/petty-upload';
 import { claimHistory } from '@/lib/finance/petty-worklist';
@@ -220,10 +221,12 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
 
       {isItemBased(spec) && (
         <Panel title={`${spec.item_label ?? 'รายการ'} (${claim.items.length})`}>
-          <ItemGrid spec={spec} rows={claim.items as never[]} onChange={() => {}} readOnly />
+          {/* แถวแบน: ขึ้นด่าน/ลงด่าน ฯลฯ จาก item.extra · ใบค่าทางด่วน/ค่าเดินทางเก่ายืมจากหัวใบ (8/12/2026) */}
+          <ItemGrid spec={spec} rows={claimItemRows(claim) as never[]} onChange={() => {}} readOnly />
         </Panel>
       )}
-      {HEADER_ITEM_TYPES.has(claim.expense_type) && (
+      {/* spec ยังกรอกหัวใบอยู่ (ก่อนรัน migration 2026-12-08c หรือถอยกลับ) */}
+      {!isItemBased(spec) && HEADER_ITEM_TYPES.has(claim.expense_type) && (
         <Panel title={`รายการค่าใช้จ่าย (${claim.items.length || 1})`}>
           <HeaderItemTable claim={claim} />
         </Panel>

@@ -1,6 +1,7 @@
 import type { PettyClaim, PettyFund, PettySpec, PettySpecField } from '@/app/finance/types-petty';
 import { bahtText } from '@/lib/finance/bahtText';
 import { groupForPrint } from '@/lib/finance/petty-print';
+import { claimItemRows } from '@/lib/finance/petty-item-extra';
 import {
   bangkokDate, checkboxes, docHead, field, PETTY_DOC_CSS, sec, signBlock, thaiDate, totalBox,
 } from '@/lib/finance/petty-doc';
@@ -250,27 +251,28 @@ export function travelRequestFormHtml(opts: VoucherOpts): string {
   const { claim, typeName } = opts;
   const d = (claim.detail ?? {}) as Record<string, unknown>;
   const str = (k: string) => (d[k] === undefined || d[k] === null ? '' : String(d[k]));
-  const item = claim.items[0];
-  const leg = str('leg');
-  const code = item?.ref_no ?? claim.receipt_no ?? '';
-  const legRow = (title: string, picked: boolean) =>
-    `<tr><td colspan="2"><span class="cbi"><span class="cb${picked ? ' checked' : ''}"></span>${esc(title)}</span></td>` +
-    `<td>${picked ? esc(code) : ''}</td><td>${picked ? esc(str('route_from')) : ''}</td><td>${picked ? esc(str('route_to')) : ''}</td></tr>`;
+  // หนึ่งแถวต่อเที่ยว (กรอกหลายแถวได้ 8/12/2026) · ใบเก่ายืมเส้นทาง/บริการ/เที่ยวจากหัวใบ
+  const rows = claimItemRows(claim);
+  const cell = (row: Record<string, unknown>, k: string) => esc(String(row[k] ?? '').trim() || '-');
+  const tripRows = rows.map((row, i) => `<tr><td class="c">${i + 1}</td><td class="c">${esc(thaiDate(String(row.event_date ?? '')))}</td>` +
+    `<td>${cell(row, 'leg')}</td><td>${cell(row, 'service')}</td><td class="nw">${cell(row, 'ref_no')}</td>` +
+    `<td>${cell(row, 'route_from')}</td><td>${cell(row, 'route_to')}</td><td>${cell(row, 'reason')}</td>` +
+    `<td class="a">${money(Number(row.amount ?? 0))}</td></tr>`).join('');
   const depts = DEPARTMENTS.map(x => `<span class="cbi"><span class="cb${x === str('dept') ? ' checked' : ''}"></span>${esc(x)}</span>`).join('');
 
   const body = `<section class="doc-part">
 ${docHead({ title: TRAVEL_FORM_TITLE, english: 'เอกสารประกอบ 1', logoUrl: opts.logoUrl,
-    meta: [['เลขที่ใบเบิก', claim.form_id], ['วันที่', thaiDate(item?.event_date ?? claim.expense_date)]] })}
+    meta: [['เลขที่ใบเบิก', claim.form_id], ['วันที่', periodText(claim)]] })}
 
 ${sec(1, 'ผู้ขอใช้', 'Requester')}
-<div class="grid">${field('ผู้ใช้', claim.payee_name)}${field('วันที่', thaiDate(item?.event_date ?? claim.expense_date))}
-${field('ประเภทการเบิก', typeName)}${field('ค่าโดยสาร (บาท)', money(Number(claim.amount)))}</div>
+<div class="grid">${field('ผู้ใช้', claim.payee_name)}${field('ช่วงวันที่', periodText(claim))}
+${field('ประเภทการเบิก', typeName)}${field('ค่าโดยสารรวม (บาท)', money(Number(claim.amount)))}</div>
 <div class="cbs"><span class="lbl">แผนก</span>${depts}</div>
-<div class="grid" style="margin-top:6px">${field('เหตุที่ใช้', str('reason'))}${field('บริการ', str('service'))}</div>
 
 ${sec(2, 'เที่ยวเดินทาง', 'Trips')}
-<table class="items"><thead><tr><th style="width:9mm"></th><th style="width:22mm">เที่ยว</th><th style="width:34mm">รหัส</th><th>จาก</th><th>ไป</th></tr></thead>
-<tbody>${legRow('ขาไป', leg === 'ขาไป')}${legRow('ขากลับ', leg === 'ขากลับ')}</tbody></table>
+<table class="items dense"><thead><tr><th class="c" style="width:7mm">#</th><th class="c" style="width:20mm">วันที่</th><th style="width:18mm">เที่ยว</th>
+<th style="width:20mm">บริการ</th><th style="width:24mm">รหัส</th><th>จาก</th><th>ไป</th><th>เหตุที่ใช้</th><th class="a" style="width:20mm">บาท</th></tr></thead>
+<tbody>${tripRows}</tbody></table>
 
 ${signBlock(3, 'ลงนาม', 'Signatures', [
     { title: 'ผู้ขอเบิก', name: clerkName(claim), esign: requesterEsign(claim) },
@@ -348,7 +350,8 @@ export function itemSummaryPart(opts: ItemSummaryOpts): PettyDocPart {
     const heads = ['<th class="c" style="width:8mm">#</th>', ...cols.map(c => `<th>${esc(c.head)}</th>`),
       '<th class="a" style="width:26mm">จำนวนเงิน</th>'].join('');
     const byDate = new Map<string, PettyClaim['items']>();
-    for (const item of claim.items) {
+    // แถวแบน: ช่องใน item.extra (ขึ้นด่าน/ลงด่าน ฯลฯ) อ่านได้เหมือนคอลัมน์ · ใบเก่ายืมจากหัวใบ (8/12/2026)
+    for (const item of claimItemRows(claim)) {
       const key = item.event_date;
       if (!byDate.has(key)) byDate.set(key, []);
       byDate.get(key)!.push(item);

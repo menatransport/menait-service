@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { ListPlus, Plus, Trash2, Truck } from 'lucide-react';
 import type { PettySpec } from '@/app/finance/types-petty';
 import { claimTotal, lineAmount, type PettyItemDraft } from '@/lib/finance/petty-items';
-import { addsByTruck, blankItem, itemFields } from '@/lib/finance/petty-spec';
+import { addsByTruck, itemFields, itemTruckField, nextItem } from '@/lib/finance/petty-spec';
 import { fleetAt } from '@/app/finance/petty-api';
 import { applyDriver, applyFleet } from '@/lib/finance/petty-driver-fill';
 import { hasTrailer, splitPlate, withTail } from '@/lib/finance/petty-truck-plate';
@@ -31,7 +31,7 @@ const CELL_INPUT = `${FIELD_SM} h-10 w-full`;
  * การ์ดรายการ (ผู้ใช้สั่ง 2/12/2026 "กรอกง่ายและยังทางการ"): ช่องเรียงกริดคอลัมน์เท่ากัน ตัดบรรทัดเองตามความกว้าง
  * ไม่เลื่อนซ้าย-ขวา ป้ายไม่ถูกตัด · ช่องข้อความยาว (รถ คนขับ รายการที่ทำ ตำแหน่งยาง) กว้าง 2 ช่อง · ตัวเลขชิดขวา
  */
-const WIDE_KEYS = new Set(['driver_name', 'remark']);
+const WIDE_KEYS = new Set(['driver_name', 'remark', 'reason']);
 const isWide = (f: { key: string; type: string }) => WIDE_KEYS.has(f.key) || f.type === 'tire_positions';
 
 /**
@@ -53,7 +53,8 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
   // 'truck' มีช่องของตัวเอง ส่วนช่องอื่น (รวม qty ถ้าประเภทนั้นประกาศไว้) เรนเดอร์ตามลำดับใน spec
   const fields = itemFields(spec).filter(f => f.key !== 'truck');
   // ช่องรถโชว์เฉพาะประเภทที่รถบังคับ · ค่าใช้จ่ายทั่วไปไม่ต้องมีรถ ชื่อรายการพอ (ผู้ใช้สั่ง 25/11/2026)
-  const truckField = byTruck ? itemFields(spec).find(f => f.key === 'truck') : undefined;
+  // ยกเว้น spec ตั้ง show (รถที่เกี่ยวข้อง ของค่าเดินทาง 8/12/2026)
+  const truckField = itemTruckField(spec);
   const hasTruck = !!truckField;
   const total = claimTotal(rows);
   // แถวล่าสุดสำหรับ callback ที่มาช้า (ถามฟลีทจาก ATMS) — ไม่งั้นเขียนทับด้วยแถวเก่าที่ยังไม่มีรถ
@@ -272,7 +273,8 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
 
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-          <Button onClick={() => onChange([...rows, blankItem(spec) as Row])} className="min-h-11 sm:min-h-10">
+          {/* ค่าทางด่วน/ค่าเดินทาง: แถวใหม่ยกวันที่ รถ คนขับ จากแถวก่อน (8/12/2026) */}
+          <Button onClick={() => onChange([...rows, nextItem(spec, rows[rows.length - 1]) as Row])} className="min-h-11 sm:min-h-10">
             <Plus className="h-4 w-4 text-ink-500" /> เพิ่มแถว
           </Button>
           {onAddMany && (

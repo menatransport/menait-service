@@ -1,5 +1,6 @@
 import type { PettySpec, PettySpecAttachment, PettySpecField } from '@/app/finance/types-petty';
 import type { PettyItemDraft } from '@/lib/finance/petty-items';
+import { packItem } from '@/lib/finance/petty-item-extra';
 
 export function isItemBased(spec: PettySpec | null | undefined): boolean {
   return spec?.item_based === true;
@@ -19,6 +20,24 @@ export function itemFields(spec: PettySpec | null | undefined): PettySpecField[]
  */
 export function addsByTruck(spec: PettySpec | null | undefined): boolean {
   return itemFields(spec).some(f => f.key === 'truck' && f.required === true);
+}
+
+/** ช่องรถของแถว: บังคับ หรือ spec ตั้ง show (รถที่เกี่ยวข้อง ของค่าเดินทาง) · ค่าใช้จ่ายทั่วไป "รถ (ถ้ามี)" ซ่อน (25/11/2026) */
+export function itemTruckField(spec: PettySpec | null | undefined): PettySpecField | undefined {
+  return itemFields(spec).find(f => f.key === 'truck' && (f.required === true || f.show === true));
+}
+
+/** ช่องที่แถวใหม่ยกมาจากแถวก่อน — ค่าทางด่วน/ค่าเดินทาง วิ่งหลายด่าน/หลายเที่ยวมักวันเดียว รถคันเดียว คนเดิม (Bew 8/12/2026)
+ *  เฉพาะประเภทที่แถวมีเส้นทาง (route_from) · ประเภทอื่นเพิ่มแถวเปล่าเหมือนเดิม */
+const CARRY_KEYS = ['event_date', 'truck_code', 'truck_plate', 'truck_type', 'fleet', 'driver_role', 'driver_name', 'driver_code', 'service'];
+export function nextItem(spec: PettySpec | null | undefined, prev?: Record<string, unknown>): PettyItemDraft & Record<string, unknown> {
+  const row = blankItem(spec);
+  if (!prev || !itemFields(spec).some(f => f.key === 'route_from')) return row;
+  for (const key of CARRY_KEYS) {
+    const v = prev[key];
+    if (v !== undefined && v !== null && v !== '') row[key] = v;
+  }
+  return row;
 }
 
 export function requiredAttachments(spec: PettySpec | null | undefined): PettySpecAttachment[] {
@@ -71,7 +90,8 @@ export function claimPayload(
   items: readonly PettyItemDraft[],
 ): Record<string, unknown> & { items: PettyItemDraft[] } {
   const { amount: _amount, created_by: _createdBy, ...rest } = form;
-  return { ...rest, items: items.filter(i => String(i.rate ?? '').trim() !== '') };
+  // ช่องที่ไม่มีคอลัมน์ (ขึ้นด่าน/ลงด่าน ฯลฯ) ห่อลง item.extra
+  return { ...rest, items: items.filter(i => String(i.rate ?? '').trim() !== '').map(packItem) };
 }
 
 /** พารามิเตอร์เตือนซ้ำขณะกรอกของแถวหนึ่ง · null = ยังไม่พอจะเช็ก

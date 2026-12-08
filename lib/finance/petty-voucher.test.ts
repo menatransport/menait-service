@@ -443,12 +443,21 @@ describe('แบบฟอร์มขอใช้บริการเดิน�
     expect(html).toContain('<span class="cb"></span>ยานยนต์');
     expect(html).toContain('เรียกให้ ฮาเล็ง เจเอดี กลับแพลนท์');
   });
-  test('ขาไป/ขากลับ ติ๊กขากลับ พร้อมรหัส จาก ไป', () => {
-    expect(html).toContain('<span class="cb checked"></span>ขากลับ');
-    expect(html).toContain('<span class="cb"></span>ขาไป');
+  test('ตารางเที่ยว: ใบเก่ายืมเที่ยว รหัส จาก ไป จากหัวใบ (หลายแถว 8/12/2026)', () => {
+    expect(html).toContain('<td>ขากลับ</td>');
     expect(html).toContain('jzjw3v');
     expect(html).toContain('อู่ สลบ.');
     expect(html).toContain('เมกาบางนา คลองตัน');
+  });
+  test('ใบหลายเที่ยว: หนึ่งแถวต่อเที่ยว อ่านจาก item.extra', () => {
+    const multi = { ...travel, detail: { dept: 'ยานยนต์' }, items: [
+      { event_date: '2026-12-01', qty: 1, rate: 120, amount: 120, ref_no: 'T1', extra: { leg: 'ขาไป', service: 'Grab', route_from: 'อู่', route_to: 'แพลนท์', reason: 'รับรถ' } },
+      { event_date: '2026-12-01', qty: 1, rate: 60, amount: 60, extra: { leg: 'ขากลับ', service: 'ค่าทางด่วน', route_from: 'แพลนท์', route_to: 'อู่', reason: 'รับรถ' } },
+    ] } as unknown as PettyClaim;
+    const out = travelRequestFormHtml({ claim: multi, fund, typeName: 'ค่าเดินทางคนขับ' });
+    expect(out).toContain('<td>ขาไป</td><td>Grab</td><td class="nw">T1</td><td>อู่</td><td>แพลนท์</td>');
+    expect(out).toContain('<td>ขากลับ</td><td>ค่าทางด่วน</td>');
+    expect(out).toContain('<span class="cb checked"></span>ยานยนต์');
   });
   test('ลงนาม ผู้ขอเบิก และ หัวหน้าผู้อนุมัติ', () => {
     expect(html).toContain('<th>ผู้ขอเบิก</th>');

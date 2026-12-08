@@ -3,6 +3,8 @@ export type PettySpecField = {
   options?: string[]; auto?: string; auto_from?: string; search?: string[];
   /** ค่าตั้งต้นของช่องในแถว/หัวใบใหม่ เช่น พจส. */
   default?: string;
+  /** ช่องรถในแถวที่ไม่บังคับแต่ให้เห็น (รถที่เกี่ยวข้อง ของค่าเดินทาง) — ไม่ตั้ง = ช่องรถไม่บังคับถูกซ่อน (ค่าใช้จ่ายทั่วไป) */
+  show?: boolean;
 };
 export type PettySpecAttachment = { key: string; label: string; required?: boolean; max?: number; note?: string };
 export type PettySpec = {
@@ -45,6 +47,8 @@ export type PettyClaimItem = {
   fleet?: string | null;
   /** รหัสคนขับจาก master (พจส. = รหัสพนักงาน · พจร. = รหัส MTMxxx) */
   driver_code?: string | null;
+  /** ช่องของแถวที่ไม่มีคอลัมน์ (ขึ้นด่าน/ลงด่าน/เหตุที่ใช้/บริการ/เที่ยว) — อ่านผ่าน lib/finance/petty-item-extra (8/12/2026) */
+  extra?: Record<string, string> | null;
 };
 export type PettyClaim = {
   id: number; form_id: string; fund_id: number; expense_type: string;

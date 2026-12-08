@@ -1,3 +1,4 @@
+import { claimItemRows } from '@/lib/finance/petty-item-extra';
 import type { PettyClaim, PettyExpenseType, PettyRound } from '@/app/finance/types-petty';
 import { claimRole, coverRows } from '@/lib/finance/petty-cover';
 import { bangkokDate } from '@/lib/finance/petty-doc';
@@ -76,11 +77,13 @@ const text = (v: unknown) => String(v ?? '').trim();
 export function expenseDetailText(claim: Pick<PettyClaim, 'items' | 'detail' | 'expense_type'>): string {
   const remarks = [...new Set((claim.items ?? []).map(i => text(i.remark)).filter(Boolean))];
   if (remarks.length) return remarks.join(', ');
-  const d = claim.detail ?? {};
-  const from = text(d.route_from), to = text(d.route_to);
-  const route = from || to ? `${from || '-'} → ${to || '-'}` : '';
-  const reason = text(d.reason);
-  if (route || reason) return [route, reason].filter(Boolean).join(' · ');
+  // ค่าทางด่วน/ค่าเดินทาง: เส้นทาง (+ เหตุที่ใช้) ของทุกแถวไม่ซ้ำ — แถวเก็บใน item.extra ใบเก่าอยู่หัวใบ (8/12/2026)
+  const legs = [...new Set(claimItemRows({ ...claim, items: claim.items ?? [] }).map(row => {
+    const from = text(row.route_from), to = text(row.route_to);
+    const route = from || to ? `${from || '-'} → ${to || '-'}` : '';
+    return [route, text(row.reason)].filter(Boolean).join(' · ');
+  }).filter(Boolean))];
+  if (legs.length) return legs.join(', ');
   if (claim.expense_type === 'WEIGH' && claim.items?.length) return `ชั่งน้ำหนัก ${claim.items.length} ครั้ง`;
   return '';
 }

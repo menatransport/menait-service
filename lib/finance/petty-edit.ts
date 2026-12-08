@@ -1,5 +1,6 @@
 import type { PettyClaim } from '@/app/finance/types-petty';
 import type { PettyItemDraft } from './petty-items';
+import { claimItemRows, headerWithoutItemKeys, isLegacyHeaderClaim } from './petty-item-extra';
 
 /**
  * แก้ใบที่ถูกตีกลับ (ผู้ใช้สั่ง 17/11/2026): ผู้เปิดใบแก้รายการ/ยอด/หัวใบได้ แล้วส่งขออนุมัติใหม่
@@ -12,15 +13,19 @@ export function canEditReturned(claim: Pick<PettyClaim, 'status' | 'created_by'>
   return !!claim && !!employeeId && claim.status === EDITABLE_STATUS && String(claim.created_by) === String(employeeId);
 }
 
-/** แถวรายการของใบ → แถวที่ฟอร์มแก้/ส่ง BE ได้ (ชุดช่องเดียวกับตอนเปิดใบ) */
-export function itemDraftsFrom(claim: Pick<PettyClaim, 'items'>): (PettyItemDraft & Record<string, unknown>)[] {
-  return claim.items.map(i => ({
-    event_date: i.event_date, truck_code: i.truck_code ?? null, truck_plate: i.truck_plate ?? null,
-    truck_type: i.truck_type ?? null, ref_no: i.ref_no ?? null, qty: i.qty, rate: i.rate,
-    remark: i.remark ?? null, driver_name: i.driver_name ?? null,
-    driver_role: i.driver_role ?? null, tire_position: i.tire_position ?? null,
-    fleet: i.fleet ?? null, driver_code: i.driver_code ?? null,
-  }));
+/** แถวรายการของใบ → แถวแบนที่ฟอร์มแก้ได้ (ชุดช่องเดียวกับตอนเปิดใบ + ช่องใน extra) — ส่ง BE ผ่าน packItem */
+export function itemDraftsFrom(claim: Pick<PettyClaim, 'items' | 'detail' | 'expense_type'>): (PettyItemDraft & Record<string, unknown>)[] {
+  return claimItemRows(claim).map(i => {
+    const { id: _id, line_no: _line, amount: _amount, ...row } = i;
+    return {
+      ...row,
+      event_date: i.event_date, truck_code: i.truck_code ?? null, truck_plate: i.truck_plate ?? null,
+      truck_type: i.truck_type ?? null, ref_no: i.ref_no ?? null, qty: i.qty, rate: i.rate,
+      remark: i.remark ?? null, driver_name: i.driver_name ?? null,
+      driver_role: i.driver_role ?? null, tire_position: i.tire_position ?? null,
+      fleet: i.fleet ?? null, driver_code: i.driver_code ?? null,
+    };
+  });
 }
 
 export type EditPrefill = {
@@ -31,7 +36,9 @@ export type EditPrefill = {
 
 /** ค่าตั้งต้นของฟอร์มจากใบเดิม · หัวใบ = detail ที่เก็บไว้ตอนเปิดใบ + ช่องที่ BE เก็บแยก */
 export function editPrefill(claim: PettyClaim): EditPrefill {
-  const header: Record<string, unknown> = { ...(claim.detail ?? {}), expense_date: claim.expense_date };
+  // ใบค่าทางด่วน/ค่าเดินทางแบบเก่า: เส้นทางย้ายลงแถวแล้ว (itemDraftsFrom) ไม่เก็บซ้ำที่หัวใบ
+  const detail = isLegacyHeaderClaim(claim) ? headerWithoutItemKeys(claim.detail ?? {}) : (claim.detail ?? {});
+  const header: Record<string, unknown> = { ...detail, expense_date: claim.expense_date };
   if (claim.payee_name && header.payee_name === undefined) header.payee_name = claim.payee_name;
   if (claim.receipt_no && header.receipt_no === undefined) header.receipt_no = claim.receipt_no;
   if (claim.driver_employee_id && header.driver_employee_id === undefined) header.driver_employee_id = claim.driver_employee_id;
