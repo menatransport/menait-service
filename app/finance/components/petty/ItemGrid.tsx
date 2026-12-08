@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { ListPlus, Plus, Trash2, Truck } from 'lucide-react';
 import type { PettySpec } from '@/app/finance/types-petty';
 import { claimTotal, lineAmount, type PettyItemDraft } from '@/lib/finance/petty-items';
@@ -56,6 +56,10 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
   // ยกเว้น spec ตั้ง show (รถที่เกี่ยวข้อง ของค่าเดินทาง 8/12/2026)
   const truckField = itemTruckField(spec);
   const hasTruck = !!truckField;
+  // ค่าทางด่วน/ค่าเดินทาง (spec ตั้ง show): ช่องรถอยู่ตามลำดับใน spec เหมือนฟอร์มเดิม (Bew 8/12/2026)
+  // ประเภทอื่นรถขึ้นก่อนเสมอเหมือนเดิม
+  const truckInline = truckField?.show === true;
+  const ordered: Field[] = truckInline ? itemFields(spec).filter(f => f.key !== 'truck' || f === truckField) : fields;
   const total = claimTotal(rows);
   // แถวล่าสุดสำหรับ callback ที่มาช้า (ถามฟลีทจาก ATMS) — ไม่งั้นเขียนทับด้วยแถวเก่าที่ยังไม่มีรถ
   const rowsRef = useRef(rows);
@@ -83,6 +87,15 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
     return dups.find(d => d.line_no === lineNo);
   }
 
+  const truckCell = (row: Row, index: number) => (
+    <td key="truck" className={`col-span-2 ${CELL}`}>
+      <span className={MOBILE_LABEL}>รถ</span>
+      <TruckPicker lineNo={index + 1} readOnly code={String(row.truck_code ?? '')}
+        plate={String(row.truck_plate ?? '')} onPick={() => {}} />
+      {!!row.fleet && <span className="ml-1.5 text-xs text-ink-500">{String(row.fleet)}</span>}
+    </td>
+  );
+
   if (readOnly) {
     return (
       <div className="sm:overflow-x-auto sm:rounded-xl sm:border sm:border-[#edf1f7]">
@@ -90,8 +103,8 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
           <thead className="hidden border-b border-[#edf1f7] bg-[#f7f9fc] sm:table-header-group">
             <tr>
               <th className={`${TH} w-10`}>#</th>
-              {hasTruck && <th className={TH}>รถ</th>}
-              {fields.map(f => <th key={f.key} className={TH}>{f.label}</th>)}
+              {hasTruck && !truckInline && <th className={TH}>รถ</th>}
+              {ordered.map(f => <th key={f.key} className={TH}>{f.key === 'truck' ? 'รถ' : f.label}</th>)}
               <th className={`${TH} text-right`}>รวม</th>
             </tr>
           </thead>
@@ -102,15 +115,9 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                 <td className={`col-span-2 text-xs text-ink-500 sm:text-sm sm:text-ink-300 ${CELL}`}>
                   <span className="sm:hidden">รายการที่ </span>{index + 1}
                 </td>
-                {hasTruck && (
-                  <td className={`col-span-2 ${CELL}`}>
-                    <span className={MOBILE_LABEL}>รถ</span>
-                    <TruckPicker lineNo={index + 1} readOnly code={String(row.truck_code ?? '')}
-                      plate={String(row.truck_plate ?? '')} onPick={() => {}} />
-                    {!!row.fleet && <span className="ml-1.5 text-xs text-ink-500">{String(row.fleet)}</span>}
-                  </td>
-                )}
-                {fields.map(f => {
+                {hasTruck && !truckInline && truckCell(row, index)}
+                {ordered.map(f => {
+                  if (f.key === 'truck') return truckCell(row, index);
                   const value = String(row[f.key] ?? '');
                   const numeric = f.type === 'money' || f.type === 'number';
                   return (
@@ -193,6 +200,37 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
     );
   }
 
+  // ช่องรถของแถว + ทะเบียนหาง (หัวลาก) — ใช้ทั้งแบบรถขึ้นก่อน และแบบอยู่ตามลำดับ spec
+  function truckEditor(row: Row, index: number, trailer: boolean) {
+    if (!truckField) return null;
+    return (
+      <Fragment key="truck">
+        <div className="col-span-2 min-w-0">
+          <span className={CELL_LABEL}>{truckInline ? truckField.label : 'รถ'}{truckField.required && <Req />}</span>
+          <TruckPicker lineNo={index + 1}
+            code={String(row.truck_code ?? '')} plate={String(row.truck_plate ?? '')} fleet={row.fleet ? String(row.fleet) : null}
+            onPick={truck => {
+              onChange(rows.map((r, i) => i === index
+                ? { ...r, truck_code: truck.truck_code, truck_plate: truck.truck_plate,
+                    truck_type: truck.truck_type || r.truck_type, fleet: null }
+                : r));
+              lookupFleet(index, truck, row.event_date);
+            }} />
+        </div>
+        {trailer && (
+          <label className="col-span-2 block min-w-0 sm:col-span-1">
+            <span className={CELL_LABEL}>ทะเบียนหาง</span>
+            <input value={splitPlate(String(row.truck_plate ?? '')).tail ?? ''} autoComplete="off"
+              onChange={e => setCell(index, 'truck_plate', withTail(String(row.truck_plate ?? ''), e.target.value))}
+              placeholder="เช่น สบ.73-0280" aria-label={`ทะเบียนหาง แถวที่ ${index + 1}`}
+              title="หางที่ลากอยู่จริง ถ้าไม่ตรงกับที่ระบบเติมให้ แก้ได้เลย"
+              className={CELL_INPUT} />
+          </label>
+        )}
+      </Fragment>
+    );
+  }
+
   return (
     <div>
       {rows.length === 0 ? (
@@ -226,31 +264,9 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 sm:grid-cols-4 lg:grid-cols-6">
-                  {truckField && (
-                    <div className="col-span-2 min-w-0">
-                      <span className={CELL_LABEL}>รถ{truckField.required && <Req />}</span>
-                      <TruckPicker lineNo={index + 1}
-                        code={String(row.truck_code ?? '')} plate={String(row.truck_plate ?? '')} fleet={row.fleet ? String(row.fleet) : null}
-                        onPick={truck => {
-                          onChange(rows.map((r, i) => i === index
-                            ? { ...r, truck_code: truck.truck_code, truck_plate: truck.truck_plate,
-                                truck_type: truck.truck_type || r.truck_type, fleet: null }
-                            : r));
-                          lookupFleet(index, truck, row.event_date);
-                        }} />
-                    </div>
-                  )}
-                  {trailer && (
-                    <label className="col-span-2 block min-w-0 sm:col-span-1">
-                      <span className={CELL_LABEL}>ทะเบียนหาง</span>
-                      <input value={splitPlate(String(row.truck_plate ?? '')).tail ?? ''} autoComplete="off"
-                        onChange={e => setCell(index, 'truck_plate', withTail(String(row.truck_plate ?? ''), e.target.value))}
-                        placeholder="เช่น สบ.73-0280" aria-label={`ทะเบียนหาง แถวที่ ${index + 1}`}
-                        title="หางที่ลากอยู่จริง ถ้าไม่ตรงกับที่ระบบเติมให้ แก้ได้เลย"
-                        className={CELL_INPUT} />
-                    </label>
-                  )}
-                  {fields.map(f => {
+                  {truckField && !truckInline && truckEditor(row, index, trailer)}
+                  {ordered.map(f => {
+                    if (f.key === 'truck') return truckEditor(row, index, trailer);
                     const numeric = f.type === 'money' || f.type === 'number';
                     return (
                       <label key={f.key} className={`block min-w-0 ${isWide(f) ? 'col-span-2' : numeric ? 'col-span-1' : 'col-span-2 sm:col-span-1'}`}>

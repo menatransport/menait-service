@@ -3,7 +3,7 @@ export type PettySpecField = {
   options?: string[]; auto?: string; auto_from?: string; search?: string[];
   /** ค่าตั้งต้นของช่องในแถว/หัวใบใหม่ เช่น พจส. */
   default?: string;
-  /** ช่องรถในแถวที่ไม่บังคับแต่ให้เห็น (รถที่เกี่ยวข้อง ของค่าเดินทาง) — ไม่ตั้ง = ช่องรถไม่บังคับถูกซ่อน (ค่าใช้จ่ายทั่วไป) */
+  /** ช่องรถในแถว: แสดงตามลำดับใน spec (ค่าทางด่วน/ค่าเดินทาง) และแสดงแม้ไม่บังคับ — ไม่ตั้ง = รถขึ้นก่อน / ไม่บังคับถูกซ่อน */
   show?: boolean;
 };
 export type PettySpecAttachment = { key: string; label: string; required?: boolean; max?: number; note?: string };
