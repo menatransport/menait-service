@@ -1,7 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { CheckCircle2, Clock, Info, X, XCircle } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { CheckCircle2, Clock, Info, Search, X, XCircle } from 'lucide-react';
 import { Mascot } from '@/components/mascot';
 import { PETTY_ROUND_LABELS, PETTY_ROUND_STYLES, PETTY_STATUS_LABELS, PETTY_STATUS_STYLES, type PettyRoundStatus, type PettyStatus } from '@/lib/finance/petty-status';
 import { formatBaht } from '@/lib/finance/status';
@@ -108,6 +108,50 @@ export function HintLine({ children, tone = 'info' }: { children: ReactNode; ton
     <p className={`mb-2 flex items-start gap-1.5 text-xs ${tone === 'warn' ? 'text-amber-700' : 'text-gray-500'}`}>
       <Info className={`mt-px h-3.5 w-3.5 shrink-0 ${tone === 'warn' ? 'text-amber-600' : 'text-brand-600'}`} /> <span>{children}</span>
     </p>
+  );
+}
+
+/**
+ * ช่องค้นหาช่องเดียวของหน้าอนุมัติ (ผู้ใช้ขอ 8/12/2026) — ค้นเลขที่เบิก ชื่อผู้เบิก หรือยอดเงิน ใช้กับทุกแถบ
+ * กด / ที่ไหนก็ได้ในหน้าเพื่อเริ่มพิมพ์ · Esc ล้างคำค้น · found = จำนวนที่เจอในแถบที่เปิดอยู่
+ */
+export function SearchBar({ value, onChange, found }: { value: string; onChange: (v: string) => void; found?: number }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      ref.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const active = value.trim() !== '';
+  return (
+    <div className="relative mb-5">
+      <Search size={16} className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 ${active ? 'text-brand-600' : 'text-ink-300'}`} aria-hidden />
+      <input ref={ref} type="search" value={value} onChange={e => onChange(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape' && value) { e.preventDefault(); onChange(''); } }}
+        aria-label="ค้นหาเลขที่เบิก ชื่อผู้เบิก หรือยอดเงิน" placeholder="ค้นหาเลขที่เบิก · ชื่อผู้เบิก · ยอดเงิน"
+        className={`h-11 w-full rounded-xl border bg-white pl-10 pr-28 text-sm text-ink-900 outline-none transition-colors placeholder:text-ink-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 [&::-webkit-search-cancel-button]:hidden ${active ? 'border-brand-300' : 'border-[#e3e8f0]'}`} />
+      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+        {active ? (
+          <>
+            {found !== undefined && (
+              <span className={`text-xs tabular-nums ${found === 0 ? 'text-rose-600' : 'text-ink-500'}`}>เจอ {found}</span>
+            )}
+            <button type="button" onClick={() => { onChange(''); ref.current?.focus(); }} aria-label="ล้างคำค้น"
+              className="rounded-lg p-1.5 text-ink-300 hover:bg-gray-100 hover:text-ink-900">
+              <X size={14} />
+            </button>
+          </>
+        ) : (
+          <kbd className="hidden rounded-md border border-[#e3e8f0] bg-gray-50 px-1.5 py-0.5 font-sans text-[11px] text-ink-500 sm:inline">/</kbd>
+        )}
+      </div>
+    </div>
   );
 }
 

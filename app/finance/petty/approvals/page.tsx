@@ -2,13 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, Send, X } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { MascotLoader } from '@/components/loading';
 import { PaginationControls } from '@/components/pagination-controls';
 import { useSessionContext } from '@/app/context/SessionContext';
 import type { PettyBalance, PettyClaim, PettyExpenseType, PettyFund, PettyRound } from '@/app/finance/types-petty';
 import { ApiError } from '@/lib/finance/api-error';
-import { matchesSearch, pageCount, paginate, paidInRange } from '@/lib/finance/petty-list';
+import { matchesRoundSearch, matchesSearch, pageCount, paginate, paidInRange } from '@/lib/finance/petty-list';
 import { fundLabel } from '@/lib/finance/petty-fund-label';
 import { filterByType, filterRoundsByType, roundTypeHint } from '@/lib/finance/petty-type-filter';
 import { formatBaht, formatDate } from '@/lib/finance/status';
@@ -35,7 +35,7 @@ import {
   waitingHeadClaims,
   type HolderView,
 } from '../../components/petty/approvals/model';
-import { BTN_APPROVE, BTN_VIEW, EmptyState, HeaderTabs, HintLine, NoticeBar, SubTabs } from '../../components/petty/approvals/ui';
+import { BTN_APPROVE, BTN_VIEW, EmptyState, HeaderTabs, HintLine, NoticeBar, SearchBar, SubTabs } from '../../components/petty/approvals/ui';
 
 const TITLE = 'อนุมัติเบิกเงินสดย่อย';
 const CAPTION = 'อนุมัติจ่ายใบของวงเงินที่คุณถือ แล้วรวมหลายใบส่งเคลียร์เป็นรอบ';
@@ -79,8 +79,8 @@ function PettyApprovals() {
   // รวมรอบตามช่วงวันที่จ่าย (ผู้ใช้สั่ง 29/10/2026) — เว้นว่าง = ทุกวัน
   const [paidFrom, setPaidFrom] = useState('');
   const [paidTo, setPaidTo] = useState('');
-  // ค้นเลขที่ใบในแท็บส่งเคลียร์ (ผู้ใช้ขอ 4/12/2026)
-  const [clearQuery, setClearQuery] = useState('');
+  // ช่องค้นหาช่องเดียวใช้ทุกแถบ — เลขที่เบิก / ชื่อผู้เบิก / ยอดเงิน (ผู้ใช้ขอ 8/12/2026 แทนช่องค้นในแถบส่งเคลียร์)
+  const [query, setQuery] = useState('');
   const [historyTab, setHistoryTab] = useState<HistoryTab>('claims');
   const [historyPage, setHistoryPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -107,7 +107,7 @@ function PettyApprovals() {
   useEffect(() => { if (fundId) getBalance(fundId).then(setBalance).catch(() => setBalance(null)); }, [fundId, claims]);
   useEffect(() => { setSelected([]); }, [fundId, view, paidFrom, paidTo, typeCode]);
   useEffect(() => { setPrintPick([]); }, [fundId, view, typeCode]);
-  useEffect(() => { setHistoryPage(1); }, [historyTab, fundId, typeCode]);
+  useEffect(() => { setHistoryPage(1); }, [historyTab, fundId, typeCode, query]);
 
   const specOf = useCallback((code: string) => types.find(t => t.code === code)?.spec, [types]);
   const typeNameOf = (code: string) => types.find(t => t.code === code)?.name_th ?? code;
@@ -121,13 +121,16 @@ function PettyApprovals() {
 
   // กรองตามประเภทการเบิก — ตัวเลขในแถบนับตามนี้ · รอบโชว์ถ้ามีใบประเภทนั้นอย่างน้อยหนึ่งใบ (ใบในรอบยังครบ ยอดรอบไม่เปลี่ยน)
   // pending/clearable/handled ตัวเต็มยังใช้หาใบจากลิงก์ ?doc= และโหลดไฟล์แนบ (เปลี่ยนประเภทไม่ต้องโหลดไฟล์ใหม่)
-  const pendingT = useMemo(() => filterByType(pending, typeCode), [pending, typeCode]);
-  const clearableT = useMemo(() => filterByType(clearable, typeCode), [clearable, typeCode]);
-  const handledT = useMemo(() => filterByType(handled, typeCode), [handled, typeCode]);
+  // คำค้นกรองต่อจากประเภท ตัวเลขในแถบจึงบอกว่าแต่ละแถบเจอกี่ใบ
+  const found = useCallback((rows: PettyClaim[]) => (query.trim()
+    ? rows.filter(c => matchesSearch(c, query, types.find(t => t.code === c.expense_type)?.name_th ?? '')) : rows), [query, types]);
+  const pendingT = useMemo(() => found(filterByType(pending, typeCode)), [pending, typeCode, found]);
+  const clearableT = useMemo(() => found(filterByType(clearable, typeCode)), [clearable, typeCode, found]);
+  const handledT = useMemo(() => found(filterByType(handled, typeCode)), [handled, typeCode, found]);
   // ใบที่กำลังมา: ยังรอหัวหน้าของผู้ขอเบิกอนุมัติ (flow v3) — บอกจำนวนไว้ เจ้าของเงินสดจะได้รู้ว่ามีงานรออยู่
   const waitingHeadT = useMemo(() => filterByType(waitingHeadClaims(all, fundId), typeCode), [all, fundId, typeCode]);
   const { tally, loading: tallyBusy } = useRoundTypeTally(all, myRounds, typeCode !== '');
-  const roundsT = useMemo(() => filterRoundsByType(myRounds, typeCode, tally), [myRounds, typeCode, tally]);
+  const roundsT = useMemo(() => filterRoundsByType(myRounds, typeCode, tally).filter(r => matchesRoundSearch(r, query)), [myRounds, typeCode, tally, query]);
 
   // ไฟล์แนบของใบที่รออนุมัติ — ใช้ทั้งโชว์บนการ์ดและเช็กว่าเอกสารครบไหม (ด่านจริงอยู่ที่ BE ตอนกด)
   const pendingKey = pending.map(c => c.form_id).join(',');
@@ -171,7 +174,7 @@ function PettyApprovals() {
     } finally { setBusy(null); }
   }
 
-  const inRange = clearableT.filter(c => paidInRange(c, paidFrom, paidTo) && matchesSearch(c, clearQuery, typeNameOf(c.expense_type)));
+  const inRange = clearableT.filter(c => paidInRange(c, paidFrom, paidTo));
   const tickable = inRange.filter(c => !roundBlocker(c, specOf(c.expense_type)));
   const { picked, sum } = pickSummary(tickable, selected);
   const toggle = (id: number) => setSelected(s => (s.includes(id) ? s.filter(x => x !== id) : [...s, id]));
@@ -237,6 +240,9 @@ function PettyApprovals() {
   const typeName = typeFilter.name;
   const ofType = typeCode ? typeName : '';
   const historyPages = pageCount(historyRows.length, PAGE_SIZE);
+  const q = query.trim();
+  const notFound = `ไม่เจอใบ${ofType}ที่ตรงกับ "${q}" ในแถบนี้ — ลองแถบอื่น หรือล้างคำค้น`;
+  const foundHere = view === 'pending' ? shownPending.length : view === 'clear' ? inRange.length : historyRows.length;
 
   return (
     <PettyPage title={TITLE} caption={CAPTION}
@@ -271,6 +277,8 @@ function PettyApprovals() {
         </div>
       </div>
 
+      <SearchBar value={query} onChange={setQuery} found={foundHere} />
+
       <NoticeBar text={notice} onClose={() => setNotice('')} />
 
       {view === 'pending' && (
@@ -278,7 +286,7 @@ function PettyApprovals() {
           {waitingHeadT.length > 0 && (
             <HintLine>มีอีก {waitingHeadT.length} ใบ{ofType}รอหัวหน้าของผู้ขอเบิกอนุมัติ หัวหน้าอนุมัติแล้วใบจะมาขึ้นที่นี่</HintLine>
           )}
-          {shownPending.length === 0 ? <EmptyState text={`ไม่มีใบ${ofType}รอคุณอนุมัติจ่าย`} /> : (
+          {shownPending.length === 0 ? <EmptyState text={q ? notFound : `ไม่มีใบ${ofType}รอคุณอนุมัติจ่าย`} /> : (
             <>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <button type="button" onClick={() => setPrintPick(allPrintPicked ? [] : shownPending.map(c => c.id))} className={BTN_VIEW}>
@@ -307,18 +315,6 @@ function PettyApprovals() {
           <RoundExcelButton rounds={myRounds} types={types} funds={funds ?? []}
             fileTag={(() => { const f = (funds ?? []).find(x => x.id === fundId); return f ? `${f.branch_code}-${f.division_code}` : 'fund'; })()} />
         }>
-          <div className="relative mb-3">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" aria-hidden />
-            <input type="search" value={clearQuery} onChange={e => setClearQuery(e.target.value)} aria-label="ค้นหาใบเบิก"
-              placeholder="ค้นเลขที่ใบ / ผู้เปิดใบ / จ่ายให้ / DD"
-              className={`${FIELD_SM} h-11 w-full pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`} />
-            {clearQuery && (
-              <button type="button" onClick={() => setClearQuery('')} aria-label="ล้างคำค้น"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-300 hover:text-ink-900">
-                <X size={14} />
-              </button>
-            )}
-          </div>
           <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <div className="space-y-1">
               <p className="text-xs text-gray-500">จ่ายตั้งแต่วันที่</p>
@@ -334,7 +330,7 @@ function PettyApprovals() {
             </button>
           </div>
           {inRange.length === 0 ? (
-            <EmptyState text={clearableT.length === 0 ? `ไม่มีใบ${ofType}รอส่งเคลียร์` : clearQuery.trim() ? `ไม่เจอใบที่ตรงกับ "${clearQuery.trim()}"` : `ไม่มีใบ${ofType}ที่จ่ายในช่วงวันที่นี้`} />
+            <EmptyState text={q ? notFound : clearableT.length === 0 ? `ไม่มีใบ${ofType}รอส่งเคลียร์` : `ไม่มีใบ${ofType}ที่จ่ายในช่วงวันที่นี้`} />
           ) : (
             <>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -386,7 +382,7 @@ function PettyApprovals() {
           {historyTab === 'rounds' && tallyBusy ? (
             <div className="py-8"><MascotLoader text="กำลังดูว่ารอบไหนมีใบประเภทนี้" size={80} /></div>
           ) : historyRows.length === 0 ? (
-            <EmptyState text={historyTab === 'claims'
+            <EmptyState text={q ? notFound : historyTab === 'claims'
               ? (typeCode ? `ยังไม่มีใบ${typeName}ที่อนุมัติหรือตีกลับ` : 'ยังไม่มีใบที่อนุมัติหรือตีกลับ')
               : (typeCode ? `ยังไม่มีรอบที่มีใบ${typeName}` : 'ยังไม่เคยส่งรอบ')} />
           ) : (

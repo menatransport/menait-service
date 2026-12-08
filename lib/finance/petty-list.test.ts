@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import type { PettyClaim } from '@/app/finance/types-petty';
+import type { PettyClaim, PettyRound } from '@/app/finance/types-petty';
 import {
-  FLOW_STEPS, flowPosition, matchesSearch, matchesTab, pageCount, paginate, paidInRange, quickAction, sortClaims, tabCounts,
+  FLOW_STEPS, flowPosition, matchesRoundSearch, matchesSearch, matchesTab, pageCount, paginate, paidInRange, quickAction, sortClaims, tabCounts,
   type PettyTab,
 } from './petty-list';
 
@@ -47,6 +47,21 @@ describe('matchesSearch', () => {
   test('by DD', () => expect(matchesSearch(c, '26090931', '')).toBe(true));
   test('by type name', () => expect(matchesSearch(c, 'ชั่ง', 'ค่าชั่งน้ำหนัก')).toBe(true));
   test('no match', () => expect(matchesSearch(c, 'ยาง', 'ค่าชั่งน้ำหนัก')).toBe(false));
+  test('by amount', () => expect(matchesSearch(c, '420', '')).toBe(true));
+  test('by amount with comma + decimals', () => expect(matchesSearch(claim({ amount: 1500.5 }), '1,500.50', '')).toBe(true));
+  test('by amount with baht sign', () => expect(matchesSearch(claim({ amount: 1500 }), '฿1,500 บาท', '')).toBe(true));
+  test('amount not matched', () => expect(matchesSearch(c, '999', '')).toBe(false));
+});
+
+describe('matchesRoundSearch', () => {
+  const r = { id: 7, batch_no: 'RB-2612-003', holder_name: 'สมศรี ใจดี', holder_employee_id: '680001', total_amount: 12840,
+    claims: [claim({ form_id: 'LB-B02-2612-011', created_by_name: 'วิชัย มั่นคง' })] } as unknown as PettyRound;
+  test('empty query matches', () => expect(matchesRoundSearch(r, ' ')).toBe(true));
+  test('by batch no', () => expect(matchesRoundSearch(r, 'rb-2612')).toBe(true));
+  test('by holder', () => expect(matchesRoundSearch(r, 'สมศรี')).toBe(true));
+  test('by total', () => expect(matchesRoundSearch(r, '12,840')).toBe(true));
+  test('by claim inside', () => expect(matchesRoundSearch(r, 'มั่นคง')).toBe(true));
+  test('no match', () => expect(matchesRoundSearch(r, 'ยาง')).toBe(false));
 });
 
 describe('sortClaims / paginate', () => {

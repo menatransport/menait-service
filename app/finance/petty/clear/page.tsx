@@ -6,7 +6,7 @@ import { MascotLoader } from '@/components/loading';
 import { PaginationControls } from '@/components/pagination-controls';
 import { useSessionContext } from '@/app/context/SessionContext';
 import type { PettyClaim, PettyExpenseType } from '@/app/finance/types-petty';
-import { pageCount, paginate } from '@/lib/finance/petty-list';
+import { matchesRoundSearch, matchesSearch, pageCount, paginate } from '@/lib/finance/petty-list';
 import { filterByType, filterRoundsByType, roundTypeHint } from '@/lib/finance/petty-type-filter';
 import { showAlert, showSuccess } from '../../api';
 import { getExpenseTypes, listAllClaims, listRounds } from '../../petty-api';
@@ -22,7 +22,7 @@ import { decideRound, listClearHistory } from '../../components/petty/approvals/
 import {
   clearedByMe, headDoneClaims, locateRound, parseHeadView, splitByPrimary, splitTeamClaims, tabLabel, type ClearRound, type HeadView, type SubTab,
 } from '../../components/petty/approvals/model';
-import { EmptyState, HeaderTabs, HintLine, NoticeBar, SubTabs } from '../../components/petty/approvals/ui';
+import { EmptyState, HeaderTabs, HintLine, NoticeBar, SearchBar, SubTabs } from '../../components/petty/approvals/ui';
 
 const TITLE = 'หัวหน้าอนุมัติเงินสดย่อย';
 const CAPTION = 'อนุมัติใบเบิกของลูกทีมก่อนเจ้าของเงินสดโอน อนุมัติเคลียร์รอบที่เจ้าของเงินสดในสายงานส่งมา และดูใบที่ลูกทีมกำลังขอ';
@@ -66,6 +66,8 @@ function PettyClear() {
   const [files, setFiles] = useState<Record<string, ClaimFile[]>>({});
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  // ช่องค้นหาช่องเดียวใช้ทุกแถบ — เลขที่เบิก / ชื่อผู้เบิก / ยอดเงิน (ผู้ใช้ขอ 8/12/2026)
+  const [query, setQuery] = useState('');
   const handledDoc = useRef<string | null>(null);
   const [types, setTypes] = useState<PettyExpenseType[]>([]);
   const typeFilter = usePettyTypeFilter(types);
@@ -75,10 +77,12 @@ function PettyClear() {
   // รายการรอบไม่มีใบติดมา — กรองประเภทเมื่อไรค่อยขอรายละเอียดรอบมานับ (คิวหัวหน้าไม่ยาว)
   const pendingTally = useRoundTypeTally(NO_CLAIMS, rounds ?? NO_ROUNDS, typeCode !== '', 200);
   const historyTally = useRoundTypeTally(NO_CLAIMS, history ?? NO_ROUNDS, typeCode !== '' && view === 'history', 200);
-  const roundsT = useMemo(() => filterRoundsByType(rounds ?? NO_ROUNDS, typeCode, pendingTally.tally), [rounds, typeCode, pendingTally.tally]);
-  const historyT = useMemo(() => filterRoundsByType(history ?? NO_ROUNDS, typeCode, historyTally.tally), [history, typeCode, historyTally.tally]);
+  const roundsT = useMemo(() => filterRoundsByType(rounds ?? NO_ROUNDS, typeCode, pendingTally.tally).filter(r => matchesRoundSearch(r, query)),
+    [rounds, typeCode, pendingTally.tally, query]);
+  const historyT = useMemo(() => filterRoundsByType(history ?? NO_ROUNDS, typeCode, historyTally.tally).filter(r => matchesRoundSearch(r, query)),
+    [history, typeCode, historyTally.tally, query]);
   const typeNameOf = (code: string) => types.find(t => t.code === code)?.name_th ?? code;
-  useEffect(() => { setHistoryPage(1); }, [typeCode]);
+  useEffect(() => { setHistoryPage(1); }, [typeCode, query]);
 
   const load = useCallback(async () => {
     try {
@@ -113,7 +117,7 @@ function PettyClear() {
   }, []);
   useEffect(() => { if (me) void load(); }, [me, load]);
   useEffect(() => { if (me && view === 'team' && teamClaims === null) void loadTeam(); }, [me, view, teamClaims, loadTeam]);
-  useEffect(() => { setTeamPage(1); }, [teamSub, typeCode]);
+  useEffect(() => { setTeamPage(1); }, [teamSub, typeCode, query]);
   useEffect(() => { if (me && view === 'history') { void loadHistory(); void loadHeadDone(); } }, [me, view, loadHistory, loadHeadDone]);
 
   // ลิงก์ ?doc=<เลขที่ใบ | id หรือเลขรอบ>: เปิดแถบที่ของอยู่แล้วเลื่อนไปหา (อีเมลหาหัวหน้าลิงก์มาที่ใบ)
@@ -153,13 +157,15 @@ function PettyClear() {
 
   if (loading || rounds === null || claims === null) return <Loading />;
 
-  const claimsT = filterByType(claims, typeCode);
+  const q = query.trim();
+  const found = (rows: PettyClaim[]) => (q ? rows.filter(c => matchesSearch(c, q, typeNameOf(c.expense_type))) : rows);
+  const claimsT = found(filterByType(claims, typeCode));
   const claimSplit = splitByPrimary(claimsT);
   const shownClaimsRaw = claimSub === 'mine' ? claimSplit.mine : claimSplit.delegable;
   const shownClaims = doc ? [...shownClaimsRaw].sort((a, b) => Number(b.form_id === doc) - Number(a.form_id === doc)) : shownClaimsRaw;
-  const headDoneT = filterByType(headDone ?? [], typeCode);
+  const headDoneT = found(filterByType(headDone ?? [], typeCode));
   const specOf = (code: string) => types.find(t => t.code === code)?.spec;
-  const teamSplit = splitTeamClaims(filterByType(teamClaims ?? [], typeCode));
+  const teamSplit = splitTeamClaims(found(filterByType(teamClaims ?? [], typeCode)));
   const teamShown = teamSub === 'open' ? teamSplit.open : teamSplit.closed;
 
   const { mine, delegable } = splitByPrimary(roundsT);
@@ -170,6 +176,9 @@ function PettyClear() {
   const shownRaw = subTab === 'mine' ? mine : delegable;
   const isDoc = (r: ClearRound) => !!doc && (r.batch_no === doc || String(r.id) === doc);
   const shown = doc ? [...shownRaw].sort((a, b) => Number(isDoc(b)) - Number(isDoc(a))) : shownRaw;
+  const notFound = `ไม่เจอรายการ${typeCode ? typeName : ''}ที่ตรงกับ "${q}" ในแถบนี้ — ลองแถบอื่น หรือล้างคำค้น`;
+  const foundHere = view === 'claims' ? shownClaims.length : view === 'pending' ? shown.length
+    : view === 'team' ? teamShown.length : historyKind === 'claims' ? headDoneT.length : historyT.length;
 
   return (
     <PettyPage title={TITLE} caption={CAPTION}
@@ -181,6 +190,7 @@ function PettyClear() {
           ['team', 'ใบของลูกทีม'],
         ]} />
       }>
+      <SearchBar value={query} onChange={setQuery} found={foundHere} />
       <NoticeBar text={notice} onClose={() => setNotice('')} />
 
       {view === 'claims' && (
@@ -191,7 +201,7 @@ function PettyClear() {
           ]} />
           <HintLine>อนุมัติแล้วใบไปที่เจ้าของเงินสด เพื่ออนุมัติจ่ายและโอนเงิน ถ้ามีอะไรไม่ถูก กดตีกลับพร้อมบอกเหตุผล</HintLine>
           {shownClaims.length === 0 ? (
-            <EmptyState text={typeCode
+            <EmptyState text={q ? notFound : typeCode
               ? `ไม่มีใบ${typeName}${claimSub === 'mine' ? 'รอคุณอนุมัติ' : 'ที่อนุมัติแทนได้'}`
               : (claimSub === 'mine' ? 'ไม่มีใบเบิกรอคุณอนุมัติ' : 'ไม่มีใบเบิกที่อนุมัติแทนได้')} />
           ) : (
@@ -220,7 +230,7 @@ function PettyClear() {
           {pendingBusy ? (
             <div className="py-8"><MascotLoader text="กำลังดูว่ารอบไหนมีใบประเภทนี้" size={80} /></div>
           ) : shown.length === 0 ? (
-            <EmptyState text={typeCode
+            <EmptyState text={q ? notFound : typeCode
               ? `ไม่มีรอบที่มีใบ${typeName}${subTab === 'mine' ? 'รอคุณอนุมัติเคลียร์' : 'ที่อนุมัติแทนได้'}`
               : (subTab === 'mine' ? 'ไม่มีรอบที่รอคุณอนุมัติเคลียร์' : 'ไม่มีรอบที่อนุมัติแทนได้')} />
           ) : (
@@ -244,7 +254,7 @@ function PettyClear() {
           {headDone === null ? (
             <div className="py-8"><MascotLoader text="กำลังโหลดรายการ" size={80} /></div>
           ) : headDoneT.length === 0 ? (
-            <EmptyState text={typeCode ? `ยังไม่มีใบ${typeName}ที่คุณอนุมัติ` : 'ยังไม่มีใบเบิกที่คุณอนุมัติ'} />
+            <EmptyState text={q ? notFound : typeCode ? `ยังไม่มีใบ${typeName}ที่คุณอนุมัติ` : 'ยังไม่มีใบเบิกที่คุณอนุมัติ'} />
           ) : (
             <div className="space-y-4">
               {paginate(headDoneT, historyPage, PAGE_SIZE).map(c => (
@@ -268,7 +278,7 @@ function PettyClear() {
           {history === null || historyBusy ? (
             <div className="py-8"><MascotLoader text="กำลังโหลดรายการ" size={80} /></div>
           ) : historyT.length === 0 ? (
-            <EmptyState text={typeCode ? `ยังไม่มีรอบที่มีใบ${typeName}` : 'ยังไม่มีรอบที่คุณอนุมัติหรือไม่อนุมัติ'} />
+            <EmptyState text={q ? notFound : typeCode ? `ยังไม่มีรอบที่มีใบ${typeName}` : 'ยังไม่มีรอบที่คุณอนุมัติหรือไม่อนุมัติ'} />
           ) : (
             <div className="space-y-4">
               {paginate(historyT, historyPage, PAGE_SIZE).map(r => (
@@ -292,7 +302,7 @@ function PettyClear() {
           {teamClaims === null ? (
             <div className="py-8"><MascotLoader text="กำลังโหลดใบของลูกทีม" size={80} /></div>
           ) : teamShown.length === 0 ? (
-            <EmptyState text={teamSub === 'open'
+            <EmptyState text={q ? notFound : teamSub === 'open'
               ? (typeCode ? `ลูกทีมไม่มีใบ${typeName}ที่กำลังดำเนินการ` : 'ลูกทีมไม่มีใบที่กำลังดำเนินการ')
               : (typeCode ? `ยังไม่มีใบ${typeName}ของลูกทีมที่ปิดแล้ว` : 'ยังไม่มีใบของลูกทีมที่ปิดแล้ว')} />
           ) : (

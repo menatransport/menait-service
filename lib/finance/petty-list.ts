@@ -2,7 +2,7 @@
  * ตัวช่วยล้วนของหน้ารายการเงินสดย่อย (แท็บ ค้นหา เรียง แบ่งหน้า ปุ่มลัด แถบขั้นตอน)
  * — ไม่มี React ไม่มี fetch เทสต์ได้ตรง ๆ · โครงเดียวกับหน้า Advance (/finance/advance)
  */
-import type { PettyClaim } from '@/app/finance/types-petty';
+import type { PettyClaim, PettyRound } from '@/app/finance/types-petty';
 import type { PettyAction } from '@/app/finance/petty-api';
 import { PETTY_STATUS_LABELS, type PettyStatus } from '@/lib/finance/petty-status';
 
@@ -25,13 +25,35 @@ export function tabCounts(claims: readonly PettyClaim[], tabs: readonly PettyTab
   return out;
 }
 
-/** ค้นจาก เลขที่ใบ · ชื่อ/รหัสผู้เปิดใบ · จ่ายให้ · เลข DD · ชื่อประเภท — ไม่สนตัวพิมพ์ */
+/** คำค้นที่เป็นตัวเลขเงิน ("1,500" "1500.5" "฿420 บาท") → "1500" / "1500.5" / "420" · ไม่ใช่ตัวเลข = null */
+export function amountQuery(query: string): string | null {
+  const q = query.replace(/[,\s฿]|บาท/g, '');
+  return /^\d+(\.\d{1,2})?$/.test(q) ? q : null;
+}
+
+/** ยอดตรงกับคำค้นตัวเลข — เทียบทั้งแบบไม่มีทศนิยมและสองตำแหน่ง ("1500" เจอ 1500.00 · "1500.5" เจอ 1500.50) */
+export function matchesAmount(amounts: readonly (number | null | undefined)[], query: string): boolean {
+  const q = amountQuery(query);
+  if (!q) return false;
+  return amounts.some(n => n != null && Number.isFinite(n) && (String(n).includes(q) || n.toFixed(2).includes(q)));
+}
+
+/** ค้นจาก เลขที่ใบ · ชื่อ/รหัสผู้เปิดใบ · จ่ายให้ · เลข DD · ชื่อประเภท · ยอดเงิน — ไม่สนตัวพิมพ์ */
 export function matchesSearch(claim: PettyClaim, query: string, typeName: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   const hay = [claim.form_id, claim.created_by_name, claim.created_by, claim.payee_name, claim.dd_no, typeName]
     .filter(Boolean).join(' ').toLowerCase();
-  return hay.includes(q);
+  return hay.includes(q) || matchesAmount([claim.amount, claim.net_amount], q);
+}
+
+/** ค้นรอบเคลียร์: เลขรอบ · เจ้าของเงินสด · ยอดรอบ · และใบในรอบถ้ารอบมีรายละเอียดใบมาด้วย */
+export function matchesRoundSearch(round: PettyRound, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [round.batch_no, round.holder_name, round.holder_employee_id].filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q) || matchesAmount([round.total_amount], q)
+    || (round.claims ?? []).some(c => matchesSearch(c, q, ''));
 }
 
 /** เรียงตามลำดับที่เปิดใบ (id) — ใหม่สุดก่อนเป็นค่าเริ่มต้นเหมือน Advance */
