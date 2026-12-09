@@ -4,6 +4,8 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ClipboardCheck, Plus } from 'lucide-react';
 import { MascotLoader } from '@/components/loading';
+import { useSessionContext } from '@/app/context/SessionContext';
+import { canSeeOrgClaims, PETTY_ORG_CANCELLABLE } from '@/lib/finance/petty-access';
 import type { PettyClaim, PettyExpenseType, PettyFund } from '@/app/finance/types-petty';
 import type { PettyTab } from '@/lib/finance/petty-list';
 import { filterByType } from '@/lib/finance/petty-type-filter';
@@ -19,8 +21,9 @@ import { FinanceCanvas, FinanceHeading, SummaryTiles } from '../components/Finan
 const TITLE = 'ใบเบิกเงินสดย่อยของฉัน';
 const CAPTION = 'ใบที่คุณเปิด สถานะ และสิ่งที่ต้องแก้';
 const DEPT_CAPTION = 'ใบของคนในแผนกเดียวกัน รวมใบของคุณ · ใบของคนอื่นดูได้อย่างเดียว';
+const ORG_CAPTION = 'ใบของทุกคนทุกแผนก · ยกเลิกได้เฉพาะใบที่ยังไม่อนุมัติจ่าย';
 
-type Scope = 'mine' | 'dept';
+type Scope = 'mine' | 'dept' | 'org';
 
 const TABS: PettyTab[] = [
   { key: 'all', label: 'ทั้งหมด' },
@@ -51,6 +54,9 @@ function MyPettyClaims() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  // ทั้งองค์กร = เฉพาะผู้ดูแล 3 คน (ผู้ใช้สั่ง 9/12/2026) · BFF/BE ตรวจรหัสซ้ำ
+  const { user } = useSessionContext();
+  const orgAdmin = canSeeOrgClaims(user);
   const typeFilter = usePettyTypeFilter(types);
 
   const load = useCallback(async () => {
@@ -89,8 +95,10 @@ function MyPettyClaims() {
       }
     } finally { setCancelling(null); }
   }
-  const cancelAction = tab === 'fix' && scope === 'mine'
-    ? (c: PettyClaim) => c.status !== 'RETURNED' ? null : (
+  // ทั้งองค์กร: ผู้ดูแลยกเลิกใบของใครก็ได้ที่ยังไม่อนุมัติจ่าย ทุกแท็บ (ผู้ใช้สั่ง 9/12/2026)
+  const cancellable = scope === 'org' ? PETTY_ORG_CANCELLABLE : tab === 'fix' && scope === 'mine' ? ['RETURNED'] : [];
+  const cancelAction = cancellable.length
+    ? (c: PettyClaim) => !cancellable.includes(c.status) ? null : (
       <button type="button" disabled={cancelling !== null} onClick={() => void cancelClaim(c)}
         className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3 text-xs font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-50 sm:min-h-7">
         {cancelling === c.form_id ? 'กำลังยกเลิก...' : 'ยกเลิก'}
@@ -99,11 +107,11 @@ function MyPettyClaims() {
     : undefined;
 
   return (
-    <FinanceCanvas title={TITLE} width="max-w-[1600px]">
+    <FinanceCanvas title={TITLE} width="max-w-none">
       <FinanceHeading
         icon={ClipboardCheck}
         title={TITLE}
-        caption={scope === 'dept' ? DEPT_CAPTION : CAPTION}
+        caption={scope === 'org' ? ORG_CAPTION : scope === 'dept' ? DEPT_CAPTION : CAPTION}
         actions={(
           <Link href="/finance/petty/new" className="v2-btn text-sm">
             <Plus className="h-4 w-4" /> เปิดใบใหม่
@@ -115,19 +123,19 @@ function MyPettyClaims() {
         onOpen={c => { setOpenId(c.form_id); setSheetOpen(true); }} rowAction={cancelAction}
         filters={(
           <div className="flex flex-wrap items-center gap-2">
-            <ScopeSwitch value={scope} onChange={s => { setScope(s); setTab('all'); }} />
+            <ScopeSwitch value={scope} org={orgAdmin} onChange={s => { setScope(s); setTab('all'); }} />
             <TypeFilter types={types} value={typeFilter.code} onChange={typeFilter.setCode} onCanvas />
           </div>
         )}
-        exportFileBase={`${scope === 'dept' ? 'เงินสดย่อยของแผนก' : 'เงินสดย่อยของฉัน'}${typeFilter.code ? `-${typeFilter.name}` : ''}`}
-        hideColumns={scope === 'dept' ? [] : ['creator']} />
+        exportFileBase={`${scope === 'org' ? 'เงินสดย่อยทั้งองค์กร' : scope === 'dept' ? 'เงินสดย่อยของแผนก' : 'เงินสดย่อยของฉัน'}${typeFilter.code ? `-${typeFilter.name}` : ''}`}
+        hideColumns={scope === 'mine' ? ['creator'] : []} />
       <PettySheet formId={openId} isOpen={sheetOpen} onClose={() => setSheetOpen(false)} onChanged={() => void load()} />
     </FinanceCanvas>
   );
 }
 
-function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (s: Scope) => void }) {
-  const opts: [Scope, string][] = [['mine', 'ของฉัน'], ['dept', 'ทั้งแผนก']];
+function ScopeSwitch({ value, org, onChange }: { value: Scope; org: boolean; onChange: (s: Scope) => void }) {
+  const opts: [Scope, string][] = [['mine', 'ของฉัน'], ['dept', 'ทั้งแผนก'], ...(org ? [['org', 'ทั้งองค์กร'] as [Scope, string]] : [])];
   return (
     <div role="radiogroup" aria-label="ใบของใคร" className="inline-flex rounded-lg border border-white/40 bg-white/10 p-0.5">
       {opts.map(([key, label]) => (

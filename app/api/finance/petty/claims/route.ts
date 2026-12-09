@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { canSeeAllClaims } from '@/lib/finance/petty-access';
+import { canSeeAllClaims, canSeeOrgClaims } from '@/lib/finance/petty-access';
 import { beUrl, proxy, requireUser } from '@/lib/finance/server';
 
 export async function GET(req: NextRequest) {
@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
   // head = ใบรอหัวหน้าที่ฉันอนุมัติได้ (BE คัดตามสายงาน) · head_history = ใบที่ฉันอนุมัติขั้นหัวหน้าไปแล้ว
   // team = ใบของลูกทีมทุกสถานะ ดูอย่างเดียว (BE คัดตามสายงาน ผู้ใช้สั่ง 26/11/2026)
   // dept = ใบของคนแผนกเดียวกัน ไม่รวมของตัวเอง ดูอย่างเดียว (BE คัดแผนก ผู้ใช้สั่ง 2/12/2026)
+  // org = ทุกใบทั้งองค์กร เฉพาะผู้ดูแลทั้งองค์กร (ผู้ใช้สั่ง 9/12/2026) · BE ตรวจรหัสซ้ำ คนอื่นตกไปเห็นแต่ใบตัวเอง
   const scope =
     view === 'approvals' ? { holder: guard.user.employee_id }
     : view === 'head' ? { head_approver: guard.user.employee_id }
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
     : view === 'team' ? { team_head: guard.user.employee_id }
     // ส่ง employee_id คู่ไว้กันรั่ว: BE ที่ยังไม่รู้จัก dept_of จะเมิน param แล้วคืนทุกใบ — มี employee_id = ได้แค่ใบตัวเอง
     : view === 'dept' ? { dept_of: guard.user.employee_id, employee_id: guard.user.employee_id }
+    : view === 'org' && canSeeOrgClaims(guard.user) ? { org_of: guard.user.employee_id }
     : view === 'all' && seesAll ? {}
     : { employee_id: guard.user.employee_id };
   return proxy(beUrl('/finance/petty/claims', {

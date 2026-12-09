@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { FORM_ID_PATTERN } from '@/lib/s3';
 import {
-  canApprove, canCloseBatch, canReview, canSeeAllClaims, canSeeClaim, canSeeHolderPayee, canSeePettyWorklist, canSeeRound,
+  canApprove, canCloseBatch, canReview, canSeeAllClaims, canSeeClaim, canSeeOrgClaims, canSeeHolderPayee, canSeePettyWorklist, canSeeRound,
   canUploadRoundSlip, canVoucher, editableRoundDocFields, isPettyFormId, isPettyRoundNo, roundDocNumbersAllowed, worklistPerms,
 } from './petty-access';
 
@@ -21,6 +21,18 @@ describe('canApprove', () => {
   test('someone else may not, even finance', () =>
     expect(canApprove({ employee_id: '99999', is_finance: true }, fund)).toBe(false));
   test('no fund means no', () => expect(canApprove({ employee_id: '12345' }, null)).toBe(false));
+});
+
+describe('canSeeOrgClaims — แท็บทั้งองค์กร', () => {
+  test('the three org admins may', () => {
+    for (const id of ['680043', '680103', '670108']) expect(canSeeOrgClaims({ employee_id: id })).toBe(true);
+  });
+  test('accounting or anyone else may not', () => {
+    expect(canSeeOrgClaims({ employee_id: '9', is_accounting: true })).toBe(false);
+    expect(canSeeOrgClaims(null)).toBe(false);
+  });
+  test('an org admin opens any claim at any status', () =>
+    expect(canSeeClaim({ employee_id: '680103' }, { created_by: '55555', fund_id: 9, status: 'PENDING_HEAD' }, [])).toBe(true));
 });
 
 describe('canSeeClaim', () => {

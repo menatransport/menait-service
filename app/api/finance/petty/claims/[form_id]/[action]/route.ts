@@ -6,6 +6,7 @@ import { beUrl, proxy, requireUser } from '@/lib/finance/server';
 // dd / debt-doc = เจ้าของเงินสดใส่เลข DD / เลขรับสภาพหนี้ หลังจ่าย ก่อนรวมรอบ (BE ตรวจว่าเป็นเจ้าของเงินสดจาก employee_id)
 // head-approve = หัวหน้าของผู้ขอเบิกอนุมัติก่อนโอน (flow v3) — BE ตรวจสายงานจาก employee_id เอง
 // cancel = ผู้เปิดใบยกเลิกใบที่ถูกตีกลับ (4/12/2026) — BE ตรวจว่าเป็นผู้เปิดและสถานะตีกลับจาก employee_id
+//          ผู้ดูแลทั้งองค์กรยกเลิกใบที่ยังไม่จ่ายของใครก็ได้ (9/12/2026) — BE ตรวจรหัสเอง
 const ACTIONS = new Set(['approve', 'return', 'review', 'dd', 'debt-doc', 'head-approve', 'cancel']);
 
 export async function POST(
