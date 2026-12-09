@@ -13,10 +13,13 @@ import { costCenterLabel } from './petty-cost-centers';
 // ---------------------------------------------------------------- แถบ
 
 export type WorklistKind = 'claim' | 'round';
-export type WorklistTabKey = 'review' | 'sentback' | 'pay' | 'closed' | 'all';
+export type WorklistTabKey = 'review' | 'sentback' | 'pay' | 'closed' | 'all' | 'claims';
 export type WorklistTab = {
   key: WorklistTabKey; label: string; kind: WorklistKind;
+  /** แถบใบที่ไม่ระบุ = ทุกใบทุกสถานะ */
   claimStatuses?: PettyStatus[];
+  /** เฉพาะผู้ดูแลทั้งองค์กร (PETTY_ORG_ADMIN_IDS) */
+  orgOnly?: boolean;
   /** ไม่ระบุ (แถบทั้งหมด) = ทุกรอบที่ถึงบัญชีแล้ว */
   roundStatuses?: PettyRoundStatus[];
 };
@@ -31,7 +34,14 @@ export const WORKLIST_TABS: WorklistTab[] = [
   { key: 'pay', label: 'รอจ่าย', kind: 'round', roundStatuses: ['VOUCHERED'] },
   { key: 'closed', label: 'ปิดแล้ว', kind: 'round', roundStatuses: ['CLOSED'] },
   { key: 'all', label: 'ทั้งหมด', kind: 'round' },
+  // ผู้ดูแลทั้งองค์กรเห็นใบทุกสถานะ ตั้งแต่เปิดใบ (ผู้ใช้สั่ง 9/12/2026) — คนอื่นไม่เห็นแถบนี้
+  { key: 'claims', label: 'ทุกใบทุกสถานะ', kind: 'claim', orgOnly: true },
 ];
+
+/** แถบที่คนนี้เห็น — แถบ orgOnly เฉพาะผู้ดูแลทั้งองค์กร */
+export function worklistTabs(org: boolean): WorklistTab[] {
+  return WORKLIST_TABS.filter(t => org || !t.orgOnly);
+}
 
 const tabOf = (key: WorklistTabKey) => WORKLIST_TABS.find(t => t.key === key) ?? WORKLIST_TABS[0];
 
@@ -54,7 +64,9 @@ export type WorklistRows = { kind: 'claim'; rows: PettyClaim[] } | { kind: 'roun
 
 export function rowsForTab(key: WorklistTabKey, claims: readonly PettyClaim[], rounds: readonly PettyRound[]): WorklistRows {
   const tab = tabOf(key);
-  if (tab.kind === 'claim') return { kind: 'claim', rows: claims.filter(c => tab.claimStatuses?.includes(c.status)) };
+  if (tab.kind === 'claim') {
+    return { kind: 'claim', rows: tab.claimStatuses ? claims.filter(c => tab.claimStatuses!.includes(c.status)) : [...claims] };
+  }
   const statuses = tab.roundStatuses ?? WORKLIST_ROUND_STATUSES;
   return { kind: 'round', rows: rounds.filter(r => statuses.includes(r.status)) };
 }
@@ -269,8 +281,19 @@ export function inMonthRange(kind: WorklistKind, row: PettyClaim | PettyRound, s
 }
 
 /** เรียงตามลำดับที่สร้าง (id) — ใหม่ก่อนเป็นค่าเริ่มต้นเหมือน Advance */
+/** เรียงตามวันที่ (ผู้ใช้สั่ง 9/12/2026 ใหม่สุดก่อน) — ใบ = วันท้ายของช่วงวันที่ · รอบ = วันที่ส่งเคลียร์ · วันเท่ากัน/ไม่มีวัน ใช้ลำดับที่สร้าง */
+function sortDate(row: { id: number }): string {
+  const r = row as Partial<PettyClaim & PettyRound>;
+  return (r.period_to ?? r.expense_date ?? r.submitted_at ?? '').slice(0, 10);
+}
+
 export function sortWorklist<T extends { id: number }>(rows: readonly T[], order: 'asc' | 'desc'): T[] {
-  return [...rows].sort((a, b) => (order === 'desc' ? b.id - a.id : a.id - b.id));
+  const dir = order === 'desc' ? -1 : 1;
+  return [...rows].sort((a, b) => {
+    const da = sortDate(a), db = sortDate(b);
+    if (da !== db) return da < db ? -dir : dir;
+    return (a.id - b.id) * dir;
+  });
 }
 
 /** แถว Excel — ใช้คอลัมน์ชุดเดียวกับตาราง เงินเป็นตัวเลข · extra = คอลัมน์ต่อท้าย (เช่น ใบ/ยอดของประเภทที่กรอง) */

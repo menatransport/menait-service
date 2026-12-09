@@ -3,7 +3,7 @@ import type { PettyClaim, PettyExpenseType, PettyFund, PettyRound } from '@/app/
 import { clearWaitingText, CLAIM_LOG_LABELS,
   CLAIM_COLUMNS, CLAIM_STATUS_LABELS, ROUND_COLUMNS, WORKLIST_TABS, claimHistory, defaultTab, inMonthRange, matchesWorklistFilters,
   payFormError, payPayload, resolveTab, roundActionBody, roundDocChanges, roundDocError, roundDuplicateText,
-  roundHistory, roundLogLabel, rowsForTab, searchWorklist, sortWorklist, tabKind, voucherFormError,
+  roundHistory, roundLogLabel, rowsForTab, worklistTabs, searchWorklist, sortWorklist, tabKind, voucherFormError,
   voucherPayload, worklistCounts, worklistSheetRows, worklistStats, type WorklistCtx,
 } from './petty-worklist';
 
@@ -42,10 +42,13 @@ const ctx: WorklistCtx = {
 
 describe('WORKLIST_TABS', () => {
   test('five tabs: ตรวจกับตั้งเบิกรวมเป็นแถบเดียว (5/11/2026)', () => {
-    expect(WORKLIST_TABS.map(t => t.label)).toEqual(['รอตรวจและตั้งเบิก', 'ส่งกลับแก้ไข', 'รอจ่าย', 'ปิดแล้ว', 'ทั้งหมด']);
+    expect(worklistTabs(false).map(t => t.label)).toEqual(['รอตรวจและตั้งเบิก', 'ส่งกลับแก้ไข', 'รอจ่าย', 'ปิดแล้ว', 'ทั้งหมด']);
   });
-  test('only ส่งกลับแก้ไข lists claims, the rest list rounds', () => {
-    expect(WORKLIST_TABS.map(t => tabKind(t.key))).toEqual(['round', 'claim', 'round', 'round', 'round']);
+  test('org admins get one more tab listing every claim (9/12/2026)', () => {
+    expect(worklistTabs(true).map(t => t.key)).toEqual(['review', 'sentback', 'pay', 'closed', 'all', 'claims']);
+  });
+  test('ส่งกลับแก้ไข and ทุกใบ list claims, the rest list rounds', () => {
+    expect(WORKLIST_TABS.map(t => tabKind(t.key))).toEqual(['round', 'claim', 'round', 'round', 'round', 'claim']);
   });
 });
 
@@ -72,6 +75,9 @@ describe('rowsForTab', () => {
     expect(rowsForTab('review', claims, rounds)).toEqual({ kind: 'round', rows: [rounds[1], rounds[2]] });
     expect(rowsForTab('sentback', claims, rounds)).toEqual({ kind: 'claim', rows: [claims[1]] });
   });
+  test('ทุกใบทุกสถานะ lists every claim', () => {
+    expect(rowsForTab('claims', [...claims, claim('PENDING_HEAD')], rounds).rows).toHaveLength(4);
+  });
   test('round tabs filter rounds by status', () => {
     expect(rowsForTab('pay', claims, rounds)).toEqual({ kind: 'round', rows: [rounds[3]] });
     expect(rowsForTab('closed', claims, rounds)).toEqual({ kind: 'round', rows: [rounds[4]] });
@@ -80,7 +86,7 @@ describe('rowsForTab', () => {
     expect(rowsForTab('all', claims, rounds).rows.map(r => r.id)).toEqual([2, 3, 4, 5]);
   });
   test('counts follow the same rules', () => {
-    expect(worklistCounts(claims, rounds)).toEqual({ review: 2, sentback: 1, pay: 1, closed: 1, all: 4 });
+    expect(worklistCounts(claims, rounds)).toEqual({ review: 2, sentback: 1, pay: 1, closed: 1, all: 4, claims: 3 });
   });
 });
 
@@ -190,6 +196,15 @@ describe('search / month / sort', () => {
     const rows = [round(1, 'CLOSED'), round(3, 'CLOSED'), round(2, 'CLOSED')];
     expect(sortWorklist(rows, 'desc').map(r => r.id)).toEqual([3, 2, 1]);
     expect(sortWorklist(rows, 'asc').map(r => r.id)).toEqual([1, 2, 3]);
+  });
+  test('claims sort by their date, newest first (9/12/2026)', () => {
+    const rows = [
+      { ...claim('AWAITING_REVIEW'), id: 9, expense_date: '2026-11-30', period_from: null, period_to: null },
+      { ...claim('AWAITING_REVIEW'), id: 1, expense_date: '2026-12-01', period_from: '2026-12-01', period_to: '2026-12-08' },
+      { ...claim('AWAITING_REVIEW'), id: 5, expense_date: '2026-12-07', period_from: null, period_to: null },
+    ];
+    expect(sortWorklist(rows, 'desc').map(r => r.id)).toEqual([1, 5, 9]);
+    expect(sortWorklist(rows, 'asc').map(r => r.id)).toEqual([9, 5, 1]);
   });
 });
 

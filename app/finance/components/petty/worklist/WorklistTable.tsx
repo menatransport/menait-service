@@ -8,8 +8,8 @@ import { PaginationControls } from '@/components/pagination-controls';
 import type { PettyClaim, PettyRound } from '@/app/finance/types-petty';
 import type { PettyRoundStatus, PettyStatus } from '@/lib/finance/petty-status';
 import {
-  CLAIM_COLUMNS, CLAIM_STATUS_LABELS, ROUND_COLUMNS, ROUND_STATUS_LABELS, WORKLIST_ROUND_STATUSES, WORKLIST_TABS,
-  hasWorklistFilters, inMonthRange, matchesWorklistFilters, rowsForTab, searchWorklist, sortWorklist, worklistCounts,
+  CLAIM_COLUMNS, CLAIM_STATUS_LABELS, ROUND_COLUMNS, ROUND_STATUS_LABELS, WORKLIST_ROUND_STATUSES,
+  hasWorklistFilters, inMonthRange, matchesWorklistFilters, rowsForTab, searchWorklist, sortWorklist, worklistCounts, worklistTabs,
   worklistSheetRows, type WorklistColumn, type WorklistCtx, type WorklistKind, type WorklistTabKey,
 } from '@/lib/finance/petty-worklist';
 import { formatBaht, todayBkk } from '@/lib/finance/status';
@@ -17,10 +17,18 @@ import { showAlert } from '../../../api';
 import { RoundTypeChip } from '../TypeFilter';
 import { ClaimBadge, RoundBadge } from './StatusBadges';
 
-const PAGE_SIZE = 20;
-// ชุด class เดียวกับตารางฝ่ายการเงินของ Advance (AdvanceListView)
-const FTH = 'px-3 py-3 text-left text-xs font-semibold text-gray-700 whitespace-nowrap';
-const FTD = 'px-3 py-2.5 text-sm whitespace-nowrap align-top';
+// เลือกจำนวนแถวต่อหน้าได้ (ผู้ใช้สั่ง 9/12/2026)
+const PAGE_SIZES = [25, 50, 100, 500, 1000];
+// ชุด class เดียวกับตารางฝ่ายการเงินของ Advance (AdvanceListView) · table-fixed: ข้อความยาวตัด … แทนดันคอลัมน์ล้นขวา
+const FTH = 'px-3 py-3 text-left text-xs font-semibold text-gray-700 whitespace-nowrap truncate';
+const FTD = 'px-3 py-2.5 text-sm whitespace-nowrap align-top truncate';
+/** ความกว้างคอลัมน์ (px) ตามชื่อคอลัมน์ · ไม่อยู่ในนี้ = ยืดรับพื้นที่ที่เหลือ (ขั้นต่ำ FLEX_MIN) */
+const COL_W: Record<string, number> = {
+  'ลำดับ': 56, 'เลขที่ใบเบิก': 148, 'เลขที่รอบ': 160, 'สาขา': 64, 'แผนก': 72, 'สถานะ': 196, 'รอบ': 136, 'ประเภท': 128,
+  'ช่วงวันที่': 112, 'ยอดเงิน': 112, 'เลขที่ DD': 112, 'วันที่จ่าย': 104, 'เลขที่ตั้งเบิก': 124, 'วันที่ตั้งเบิก': 108,
+  'เลขที่ทำจ่าย': 124, 'จำนวนใบ': 80, 'วันที่ส่งเคลียร์': 112, 'วันที่โอนเงิน': 108, 'ปิดรอบเมื่อ': 104,
+};
+const FLEX_MIN = 110;
 const FILTER_INPUT = 'w-full rounded-md border bg-white px-2 py-1 text-xs font-normal text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-brand-600/40';
 const filterTone = (active: boolean) => (active ? 'border-brand-600 ring-1 ring-brand-600/30' : 'border-gray-300');
 const SELECT_TONE = (active: boolean) => `px-3 py-1.5 rounded-lg text-sm border bg-white cursor-pointer focus:outline-none transition-colors ${active ? 'border-brand-600 text-brand-600 font-medium ring-1 ring-brand-600/30' : 'border-gray-300 text-gray-700 hover:border-gray-400'}`;
@@ -35,7 +43,7 @@ type AnyRow = PettyClaim | PettyRound;
  */
 export function WorklistTable({
   claims, rounds, ctx, activeTab, onTabChange, loading, onOpenClaim, onOpenRound, filters: extraFilters, roundNote,
-  exportRoundColumns = [], exportTag,
+  exportRoundColumns = [], exportTag, org = false,
 }: {
   claims: PettyClaim[];
   rounds: PettyRound[];
@@ -53,6 +61,8 @@ export function WorklistTable({
   exportRoundColumns?: WorklistColumn<PettyRound>[];
   /** ต่อท้ายชื่อไฟล์ Excel (เช่น รหัสประเภทที่กรอง) */
   exportTag?: string;
+  /** ผู้ดูแลทั้งองค์กร: เห็นแถบ ทุกใบทุกสถานะ */
+  org?: boolean;
 }) {
   const [startMonth, setStartMonth] = useState<string>(() => shiftMonths(11));
   const [endMonth, setEndMonth] = useState<string>(() => currentMonth());
@@ -62,8 +72,10 @@ export function WorklistTable({
   // ช่องกรองแยกตามชนิดแถว (คอลัมน์ของใบกับรอบไม่เหมือนกัน)
   const [filters, setFilters] = useState<Record<WorklistKind, Filters>>({ claim: {}, round: {} });
   const [pageState, setPageState] = useState<{ key: string; page: number }>({ key: '', page: 1 });
+  const [pageSize, setPageSize] = useState(50); // ค่าเริ่มต้น 50 แถว (ผู้ใช้สั่ง 9/12/2026)
 
-  const tab = WORKLIST_TABS.find(t => t.key === activeTab) ?? WORKLIST_TABS[0];
+  const tabs = useMemo(() => worklistTabs(org), [org]);
+  const tab = tabs.find(t => t.key === activeTab) ?? tabs[0];
   const kind = tab.kind;
   const columns = (kind === 'claim' ? CLAIM_COLUMNS : ROUND_COLUMNS) as WorklistColumn<AnyRow>[];
   const colFilters = filters[kind];
@@ -81,11 +93,12 @@ export function WorklistTable({
     [scoped, columns, colFilters, ctx, sortOrder],
   );
 
-  const filterKey = JSON.stringify([activeTab, startMonth, endMonth, search, colFilters, sortOrder]);
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const filterKey = JSON.stringify([activeTab, startMonth, endMonth, search, colFilters, sortOrder, pageSize]);
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const page = Math.min(pageState.key === filterKey ? pageState.page : 1, pages);
   const setPage = (p: number) => setPageState({ key: filterKey, page: p });
-  const shown = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const shown = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const tableMinWidth = columns.reduce((w, c) => w + (COL_W[c.label] ?? FLEX_MIN), 0);
 
   const colFilterActive = hasWorklistFilters(colFilters);
   const hasActiveFilters = search.trim() !== '' || colFilterActive;
@@ -93,8 +106,9 @@ export function WorklistTable({
   const clearFilters = () => { setSearch(''); setFilters(f => ({ ...f, [kind]: {} })); };
   const toggleSort = () => setSortOrder(o => (o === 'desc' ? 'asc' : 'desc'));
 
+  // แถบที่ไม่ล็อกสถานะ (ทุกใบทุกสถานะ) ใช้สถานะที่มีอยู่จริงในแถบ เรียงตามลำดับขั้นตอน
   const statusOptions: string[] = kind === 'claim'
-    ? (tab.claimStatuses ?? [])
+    ? (tab.claimStatuses ?? Object.keys(CLAIM_STATUS_LABELS).filter(s => tabRows.some(r => r.status === s)))
     : (tab.roundStatuses ?? WORKLIST_ROUND_STATUSES);
   const statusLabel = (s: string) => (kind === 'claim' ? CLAIM_STATUS_LABELS[s as PettyStatus] : ROUND_STATUS_LABELS[s as PettyRoundStatus]) ?? s;
   // ตัวเลือก สาขา/แผนก จากข้อมูลในแถบนี้ (แถบตัวกรองบนจอแคบ เหมือนศูนย์ค่าใช้จ่าย/แผนกของ Advance)
@@ -139,7 +153,7 @@ export function WorklistTable({
     if (col.label === 'สถานะ') {
       return (
         <select aria-label={label} value={value} onChange={e => setColFilter(col.label, e.target.value)}
-          className={`${FILTER_INPUT} ${filterTone(value !== '')} min-w-32 cursor-pointer`}>
+          className={`${FILTER_INPUT} ${filterTone(value !== '')} cursor-pointer`}>
           <option value="">ทั้งหมด</option>
           {statusOptions.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
         </select>
@@ -148,7 +162,7 @@ export function WorklistTable({
     return (
       <input type="text" aria-label={label} value={value} onChange={e => setColFilter(col.label, e.target.value)}
         placeholder={col.money ? 'เช่น >5000' : col.date ? 'วว/ดด/ปปปป' : 'ค้นหา'}
-        className={`${FILTER_INPUT} ${filterTone(value.trim() !== '')} ${col.wide ? 'min-w-36' : 'min-w-24'}`} />
+        className={`${FILTER_INPUT} ${filterTone(value.trim() !== '')}`} />
     );
   };
 
@@ -167,8 +181,7 @@ export function WorklistTable({
     }
     if (col.label === 'เลขที่ใบเบิก') return <span className="font-medium text-brand-800">{text}</span>;
     if (!text) return '-';
-    if (col.wide) return <div className="max-w-[14rem] truncate" title={text}>{text}</div>;
-    return text;
+    return <span title={text}>{text}</span>;
   };
 
   const placeholder = kind === 'claim' ? 'ค้นหา เลขที่ใบเบิก / ผู้เปิดใบ / จ่ายให้ / DD' : 'ค้นหา เลขที่รอบ / เจ้าของเงินสด / เลขที่ตั้งเบิก';
@@ -178,7 +191,7 @@ export function WorklistTable({
     <Tabs value={activeTab} onValueChange={v => onTabChange(v as WorklistTabKey)}>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <TabsList className="max-w-full justify-start overflow-x-auto rounded-full bg-gray-800/50 p-1 backdrop-blur-sm">
-          {WORKLIST_TABS.map(t => (
+          {tabs.map(t => (
             <TabsTrigger key={t.key} value={t.key}
               className="shrink-0 rounded-full px-5 py-2 font-medium text-white/70 transition-all hover:text-white data-[state=active]:bg-white data-[state=active]:text-brand-700 data-[state=active]:shadow-md">
               {t.label} ({counts[t.key]})
@@ -235,7 +248,7 @@ export function WorklistTable({
                   <X size={14} /> <span>ล้างตัวกรอง</span>
                 </button>
               )}
-              <button type="button" onClick={toggleSort} title="เรียงตามวันที่สร้าง"
+              <button type="button" onClick={toggleSort} title="เรียงตามวันที่"
                 className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition-all hover:bg-white/20">
                 {sortOrder === 'desc' ? <ArrowDown size={14} /> : <ArrowUp size={14} />} <span>วันที่สร้าง</span>
               </button>
@@ -317,11 +330,15 @@ export function WorklistTable({
         </div>
 
         {/* ตาราง (จอ 1280px ขึ้นไป) — คอลัมน์ชุดเดียวกับ Excel มีช่องกรองใต้หัวคอลัมน์ทุกช่อง */}
-        <div className={`hidden overflow-x-auto xl:block ${loading ? 'min-h-52' : ''}`}>
-          <table className="w-full">
-            <thead className="bg-gray-100">
+        {/* เลื่อนในกรอบ (สูงไม่เกินจอ) หัวตารางค้างบน · แถบเลื่อนแนวนอนอยู่ในจอเสมอ ไม่ต้องเลื่อนลงสุดก่อน (ผู้ใช้แจ้ง 9/12/2026) */}
+        <div className={`hidden max-h-[calc(100vh-12rem)] overflow-auto xl:block ${loading ? 'min-h-52' : ''}`}>
+          <table className="w-full table-fixed" style={{ minWidth: tableMinWidth }}>
+            <colgroup>
+              {columns.map(col => <col key={col.label} style={COL_W[col.label] ? { width: COL_W[col.label] } : undefined} />)}
+            </colgroup>
+            <thead className="sticky top-0 z-[1] bg-gray-100 shadow-[0_1px_0_0_rgb(229_231_235)]">
               <tr>
-                {columns.map(col => <th key={col.label} className={`${FTH} ${col.money ? 'text-right' : ''}`}>{col.label}</th>)}
+                {columns.map(col => <th key={col.label} title={col.label} className={`${FTH} ${col.money ? 'text-right' : ''}`}>{col.label}</th>)}
               </tr>
               <tr className="border-t border-gray-200 bg-gray-50">
                 {columns.map(col => <th key={col.label} className="px-2 py-1.5 text-left align-top">{renderFilter(col)}</th>)}
@@ -334,7 +351,7 @@ export function WorklistTable({
                 <tr key={`${kind}${row.id}`} onClick={() => open(row)} className="cursor-pointer transition-colors hover:bg-gray-50">
                   {columns.map(col => (
                     <td key={col.label} className={`${FTD} ${col.money ? 'text-right tabular-nums' : ''}`}>
-                      {renderCell(col, row, (page - 1) * PAGE_SIZE + i + 1)}
+                      {renderCell(col, row, (page - 1) * pageSize + i + 1)}
                     </td>
                   ))}
                 </tr>
@@ -343,7 +360,15 @@ export function WorklistTable({
           </table>
         </div>
 
-        <div className="flex justify-end border-t border-gray-100 p-4">
+        <div className="flex flex-col gap-3 border-t border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <span>แสดง</span>
+            <select value={pageSize} onChange={e => setPageSize(Number(e.target.value))} aria-label="จำนวนแถวต่อหน้า"
+              className="cursor-pointer rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-brand-600/40">
+              {PAGE_SIZES.map(n => <option key={n} value={n}>{n.toLocaleString('th-TH')}</option>)}
+            </select>
+            <span>แถวต่อหน้า · {filtered.length === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)} จาก {filtered.length.toLocaleString('th-TH')}</span>
+          </div>
           <PaginationControls currentPage={page} totalPages={pages} onPageChange={setPage} />
         </div>
       </section>

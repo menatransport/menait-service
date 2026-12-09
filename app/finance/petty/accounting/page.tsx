@@ -7,7 +7,7 @@ import { Landmark, Wallet } from 'lucide-react';
 import { MascotLoader } from '@/components/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import type { PettyClaim, PettyExpenseType, PettyFund, PettyRound } from '@/app/finance/types-petty';
-import { canSeePettyWorklist, worklistPerms } from '@/lib/finance/petty-access';
+import { canSeeOrgClaims, canSeePettyWorklist, worklistPerms } from '@/lib/finance/petty-access';
 import { filterByType, filterRoundsByType, roundTypeHint, typeRoundColumns } from '@/lib/finance/petty-type-filter';
 import {
   WORKLIST_ROUND_STATUSES, defaultTab, resolveTab, worklistStats, type WorklistCtx, type WorklistTabKey,
@@ -43,7 +43,9 @@ export default function PettyWorkPage() {
 function PettyWork() {
   const { user, loading } = useSessionContext();
   const searchParams = useSearchParams();
-  const allowed = canSeePettyWorklist(user);
+  // ผู้ดูแลทั้งองค์กร (ผู้ใช้สั่ง 9/12/2026) เข้าหน้านี้ได้ + โหลดใบทุกสถานะ (แถบ ทุกใบทุกสถานะ)
+  const org = canSeeOrgClaims(user);
+  const allowed = canSeePettyWorklist(user) || org;
   const fin = useFinancePermissions();
   const perms = useMemo(() => worklistPerms(user, fin), [user, fin]);
   const [tab, setTab] = useState<WorklistTabKey | null>(null);
@@ -65,15 +67,16 @@ function PettyWork() {
   // แถบเริ่มต้น: ?tab= จากลิงก์ (เช่น /finance/petty/batches → รอจ่าย) ไม่มีก็ตามแผนก
   useEffect(() => {
     if (loading || tab !== null) return;
-    setTab(resolveTab(searchParams.get('tab'), defaultTab(perms)));
-  }, [loading, tab, searchParams, perms]);
+    const asked = resolveTab(searchParams.get('tab'), defaultTab(perms));
+    setTab(asked === 'claims' && !org ? defaultTab(perms) : asked);
+  }, [loading, tab, searchParams, perms, org]);
 
   const load = useCallback(async () => {
     setBusy(true);
     try {
       const [a, b, r, t, f] = await Promise.all([
-        listAllClaims({ view: 'all', status: 'AWAITING_REVIEW' }),
-        listAllClaims({ view: 'all', status: 'SENT_BACK' }),
+        org ? listAllClaims({ view: 'org' }) : listAllClaims({ view: 'all', status: 'AWAITING_REVIEW' }),
+        org ? Promise.resolve({ items: [] as PettyClaim[] }) : listAllClaims({ view: 'all', status: 'SENT_BACK' }),
         listRounds('all', undefined, 200),
         getExpenseTypes(), getFunds(true),
       ]);
@@ -84,7 +87,7 @@ function PettyWork() {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [org]);
   useEffect(() => { if (allowed) void load(); }, [allowed, load]);
 
   const ctx = useMemo<WorklistCtx>(() => {
@@ -96,7 +99,8 @@ function PettyWork() {
     };
   }, [rounds, types, funds]);
 
-  const wantRoundClaims = typeCode !== '' && loadGen > 0;
+  // ผู้ดูแลทั้งองค์กรโหลดทุกใบมาแล้ว ไม่ต้องดึงใบในรอบซ้ำ
+  const wantRoundClaims = !org && typeCode !== '' && loadGen > 0;
   useEffect(() => {
     if (!wantRoundClaims || roundClaimsGen.current === loadGen) return;
     const gen = loadGen;
@@ -114,7 +118,7 @@ function PettyWork() {
   // รอบที่หน้านี้โชว์ (ถึงบัญชีแล้ว) — รอบที่ยังอยู่กับหัวหน้าไม่ต้องนับประเภท
   const workRounds = useMemo(() => rounds.filter(r => WORKLIST_ROUND_STATUSES.includes(r.status)), [rounds]);
   const knownClaims = useMemo(() => [...claims, ...roundClaims], [claims, roundClaims]);
-  const { tally, loading: tallyBusy } = useRoundTypeTally(knownClaims, workRounds, wantRoundClaims && !roundClaimsBusy, 30);
+  const { tally, loading: tallyBusy } = useRoundTypeTally(knownClaims, workRounds, typeCode !== '' && loadGen > 0 && !roundClaimsBusy, 30);
   const shownClaims = useMemo(() => filterByType(claims, typeCode), [claims, typeCode]);
   const shownRounds = useMemo(() => filterRoundsByType(workRounds, typeCode, tally), [workRounds, typeCode, tally]);
   const typeBusy = typeCode !== '' && (roundClaimsBusy || tallyBusy);
@@ -137,7 +141,7 @@ function PettyWork() {
   }
 
   return (
-    <FinanceCanvas title={TITLE}>
+    <FinanceCanvas title={TITLE} width="max-w-none">
       <FinanceHeading icon={Landmark} title={TITLE} caption="ตรวจใบ ตั้งเบิก และจ่ายเงินคืนเจ้าของเงินสด"
         actions={(
           <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +165,7 @@ function PettyWork() {
           loading={busy || loading || typeBusy}
           onOpenClaim={c => openClaim(c.form_id)} onOpenRound={openRound}
           filters={<TypeFilter types={types} value={typeCode} onChange={typeFilter.setCode} onCanvas />}
-          roundNote={roundNote} exportRoundColumns={exportRoundColumns} exportTag={typeCode || undefined} />
+          roundNote={roundNote} exportRoundColumns={exportRoundColumns} exportTag={typeCode || undefined} org={org} />
       )}
 
       <PettySheet formId={open?.kind === 'claim' ? open.formId : null} isOpen={sheetOpen && open?.kind === 'claim'}

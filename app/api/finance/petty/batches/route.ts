@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { canSeeAllClaims } from '@/lib/finance/petty-access';
+import { canSeeAllClaims, canSeeOrgClaims } from '@/lib/finance/petty-access';
 import { beUrl, proxy, requireUser } from '@/lib/finance/server';
 
 /**
@@ -17,7 +17,8 @@ export async function GET(req: NextRequest) {
   const scope =
     view === 'clear' ? { clear_approver: me }
     : view === 'clear_history' ? { cleared_by: me }
-    : view === 'all' && canSeeAllClaims(guard.user) ? {}
+    // ผู้ดูแลทั้งองค์กรเห็นรอบทุกกองในหน้างานเงินสดย่อย (ผู้ใช้สั่ง 9/12/2026)
+    : view === 'all' && (canSeeAllClaims(guard.user) || canSeeOrgClaims(guard.user)) ? {}
     : { holder: me };
   return proxy(beUrl('/finance/petty/batches', {
     ...scope,
