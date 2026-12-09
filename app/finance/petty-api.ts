@@ -4,6 +4,7 @@ import type { PettyBalance, PettyClaim, PettyExpenseType, PettyFund, PettyRound 
 import { roundDuplicateText, type RoundDocField, type RoundDupField } from '@/lib/finance/petty-worklist';
 import { fetchAllClaimPages } from '@/lib/finance/petty-type-filter';
 import { uniqueFileName } from '@/lib/finance/status';
+import { uploadDirect } from '@/lib/upload-client';
 import type { PayeeMonth } from '@/lib/finance/petty-wht';
 import { fetchJson } from './api';
 
@@ -130,15 +131,10 @@ export async function listRoundFiles(round: Pick<PettyRound, 'id' | 'batch_no'>)
 export async function uploadRoundSlips(round: Pick<PettyRound, 'id' | 'batch_no'>, files: File[]): Promise<string[]> {
   const failed: string[] = [];
   for (const file of files) {
-    const fd = new FormData();
-    fd.append('form_id', round.batch_no);
-    fd.append('round_id', String(round.id));
-    fd.append('folder', 'pay');
-    fd.append('file', new File([file], uniqueFileName(file.name, Date.now()), { type: file.type }));
-    try {
-      const res = await fetch('/api/uploads3', { method: 'POST', body: fd });
-      if (!res.ok) failed.push(file.name);
-    } catch { failed.push(file.name); }
+    const error = await uploadDirect({
+      formId: round.batch_no, roundId: round.id, folder: 'pay', file, name: uniqueFileName(file.name, Date.now()),
+    });
+    if (error) failed.push(`${file.name} (${error})`);
   }
   return failed;
 }
@@ -147,14 +143,8 @@ export async function uploadRoundSlips(round: Pick<PettyRound, 'id' | 'batch_no'
 export async function uploadPettyFiles(formId: string, folder: string, files: File[]): Promise<string[]> {
   const failed: string[] = [];
   for (const file of files) {
-    const fd = new FormData();
-    fd.append('form_id', formId);
-    fd.append('folder', folder);
-    fd.append('file', new File([file], uniqueFileName(file.name, Date.now()), { type: file.type }));
-    try {
-      const res = await fetch('/api/uploads3', { method: 'POST', body: fd });
-      if (!res.ok) failed.push(file.name);
-    } catch { failed.push(file.name); }
+    const error = await uploadDirect({ formId, folder, file, name: uniqueFileName(file.name, Date.now()) });
+    if (error) failed.push(`${file.name} (${error})`);
   }
   return failed;
 }

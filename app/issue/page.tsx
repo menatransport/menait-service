@@ -5,6 +5,7 @@ import { Navbar } from '@/components/navbar';
 import { IssueComponent } from './issuecontent';
 import { useRouter } from 'next/navigation';
 import { useSessionContext } from '@/app/context/SessionContext';
+import { uploadDirect } from '@/lib/upload-client';
 
 const showAlert = (options: { icon: 'success' | 'error'; title: string; text: string; confirmButtonText: string }) =>
     import('sweetalert2').then(({ default: Swal }) => Swal.fire(options));
@@ -76,14 +77,8 @@ export default function IssuePage() {
             if (res.ok) {
                 // console.log('Form submitted successfully:', resData);
                 if (files && files.length > 0 && resData.form_id) {
-                    try {
-                        const uploadForm = new FormData();
-                        uploadForm.append('form_id', resData.form_id);
-                        uploadForm.append('file', files[0]);
-                        await fetch('/api/uploads3', { method: 'POST', body: uploadForm });
-                    } catch (uploadErr) {
-                        console.error('File upload error:', uploadErr);
-                    }
+                    const uploadErr = await uploadDirect({ formId: resData.form_id, file: files[0] });
+                    if (uploadErr) console.error('File upload error:', uploadErr);
                 }
 
                 await showAlert({

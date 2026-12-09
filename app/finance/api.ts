@@ -2,6 +2,7 @@
 
 import { apiErrorFrom } from '@/lib/finance/api-error';
 import { uniqueFileName } from '@/lib/finance/status';
+import { uploadDirect } from '@/lib/upload-client';
 import { duplicateText, type DocNoField } from '@/lib/finance/docNo';
 import type { AdvanceDetail } from './types';
 
@@ -31,16 +32,8 @@ export function putAction(formId: string, action: AdvanceAction, body: Record<st
 export async function uploadFiles(formId: string, files: File[], folder?: 'voucher' | 'pay' | 'clear' | 'related' | 'check'): Promise<string[]> {
   const failed: string[] = [];
   for (const file of files) {
-    const fd = new FormData();
-    fd.append('form_id', formId);
-    if (folder) fd.append('folder', folder);
-    fd.append('file', new File([file], uniqueFileName(file.name, Date.now()), { type: file.type }));
-    try {
-      const res = await fetch('/api/uploads3', { method: 'POST', body: fd });
-      if (!res.ok) failed.push(file.name);
-    } catch {
-      failed.push(file.name);
-    }
+    const error = await uploadDirect({ formId, folder, file, name: uniqueFileName(file.name, Date.now()) });
+    if (error) failed.push(`${file.name} (${error})`);
   }
   return failed;
 }
