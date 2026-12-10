@@ -3,7 +3,7 @@
 // embedding fonts in a JS PDF library.
 import type { Ticket } from "@/app/mytickets/[id]/page";
 import type { Question, formSubmitLog } from "@/app/service/[[...slug]]/page";
-import { doneLabelFor } from "@/lib/ticketStatus";
+import { doneLabelFor, isTestAckForm } from "@/lib/ticketStatus";
 
 type ReportInput = {
     ticket: Ticket;
@@ -79,13 +79,45 @@ const statusTh = (status: string, formCode?: string) =>
 
 const logLabel = (log: formSubmitLog, formCode?: string) => {
     if (log.action === 'STATUS_CHANGE') {
-        return log.new_value === 'Open' ? 'สร้างคำร้อง'
+        return log.new_value === 'Open' ? wordingFor(formCode).createLog
             : log.new_value === 'Done' ? (doneLabelFor(formCode) ?? 'ปิดคำร้อง')
             : `เปลี่ยนสถานะเป็น "${STATUS_TH[log.new_value] ?? log.new_value}"`;
     }
     if (log.action === 'UPDATE_VALUE') return 'แก้ไขข้อมูลแบบฟอร์ม';
     return log.action;
 };
+
+// FORM-MNT-IT-019 (DR test) records a test result rather than a request, so its PDF
+// swaps the "คำร้อง" wording. Question labels are renamed here only, not in the form.
+const DEFAULT_WORDING = {
+    title: 'รายงานรายละเอียดคำร้อง',
+    docNo: 'เลขที่คำร้อง',
+    requester: 'ข้อมูลผู้ยื่นคำร้อง',
+    info: 'ข้อมูลคำร้อง',
+    created: 'วันที่ยื่นคำร้อง',
+    status: 'สถานะคำร้อง',
+    answers: 'รายละเอียดตามแบบฟอร์ม',
+    note: 'หมายเหตุจากฝ่าย IT',
+    createLog: 'สร้างคำร้อง',
+};
+const TEST_ACK_WORDING: typeof DEFAULT_WORDING = {
+    title: 'รายงานผลการทดสอบการกู้คืนระบบ',
+    docNo: 'เลขที่เอกสาร',
+    requester: 'ข้อมูลผู้ทดสอบ',
+    info: 'ข้อมูลการบันทึกผลการทดสอบ',
+    created: 'วันที่บันทึกผลการทดสอบ',
+    status: 'สถานะการดำเนินการ',
+    answers: 'รายละเอียดผลการทดสอบระบบ',
+    note: 'ความเห็นจากฝ่าย IT',
+    createLog: 'บันทึกผลการทดสอบ',
+};
+const TEST_ACK_QUESTION_LABELS: Record<string, string> = {
+    'ชื่อ Menu ที่ทดสอบ': 'เมนู / ฟังก์ชันที่ทดสอบ',
+    'ข้อเสนอแนะเพิ่มเติม': 'ปัญหาที่พบ / ข้อเสนอแนะ',
+};
+const wordingFor = (formCode?: string) => isTestAckForm(formCode) ? TEST_ACK_WORDING : DEFAULT_WORDING;
+const questionLabel = (label: string, formCode?: string) =>
+    (isTestAckForm(formCode) && TEST_ACK_QUESTION_LABELS[label.trim()]) || label;
 
 const kvRows = (rows: [string, string][]) =>
     rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join('');
@@ -97,12 +129,13 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
     const requester = `${ticket.firstname ?? ''} ${ticket.lastname ?? ''}`.trim();
     const approveStatus = detail?.status_approve ?? ticket.status_approve;
     const printedAt = fmtDateTime(new Date().toISOString());
+    const w = wordingFor(ticket.form_code);
 
     const infoRows: [string, string][] = [
-        ['เลขที่คำร้อง', `<b>${dash(ticket.form_id)}</b>`],
+        [w.docNo, `<b>${dash(ticket.form_id)}</b>`],
         ['แบบฟอร์ม', `${dash(ticket.form_name)} <span class="muted">(${dash(ticket.form_code)})</span>`],
-        ['วันที่ยื่นคำร้อง', fmtDateTime(ticket.created_at)],
-        ['สถานะคำร้อง', `<span class="tag">${esc(statusTh(ticket.status, ticket.form_code))}</span>`],
+        [w.created, fmtDateTime(ticket.created_at)],
+        [w.status, `<span class="tag">${esc(statusTh(ticket.status, ticket.form_code))}</span>`],
         ...(needsApproval ? [
             ['ผลการอนุมัติ', approveStatus ? `<span class="tag">${esc(APPROVE_TH[approveStatus] ?? approveStatus)}</span>` : '-'],
             ['ผู้อนุมัติ', dash(approver)],
@@ -121,7 +154,7 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
     const answerRows = questions.map((q, i) => `
         <tr>
             <td class="c">${i + 1}</td>
-            <td>${esc(q.label)}</td>
+            <td>${esc(questionLabel(q.label, ticket.form_code))}</td>
             <td class="ans">${formatAnswer(q, formValues[q.name])}</td>
         </tr>`).join('');
 
@@ -138,7 +171,7 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
                 <td>${esc(logLabel(l, ticket.form_code))}</td>
                 <td>${dash(l.action_by_name || l.action_by)}</td>
             </tr>`).join('')
-        : `<tr><td class="c">1</td><td>${fmtDateTime(ticket.created_at)}</td><td>สร้างคำร้อง</td><td>${dash(requester ? `${ticket.created_by}_${requester}` : ticket.created_by)}</td></tr>`;
+        : `<tr><td class="c">1</td><td>${fmtDateTime(ticket.created_at)}</td><td>${w.createLog}</td><td>${dash(requester ? `${ticket.created_by}_${requester}` : ticket.created_by)}</td></tr>`;
 
     let sec = 0;
     const h = (t: string) => `<h2><span>${++sec}.</span> ${t}</h2>`;
@@ -210,28 +243,28 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
             <b>บริษัท มีนาทรานสปอร์ต จำกัด (มหาชน)</b>
             <span>MENA Transport Public Company Limited · ระบบบริการงานเทคโนโลยีสารสนเทศ (menaIT)</span>
         </div>
-        <div class="docno">เลขที่คำร้อง<b>${esc(ticket.form_id)}</b></div>
+        <div class="docno">${w.docNo}<b>${esc(ticket.form_id)}</b></div>
     </header>
 
     <div class="title">
-        <h1>รายงานรายละเอียดคำร้อง</h1>
+        <h1>${w.title}</h1>
         <p>${esc(ticket.form_name)}</p>
     </div>
 
-    ${h('ข้อมูลผู้ยื่นคำร้อง')}
+    ${h(w.requester)}
     <table class="kv"><tbody>${kvRows(requesterRows)}</tbody></table>
 
-    ${h('ข้อมูลคำร้อง')}
+    ${h(w.info)}
     <table class="kv"><tbody>${kvRows(infoRows)}</tbody></table>
 
-    ${h('รายละเอียดตามแบบฟอร์ม')}
+    ${h(w.answers)}
     <table class="grid">
         <thead><tr><th class="c">ลำดับ</th><th style="width:38%">หัวข้อ</th><th>ข้อมูลที่ระบุ</th></tr></thead>
         <tbody>${answerRows || '<tr><td colspan="3" class="c" style="width:auto">ไม่พบข้อมูลแบบฟอร์ม</td></tr>'}</tbody>
     </table>
     ${images}
 
-    ${h('หมายเหตุจากฝ่าย IT')}
+    ${h(w.note)}
     <div class="note">${dash(adminComment)}</div>
 
     ${h('ประวัติการดำเนินการ')}
