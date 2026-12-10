@@ -13,6 +13,8 @@ type ReportInput = {
     logs: formSubmitLog[];
     imageUrls: string[];
     adminComment: string;
+    /** form setting "การอนุมัติฟอร์ม"; false hides the approval rows */
+    needApproval?: boolean;
 };
 
 const STATUS_TH: Record<string, string> = {
@@ -90,7 +92,7 @@ const kvRows = (rows: [string, string][]) =>
 
 export const buildTicketReportHtml = (input: ReportInput, origin: string): string => {
     const { ticket, detail, questions, formValues, logs, imageUrls, adminComment } = input;
-    const needsApproval = detail?.form_type !== 'Issue';
+    const needsApproval = detail?.form_type !== 'Issue' && input.needApproval !== false;
     const approver = `${ticket.action_by_firstname ?? ''} ${ticket.action_by_lastname ?? ''}`.trim();
     const requester = `${ticket.firstname ?? ''} ${ticket.lastname ?? ''}`.trim();
     const approveStatus = detail?.status_approve ?? ticket.status_approve;
@@ -134,9 +136,9 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
                 <td class="c">${i + 1}</td>
                 <td>${fmtDateTime(l.action_at?.endsWith('Z') ? l.action_at : `${l.action_at}Z`)}</td>
                 <td>${esc(logLabel(l, ticket.form_code))}</td>
-                <td>${dash(l.action_by)}</td>
+                <td>${dash(l.action_by_name || l.action_by)}</td>
             </tr>`).join('')
-        : `<tr><td class="c">1</td><td>${fmtDateTime(ticket.created_at)}</td><td>สร้างคำร้อง</td><td>${dash(ticket.created_by)}</td></tr>`;
+        : `<tr><td class="c">1</td><td>${fmtDateTime(ticket.created_at)}</td><td>สร้างคำร้อง</td><td>${dash(requester ? `${ticket.created_by}_${requester}` : ticket.created_by)}</td></tr>`;
 
     let sec = 0;
     const h = (t: string) => `<h2><span>${++sec}.</span> ${t}</h2>`;
@@ -234,7 +236,7 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
 
     ${h('ประวัติการดำเนินการ')}
     <table class="grid">
-        <thead><tr><th class="c">ลำดับ</th><th style="width:34%">วันที่ / เวลา</th><th>การดำเนินการ</th><th style="width:22%">ผู้ดำเนินการ</th></tr></thead>
+        <thead><tr><th class="c">ลำดับ</th><th style="width:26%">วันที่ / เวลา</th><th>การดำเนินการ</th><th style="width:34%">ผู้ดำเนินการ</th></tr></thead>
         <tbody>${logRows}</tbody>
     </table>
 

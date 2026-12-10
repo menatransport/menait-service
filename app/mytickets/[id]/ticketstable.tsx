@@ -1761,6 +1761,7 @@ export const Viewer = ({
             logs: formlog,
             imageUrls,
             adminComment,
+            needApproval: formStructure?.need_approval,
         });
         if (!opened) showSwal({ icon: 'warning', title: 'เบราว์เซอร์บล็อกหน้าต่างใหม่', text: 'กรุณาอนุญาต Pop-up สำหรับเว็บไซต์นี้ แล้วลองอีกครั้ง' });
     };

@@ -72,6 +72,8 @@ export type formSubmitLog = {
     old_value: string | null;
     new_value: string;
     action_by: string;
+    /** "รหัส_ชื่อ นามสกุล" filled in by /api/formsubmit-log */
+    action_by_name?: string;
     action_at: string;
 }
 
