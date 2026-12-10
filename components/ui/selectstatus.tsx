@@ -6,11 +6,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 interface SelectStatusProps {
     status: string;
     onChange?: (newStatus: string) => void;
+    /** Form-specific wording for "Done" (e.g. FORM-MNT-IT-019 → รับทราบผลการทดสอบ). */
+    doneLabel?: string;
 }
 
-export const SelectStatus = ({ status, onChange }: SelectStatusProps) => {
+export const SelectStatus = ({ status, onChange, doneLabel }: SelectStatusProps) => {
     return (
-        <div className='w-30 max-w-xs'>
+        <div className={doneLabel ? 'w-44 max-w-xs' : 'w-30 max-w-xs'}>
             <Select value={status} onValueChange={onChange}>
                 <SelectTrigger
                     className='w-full [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span_svg]:shrink-0'
@@ -39,7 +41,7 @@ export const SelectStatus = ({ status, onChange }: SelectStatusProps) => {
                     <SelectItem value='Done'>
                         <span className='flex items-center gap-2'>
                             <CircleIcon className='size-2 fill-emerald-600 text-emerald-600' />
-                            <span className='truncate'>Done</span>
+                            <span className='truncate'>{doneLabel ?? 'Done'}</span>
                         </span>
                     </SelectItem>
                     <SelectItem value='Open'>

@@ -5,6 +5,7 @@ import { DataTable, Viewer, type TabType, type SurveyFilter, type ApvView } from
 import { WaveBackground } from "@/components/wave-background";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportToExcel, exportToExcel_Submissions } from "@/lib/exportExcel";
+import { statusTextFor } from "@/lib/ticketStatus";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -129,7 +130,7 @@ export const TicketComponent = ({
                         { header: 'ผู้สร้าง', key: (r) => `${r.firstname || ''} ${r.lastname || ''}`.trim() || r.created_by || '', width: 22 },
                         { header: 'อีเมล', key: 'email', width: 26 },
                         { header: 'ฝ่าย', key: 'department_name_th', width: 22 },
-                        { header: 'สถานะ', key: 'status', width: 14 },
+                        { header: 'สถานะ', key: (r) => statusTextFor(r.status, r.form_code), width: 18 },
                         { header: 'ผู้อนุมัติ', key: (r) => `${r.action_by_firstname || ''} ${r.action_by_lastname || ''}`.trim() || '-', width: 22 },
                         { header: 'สถานะอนุมัติ', key: (r) => r.status_approve || '-', width: 14 },
                         { header: 'หมายเหตุผู้อนุมัติ', key: 'remark', width: 30 },

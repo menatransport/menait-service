@@ -15,6 +15,7 @@ import { SelectStatus } from "@/components/ui/selectstatus"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { UserAvatar as SharedUserAvatar } from "@/components/ui/user-avatar"
 import { openTicketReport } from "@/lib/ticketReport";
+import { doneLabelFor } from "@/lib/ticketStatus";
 
 const showSwal = (options: any) => import('sweetalert2').then(({ default: Swal }) => Swal.fire(options));
 import { useSessionContext } from "@/app/context/SessionContext";
@@ -64,8 +65,10 @@ const BadgeStatusMap: Record<string, { label: string; className: string }> = {
 }
 
 // ===================== SUB COMPONENTS =====================
-const StatusBadge = ({ status }: { status: string }) => {
-    const config = STATUS_CONFIG[status] || BadgeStatusMap[status] || { label: status, className: 'bg-gray-100 text-gray-800 border-gray-200' };
+const StatusBadge = ({ status, formCode }: { status: string; formCode?: string }) => {
+    const base = STATUS_CONFIG[status] || BadgeStatusMap[status] || { label: status, className: 'bg-gray-100 text-gray-800 border-gray-200' };
+    const doneLabel = status === 'Done' ? doneLabelFor(formCode) : null;
+    const config = doneLabel ? { ...base, label: doneLabel } : base;
     return (
         <span className={`inline-block px-1 sm:px-3 py-1 text-xs sm:text-sm font-medium rounded-full border ${config.className}`}>
             {config.label}
@@ -756,7 +759,7 @@ export const DataTable = ({
                                                     <ApprovalBadge status={item.status_approve} />
                                                 </div>
                                             </div>
-                                            <StatusBadge status={item.status} />
+                                            <StatusBadge status={item.status} formCode={item.form_code} />
                                         </div>
 
                                         {/* Meta Info */}
@@ -921,7 +924,7 @@ export const DataTable = ({
                                     </td>
                                     {activeTab !== "suv" ? (
                                         <td className="px-4 py-4">
-                                            <StatusBadge status={item.status} />
+                                            <StatusBadge status={item.status} formCode={item.form_code} />
                                         </td>
                                     ) : (
                                         <td className="px-4 py-4">
@@ -1823,10 +1826,11 @@ export const Viewer = ({
                                 {role === 'a' ? (
                                     <SelectStatus
                                         status={ticket.status}
+                                        doneLabel={doneLabelFor(ticket.form_code) ?? undefined}
                                         onChange={handleStatusChange}
                                     />
                                 ) : (
-                                    <StatusBadge status={ticket.status} />
+                                    <StatusBadge status={ticket.status} formCode={ticket.form_code} />
                                 )}
                             </div>
                         </div>
@@ -2022,7 +2026,7 @@ export const Viewer = ({
                                                         dotColor = 'bg-amber-500';
                                                         break;
                                                     case 'Done':
-                                                        label = 'ปิดคำร้อง';
+                                                        label = doneLabelFor(ticket.form_code) ?? 'ปิดคำร้อง';
                                                         dotColor = 'bg-emerald-500';
                                                         break;
                                                     case 'Backlog':

@@ -1,5 +1,6 @@
 import { Ticket } from '@/app/mytickets/[id]/page';
 import * as XLSX from 'xlsx';
+import { statusTextFor } from '@/lib/ticketStatus';
 
 type ExcelColumn<T> = {
     header: string;
@@ -92,7 +93,7 @@ export async function exportToExcel_Submissions(data: Ticket[]) {
         { header: 'ผู้สร้าง', key: (r) => `${r.firstname || ''} ${r.lastname || ''}`.trim() || r.created_by || '', width: 22 },
         { header: 'อีเมล', key: 'email', width: 26 },
         { header: 'ฝ่าย', key: 'department_name_th', width: 22 },
-        { header: 'สถานะ', key: 'status', width: 14 },
+        { header: 'สถานะ', key: (r) => statusTextFor(r.status, r.form_code), width: 18 },
         { header: 'ผู้อนุมัติ', key: (r) => `${r.action_by_firstname || ''} ${r.action_by_lastname || ''}`.trim() || '-', width: 22 },
         { header: 'สถานะอนุมัติ', key: (r) => r.status_approve || '-', width: 14 },
         { header: 'หมายเหตุผู้อนุมัติ', key: (r) => r.remark || '-', width: 30 },

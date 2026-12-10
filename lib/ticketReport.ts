@@ -3,6 +3,7 @@
 // embedding fonts in a JS PDF library.
 import type { Ticket } from "@/app/mytickets/[id]/page";
 import type { Question, formSubmitLog } from "@/app/service/[[...slug]]/page";
+import { doneLabelFor } from "@/lib/ticketStatus";
 
 type ReportInput = {
     ticket: Ticket;
@@ -71,10 +72,13 @@ const formatAnswer = (q: Question, raw: any): string => {
     }
 };
 
-const logLabel = (log: formSubmitLog) => {
+const statusTh = (status: string, formCode?: string) =>
+    (status === 'Done' && doneLabelFor(formCode)) || STATUS_TH[status] || status;
+
+const logLabel = (log: formSubmitLog, formCode?: string) => {
     if (log.action === 'STATUS_CHANGE') {
         return log.new_value === 'Open' ? 'สร้างคำร้อง'
-            : log.new_value === 'Done' ? 'ปิดคำร้อง'
+            : log.new_value === 'Done' ? (doneLabelFor(formCode) ?? 'ปิดคำร้อง')
             : `เปลี่ยนสถานะเป็น "${STATUS_TH[log.new_value] ?? log.new_value}"`;
     }
     if (log.action === 'UPDATE_VALUE') return 'แก้ไขข้อมูลแบบฟอร์ม';
@@ -96,7 +100,7 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
         ['เลขที่คำร้อง', `<b>${dash(ticket.form_id)}</b>`],
         ['แบบฟอร์ม', `${dash(ticket.form_name)} <span class="muted">(${dash(ticket.form_code)})</span>`],
         ['วันที่ยื่นคำร้อง', fmtDateTime(ticket.created_at)],
-        ['สถานะคำร้อง', `<span class="tag">${esc(STATUS_TH[ticket.status] ?? ticket.status)}</span>`],
+        ['สถานะคำร้อง', `<span class="tag">${esc(statusTh(ticket.status, ticket.form_code))}</span>`],
         ...(needsApproval ? [
             ['ผลการอนุมัติ', approveStatus ? `<span class="tag">${esc(APPROVE_TH[approveStatus] ?? approveStatus)}</span>` : '-'],
             ['ผู้อนุมัติ', dash(approver)],
@@ -129,7 +133,7 @@ export const buildTicketReportHtml = (input: ReportInput, origin: string): strin
             <tr>
                 <td class="c">${i + 1}</td>
                 <td>${fmtDateTime(l.action_at?.endsWith('Z') ? l.action_at : `${l.action_at}Z`)}</td>
-                <td>${esc(logLabel(l))}</td>
+                <td>${esc(logLabel(l, ticket.form_code))}</td>
                 <td>${dash(l.action_by)}</td>
             </tr>`).join('')
         : `<tr><td class="c">1</td><td>${fmtDateTime(ticket.created_at)}</td><td>สร้างคำร้อง</td><td>${dash(ticket.created_by)}</td></tr>`;
