@@ -228,27 +228,8 @@ function PettyClaimForm() {
     setCostCenter(ownCostCenter);
   }
 
-  // เลือกวงเงินอื่นนอกจากวงที่ระบบล็อกได้ แบบเดียวกับศูนย์: ยืนยันก่อนปลดล็อก และกล่องส่งใบเตือนอีกรอบ (Bew 2/12/2026)
-  const [otherFund, setOtherFund] = useState(false);
-  const fundPickable = canPickFund || otherFund;
-
-  async function unlockOtherFund() {
-    const res = await pettyConfirm({
-      icon: 'warning',
-      title: 'เลือกวงเงินสดย่อยอื่น?',
-      html: `ตอนนี้ระบบเลือก <b>${locked.fund ? fundLabelWithHolder(locked.fund) : 'วงเงินตามแผนก'}</b> ให้ตามแผนกและสาขา<br>`
-        + 'ถ้าเปลี่ยน ใบจะไปตัดวงเงินและส่งให้เจ้าของวงเงินที่เลือก<br>'
-        + '<span style="font-size:.875em;color:#6b7f9e">ใช้เมื่อตกลงกับเจ้าของวงเงินนั้นแล้ว ฝ่ายบัญชีตรวจทุกใบ</span>',
-      confirmButtonText: 'เลือกวงเงินอื่น',
-      cancelButtonText: 'ใช้วงเงินที่ระบบเลือก',
-    });
-    if (!res.isConfirmed) return;
-    setOtherFund(true);
-    setFundPicked(true);  // คงวงที่ล็อกไว้เป็นค่าตั้งต้น ไม่ให้ effect เดาวงใหม่
-  }
-
+  // วงเงินสดย่อยเปิดให้เลือกได้เลย ตั้งต้นที่วงที่ระบบล็อกตามแผนก+สาขา ไม่ต้องกดปลดล็อก/ยืนยัน (Bew 14/12/2026)
   function backToLockedFund() {
-    setOtherFund(false);
     setFundPicked(false);
     setShowAllFunds(false);
   }
@@ -258,9 +239,7 @@ function PettyClaimForm() {
     setCostCenter(code);
     setCostCenterPicked(true);
     if (!code || !typeCode || !funds) return;
-    const hasFund = fundPickable
-      ? fundsForExpenseType(typeCode, fundsInCenter(funds, code, user?.site)).length > 0
-      : !!lockedFundFor(funds, code, typeCode).fund;
+    const hasFund = fundsForExpenseType(typeCode, fundsInCenter(funds, code, user?.site)).length > 0;
     if (!hasFund) {
       showAlert({ ...pettySwalTheme(), icon: 'warning', title: 'ศูนย์นี้ยังไม่มีวงเงินที่เบิกประเภทนี้ได้',
         text: `${costCenterLabel(code)} ไม่มีวงเงินสดย่อยสำหรับ ${type?.name_th ?? 'ประเภทนี้'} — เลือกศูนย์อื่น หรือติดต่อฝ่ายบัญชี` });
@@ -277,18 +256,15 @@ function PettyClaimForm() {
   // วงเงินล็อกตามแผนก+สาขาของศูนย์และแผนกที่เลือก ไม่มีใช้วงเงินฝ่ายบัญชีสาขาเดียวกัน (ผู้ใช้สั่ง 7/11/2026)
   // superadmin ของเครื่องทดสอบ และ superadmin ตัวจริง (670108) เลือกวงเงินเองได้ (ผู้ใช้สั่ง 16/11/2026 "ยกเว้นฉันที่เป็น superadmin")
   const locked = useMemo(() => lockedFundFor(funds ?? [], costCenter, typeCode), [funds, costCenter, typeCode]);
-  const isOtherFund = !editing && !canPickFund && otherFund && !!fundId && fundId !== String(locked.fund?.id ?? '');
+  const isOtherFund = !editing && !canPickFund && !!fundId && fundId !== String(locked.fund?.id ?? '');
   useEffect(() => {
     if (editing) return;  // แก้ใบ: วงเงินคงเดิมของใบ (BE ไม่รับเปลี่ยนวงเงินตอนแก้)
-    if (fundPickable) {
-      setFundId(id => {
-        if (fundPicked && shownFunds.some(f => String(f.id) === id)) return id;
-        return fundForCostCenter(shownFunds, costCenter) || (shownFunds.length === 1 ? String(shownFunds[0].id) : '');
-      });
-      return;
-    }
-    setFundId(locked.fund ? String(locked.fund.id) : '');
-  }, [shownFunds, costCenter, fundPicked, fundPickable, locked, editing]);
+    setFundId(id => {
+      if (fundPicked && shownFunds.some(f => String(f.id) === id)) return id;
+      if (!canPickFund && locked.fund && shownFunds.some(f => f.id === locked.fund!.id)) return String(locked.fund.id);
+      return fundForCostCenter(shownFunds, costCenter) || (shownFunds.length === 1 ? String(shownFunds[0].id) : '');
+    });
+  }, [shownFunds, costCenter, fundPicked, canPickFund, locked, editing]);
 
   // เตือนซ้ำขณะกรอก — ด่านจริงอยู่ที่ BE ตอนอนุมัติ ตรงนี้ให้เห็นก่อนจะส่ง
   useEffect(() => {
@@ -531,7 +507,7 @@ function PettyClaimForm() {
       {type && acked && (<>
         {/* วันที่ ศูนย์ และวงเงินอยู่ส่วนเดียวกัน (ผู้ใช้สั่ง 2/12/2026) — วงเงินขึ้นกับศูนย์ที่เลือก */}
         <StepSection index={next()} label="วันที่ ศูนย์ และวงเงินสดย่อย" done={!!header.expense_date && !!costCenter && !!fundId}
-          hint={total > 0 && !!fundId ? routeHint(route) : editing ? 'แก้ใบเดิม ศูนย์และวงเงินคงเดิม' : canPickFund ? 'คุณเป็น superadmin เลือกวงเงินเองได้ ไม่ล็อกตามแผนก' : otherFund ? 'เลือกวงเงินเอง ไม่ใช้วงที่ระบบล็อก' : 'ระบบเลือกวงเงินให้ตามแผนกและสาขา'}>
+          hint={total > 0 && !!fundId ? routeHint(route) : editing ? 'แก้ใบเดิม ศูนย์และวงเงินคงเดิม' : canPickFund ? 'คุณเป็น superadmin เลือกวงเงินเองได้ ไม่ล็อกตามแผนก' : isOtherFund ? 'เลือกวงเงินเอง ไม่ใช้วงที่ระบบเลือก' : 'ระบบเลือกวงเงินตั้งต้นให้ตามแผนกและสาขา เปลี่ยนได้'}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block">
               <span className={LABEL}>วันที่ขอเบิก<Req /></span>
@@ -572,7 +548,7 @@ function PettyClaimForm() {
               </div>
               <span className="mt-1 block text-xs text-ink-500">แก้ใบเดิม วงเงินคงเดิม</span>
             </div>
-          ) : fundPickable ? (
+          ) : (
             <label className="block">
               <span className={LABEL}>วงเงินสดย่อย<Req /></span>
               <PettySelect value={fundId} onChange={v => { setFundId(v); setFundPicked(true); }} aria-label="วงเงินสดย่อย"
@@ -583,9 +559,9 @@ function PettyClaimForm() {
                   {fundsFiltered ? 'ศูนย์นี้ยังไม่มีวงเงินที่เบิกประเภทนี้ได้' : 'ประเภทนี้ยังไม่มีวงเงินของแผนกที่บัญชีให้เบิกได้'}
                 </span>
               )}
-              {otherFund && !canPickFund && (
-                <span className={`mt-1 block text-xs ${isOtherFund ? 'font-medium text-amber-700' : 'text-ink-500'}`}>
-                  {isOtherFund ? 'ใช้วงเงินที่เลือกเอง ไม่ใช่วงที่ระบบล็อก' : 'เลือกวงเงินที่จะเบิก'} ·{' '}
+              {!canPickFund && isOtherFund && (
+                <span className="mt-1 block text-xs font-medium text-amber-700">
+                  ใช้วงเงินที่เลือกเอง ไม่ใช่วงที่ระบบเลือกตามแผนก ·{' '}
                   <button type="button" onClick={backToLockedFund} className="font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">กลับใช้วงเงินที่ระบบเลือก</button>
                 </span>
               )}
@@ -596,22 +572,6 @@ function PettyClaimForm() {
                 </span>
               )}
             </label>
-          ) : (
-            <div className="block">
-              <span className={LABEL}>วงเงินสดย่อย</span>
-              {/* ล็อกตามแผนกและสาขา เลือกเองไม่ได้ (ผู้ใช้สั่ง 7/11/2026) */}
-              <div className={`${FIELD} flex items-center bg-gray-50 text-ink-900 hover:border-gray-200`} aria-readonly="true">
-                {locked.fund ? fundLabelWithHolder(locked.fund) : <span className="text-ink-500">{costCenter ? 'ไม่มีวงเงินให้เบิกประเภทนี้' : 'เลือกศูนย์และแผนกก่อน'}</span>}
-              </div>
-              <span className="mt-1 block text-xs text-ink-500">
-                {locked.via === 'department' && (isOtherCenter ? 'วงเงินของศูนย์และแผนกที่เลือก ระบบล็อกให้ตามแผนกและสาขา' : 'วงเงินของแผนกคุณ ระบบล็อกให้ตามแผนกและสาขา')}
-                {locked.via === 'accounting' && (isOtherCenter ? 'แผนกที่เลือกไม่มีวงเงินสดย่อย ใช้วงเงินของฝ่ายบัญชีสาขาเดียวกัน' : 'แผนกคุณไม่มีวงเงินสดย่อย ใช้วงเงินของฝ่ายบัญชีสาขาเดียวกัน')}
-                {!locked.fund && costCenter && typeCode && (isOtherCenter ? 'ศูนย์ที่เลือกไม่มีวงเงินของแผนกและไม่มีวงเงินบัญชีที่เบิกประเภทนี้ได้ เลือกศูนย์อื่นหรือติดต่อฝ่ายบัญชี' : 'สาขานี้ไม่มีวงเงินของแผนกคุณและไม่มีวงเงินบัญชีที่เบิกประเภทนี้ได้ ติดต่อฝ่ายบัญชี')}
-                {costCenter && typeCode && (<>{' · '}
-                  <button type="button" onClick={() => void unlockOtherFund()} className="font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">เลือกวงเงินอื่น</button>
-                </>)}
-              </span>
-            </div>
           )}
           </div>
         </StepSection>
