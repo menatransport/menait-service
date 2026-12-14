@@ -11,14 +11,14 @@ import { expenseDetailText, submittedDay, type RoundWithClaims } from '@/lib/fin
 
 export const LEDGER_HEADERS = [
   'เลขที่', 'แผนกขอเบิก', 'DD', 'วันที่ขอเบิก', 'วันที่ใช้จริง', 'ผู้ขอเบิก', 'รายการ', 'รหัสแผนก', 'แผนก',
-  'Account Code', 'Description', 'ยอดค่าใช้จ่ายก่อนหัก W/H', 'ยอด W/H', 'รับ', 'จ่ายสุทธิ', 'เหลือ', 'หมายเหตุ/เลขรับสภาพหนี้',
+  'Account Code', 'Description', 'รับ', 'ยอดค่าใช้จ่ายก่อนหัก W/H', 'ยอด W/H', 'จ่ายสุทธิ', 'เหลือ', 'หมายเหตุ/เลขรับสภาพหนี้',
 ] as const;
 
 /** ความกว้างตามไฟล์ตัวอย่าง */
-export const LEDGER_WIDTHS = [18, 14, 14, 11, 20, 22, 60, 9, 22, 11, 16, 15, 12, 13, 13, 13, 22];
+export const LEDGER_WIDTHS = [18, 14, 14, 11, 20, 22, 60, 9, 22, 11, 16, 13, 15, 12, 13, 13, 22];
 
 export type LedgerLine = {
-  formId: string; deptShort: string; ddNo: string; date: string; useDate: string; requester: string; item: string;
+  formId: string; deptShort: string; ddNo: string; date: string; useDate: string; useDay: string | null; requester: string; item: string;
   ccCode: string; ccName: string; gross: number; wht: number; amount: number; note: string;
 };
 
@@ -26,13 +26,19 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const ddmmyy = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); return y && m && d ? `${d}.${m}.${y.slice(2)}` : ''; };
 const dmy = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); return y && m && d ? `${d}/${m}/${y.slice(2)}` : ''; };
 
-/** วันที่ใช้จริง (ผู้ใช้สั่ง 14/12/2026) — ช่วงวันของใบ หลายวันเป็น "01/12/26 ถึง 03/12/26" ใน cell เดียว
+/** วันที่ใช้จริง (ผู้ใช้สั่ง 14/12/2026) — ช่วงวันของใบ หลายวันเป็น "01/12/26 - 03/12/26" ใน cell เดียว
  *  ใช้ period_from/to ก่อน ไม่มีก็คิดจากวันที่ของแต่ละแถว ไม่มีทั้งคู่ใช้วันที่ค่าใช้จ่าย */
-export function useDateText(c: Pick<PettyClaim, 'period_from' | 'period_to' | 'expense_date' | 'items'>): string {
+type UseDateSource = Pick<PettyClaim, 'period_from' | 'period_to' | 'expense_date' | 'items'>;
+
+export function useDateRange(c: UseDateSource): { from: string; to: string } {
   const days = (c.items ?? []).map(i => i.event_date?.slice(0, 10)).filter(Boolean).sort();
   const from = c.period_from ?? days[0] ?? c.expense_date;
-  const to = c.period_to ?? days[days.length - 1] ?? from;
-  return !to || from === to ? dmy(from) : `${dmy(from)} ถึง ${dmy(to)}`;
+  return { from, to: c.period_to ?? days[days.length - 1] ?? from };
+}
+
+export function useDateText(c: UseDateSource): string {
+  const { from, to } = useDateRange(c);
+  return from === to ? dmy(from) : `${dmy(from)} - ${dmy(to)}`;
 }
 
 /** "3B01 ศลบ - จัดส่ง" → ชื่อ "ศลบ - จัดส่ง" */
@@ -58,6 +64,7 @@ export function ledgerLines(claims: readonly PettyClaim[], types: readonly Pick<
         ddNo: c.dd_no ?? '',
         date: c.expense_date,
         useDate: useDateText(c),
+        useDay: (r => (r.from === r.to ? r.from : null))(useDateRange(c)),
         requester: c.created_by_name ?? c.created_by,
         item: [typeName(c.expense_type), detail, c.payee_name ? `จ่ายให้ ${c.payee_name}` : ''].filter(Boolean).join(' · '),
         ccCode: c.cost_center ?? '',
@@ -124,16 +131,16 @@ export async function ledgerXlsxBuffer(rounds: readonly RoundWithClaims[], types
 
     // แถว 6 ยอดยกมา · แถว 7 รับเงินสดย่อย — ระบบไม่รู้ยอด เว้นให้บัญชีกรอกในช่อง รับ
     const first = 6;
-    ws.getRow(first).values = ['', '', '', '', '', round.holder_name ?? '', 'ยอดยกมา', '', '', '', '', null, null, null, null, { formula: `N${first}` }, ''];
-    ws.getRow(first + 1).values = ['', '', '', '', '', round.holder_name ?? '', 'รับเงินสดย่อย', '', '', '', '', null, null, null, null, { formula: `N${first + 1}+P${first}` }, ''];
+    ws.getRow(first).values = ['', '', '', '', '', round.holder_name ?? '', 'ยอดยกมา', '', '', '', '', null, null, null, null, { formula: `L${first}` }, ''];
+    ws.getRow(first + 1).values = ['', '', '', '', '', round.holder_name ?? '', 'รับเงินสดย่อย', '', '', '', '', null, null, null, null, { formula: `L${first + 1}+P${first}` }, ''];
     lines.forEach((l, i) => {
       const r = first + 2 + i;
-      ws.getRow(r).values = [l.formId, l.deptShort, l.ddNo, new Date(`${l.date}T00:00:00`), l.useDate, l.requester, l.item, l.ccCode, l.ccName,
-        '', '', l.gross, l.wht, null, l.amount, { formula: `P${r - 1}+N${r}-O${r}` }, l.note];
+      ws.getRow(r).values = [l.formId, l.deptShort, l.ddNo, new Date(`${l.date}T00:00:00`), l.useDay ? new Date(`${l.useDay}T00:00:00`) : l.useDate, l.requester, l.item, l.ccCode, l.ccName,
+        '', '', null, l.gross, l.wht, l.amount, { formula: `P${r - 1}+L${r}-O${r}` }, l.note];
     });
     const last = first + 1 + lines.length;
     const total = last + 1;
-    ws.getRow(total).values = ['', '', '', '', '', '', 'รวม', '', '', '', '', { formula: `SUM(L${first}:L${last})` }, { formula: `SUM(M${first}:M${last})` }, { formula: `SUM(N${first}:N${last})` }, { formula: `SUM(O${first}:O${last})` }, { formula: `N${total}-O${total}` }, `${lines.length} ใบ`];
+    ws.getRow(total).values = ['', '', '', '', '', '', 'รวม', '', '', '', '', { formula: `SUM(L${first}:L${last})` }, { formula: `SUM(M${first}:M${last})` }, { formula: `SUM(N${first}:N${last})` }, { formula: `SUM(O${first}:O${last})` }, { formula: `L${total}-O${total}` }, `${lines.length} ใบ`];
 
     // สไตล์ตาราง
     for (let r = 1; r <= total; r++) ws.getRow(r).eachCell({ includeEmpty: true }, c => { c.font = FONT; });
@@ -152,7 +159,7 @@ export async function ledgerXlsxBuffer(rounds: readonly RoundWithClaims[], types
         } else {
           cell.alignment = { vertical: 'middle', wrapText: c === 5 || c === 7 || c === 17 };
           if (c >= 12 && c <= 16) cell.numFmt = MONEY;
-          if (c === 4) cell.numFmt = 'dd/mm/yy';
+          if (c === 4 || c === 5) cell.numFmt = 'dd/mm/yy';  // วันที่ใช้จริงวันเดียว = ฟอร์แมตเดียวกับวันที่ขอเบิก
         }
       }
     }

@@ -51,8 +51,8 @@ describe('useDateText', () => {
   const base = { expense_date: '2026-12-05', period_from: null, period_to: null, items: [] };
   test('วันเดียว / หลายวันใน cell เดียว / คิดจากแถว / ไม่มีอะไรใช้วันที่ค่าใช้จ่าย', () => {
     expect(useDateText({ ...base, period_from: '2026-12-01', period_to: '2026-12-01' })).toBe('01/12/26');
-    expect(useDateText({ ...base, period_from: '2026-12-01', period_to: '2026-12-03' })).toBe('01/12/26 ถึง 03/12/26');
-    expect(useDateText({ ...base, items: [{ event_date: '2026-12-04' }, { event_date: '2026-12-02' }] as never })).toBe('02/12/26 ถึง 04/12/26');
+    expect(useDateText({ ...base, period_from: '2026-12-01', period_to: '2026-12-03' })).toBe('01/12/26 - 03/12/26');
+    expect(useDateText({ ...base, items: [{ event_date: '2026-12-04' }, { event_date: '2026-12-02' }] as never })).toBe('02/12/26 - 04/12/26');
     expect(useDateText(base)).toBe('05/12/26');
   });
 });
@@ -67,14 +67,18 @@ describe('ledgerXlsxBuffer', () => {
     expect(ws.getRow(5).getCell(1).value).toBe('เลขที่');
     expect(ws.getCell('B3').value).toBe('LB-B02-2612-B1');
     expect(ws.getCell('A8').value).toBe('LB-B02-2612-001');
-    expect(ws.getCell('L8').value).toBe(100);
-    expect(ws.getCell('M8').value).toBe(0);
+    expect(ws.getCell('L8').value).toBe(null);
+    expect(ws.getCell('M8').value).toBe(100);
+    expect(ws.getCell('N8').value).toBe(0);
+    expect(ws.getRow(5).getCell(12).value).toBe('รับ');
+    expect(ws.getCell('E8').value).toBeInstanceOf(Date);
+    expect(ws.getCell('E8').numFmt).toBe('dd/mm/yy');
     expect(ws.getCell('O8').value).toBe(100);
     expect(ws.getRow(5).getCell(15).value).toBe('จ่ายสุทธิ');
     expect(ws.getRow(5).getCell(4).value).toBe('วันที่ขอเบิก');
     expect(ws.getRow(5).getCell(5).value).toBe('วันที่ใช้จริง');
     expect(ws.getRow(5).getCell(6).value).toBe('ผู้ขอเบิก');
-    expect((ws.getCell('P9').value as { formula: string }).formula).toBe('P8+N9-O9');
+    expect((ws.getCell('P9').value as { formula: string }).formula).toBe('P8+L9-O9');
     expect(ws.getCell('G10').value).toBe('รวม');
     expect((ws.getCell('O10').value as { formula: string }).formula).toBe('SUM(O6:O9)');
     expect(ws.getCell('O14').value).toBe(20000);
