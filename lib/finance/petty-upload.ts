@@ -1,4 +1,4 @@
-import { canCloseBatch, canSeeRound, canUploadRoundSlip } from './petty-access';
+import { canCloseBatch, canSeeRound, canUploadRoundSlip, isFundHolder } from './petty-access';
 import type { PettyStatus } from '@/lib/finance/petty-status';
 
 /** หมวดไฟล์แนบที่ spec ของประเภทการเบิกใช้ได้ — คุมที่นี่เพราะ /api/uploads3 ไม่รู้จัก spec
@@ -61,7 +61,7 @@ export function canUploadPettyFile(opts: {
   if (!OPEN_FOR_FILES.includes(claim.status)) return false;
   if (user.role === 'a') return true;
   if (claim.created_by === user.employee_id) return true;
-  if (!!fund && fund.id === claim.fund_id && fund.holder_employee_id === user.employee_id) return true;
+  if (!!fund && fund.id === claim.fund_id && isFundHolder(user.employee_id, fund)) return true;
   return isPettyUploadHelper(user.employee_id, claim, fund, opts.helpers);
 }
 

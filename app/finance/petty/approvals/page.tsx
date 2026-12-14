@@ -10,6 +10,7 @@ import type { PettyBalance, PettyClaim, PettyExpenseType, PettyFund, PettyRound 
 import { ApiError } from '@/lib/finance/api-error';
 import { matchesRoundSearch, matchesSearch, pageCount, paginate, paidInRange } from '@/lib/finance/petty-list';
 import { fundLabel } from '@/lib/finance/petty-fund-label';
+import { isFundHolder } from '@/lib/finance/petty-access';
 import { filterByType, filterRoundsByType, roundTypeHint } from '@/lib/finance/petty-type-filter';
 import { formatBaht, formatDate } from '@/lib/finance/status';
 import { showAlert, showSuccess } from '../../api';
@@ -95,7 +96,7 @@ function PettyApprovals() {
         // ทุกหน้า ไม่ใช่แค่ 200 ใบแรก — กรองประเภทแล้วตัวเลขในแถบจะได้ครบ และรู้ว่ารอบไหนมีใบประเภทอะไร
         getFunds(), listAllClaims({ view: 'approvals' }), getExpenseTypes(), listRounds('mine'),
       ]);
-      const mine = user?.is_petty_super ? f : f.filter(x => x.holder_employee_id === user?.employee_id);
+      const mine = user?.is_petty_super ? f : f.filter(x => isFundHolder(user?.employee_id, x));
       setFunds(mine); setClaims(page.items); setTypes(t); setRounds(r);
       setFundId(id => id ?? mine[0]?.id ?? null);
     } catch (err) {

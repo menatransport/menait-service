@@ -17,12 +17,33 @@ type U = {
   /** ผู้ดูแลทดสอบ (env PETTY_SUPERUSERS เฉพาะเครื่องทดสอบ) ทำได้เหมือนเจ้าของเงินสดทุกวงเงิน */
   is_petty_super?: boolean | null;
 };
-type F = { id: number; holder_employee_id: string };
+type FundKey = { branch_code?: string | null; division_code?: string | null };
+type F = { id: number; holder_employee_id: string } & FundKey;
 
-/** ผู้อนุมัติคือผู้ถือกองทุนคนเดียว — การเป็นการเงินไม่ทำให้อนุมัติแทนได้ (spec §4.1) */
+/**
+ * ผู้ถือร่วม: ทำได้ทุกอย่างที่เจ้าของเงินสดทำในกองนั้น (เห็นใบ/รอบ อนุมัติจ่าย แนบสลิป ส่งเคลียร์ ดูเลขบัญชี)
+ * วงเงิน ยอดค้าง ระดับผู้อนุมัติเคลียร์ อีเมล ยังผูกกับ holder_employee_id คนเดียว
+ * key = `${branch_code}-${division_code}` · ต้องตรงกับ CO_HOLDERS ใน ncacdb services/finance/petty_logic.py (BE ตัดสินซ้ำอีกชั้น)
+ */
+export const PETTY_CO_HOLDERS: Readonly<Record<string, readonly string[]>> = {
+  '02-A04': ['690662'], // บัญชี สระบุรี — จัดการแทนพี่ปู 600181 (ผู้ใช้สั่ง 14/12/2026)
+};
+
+/** เจ้าของเงินสดของกอง หรือผู้ถือร่วมของกองนั้น */
+export function isFundHolder(
+  employeeId: string | null | undefined,
+  fund: ({ holder_employee_id: string | null } & FundKey) | null | undefined,
+): boolean {
+  if (!employeeId || !fund) return false;
+  if (fund.holder_employee_id === employeeId) return true;
+  if (!fund.branch_code || !fund.division_code) return false;
+  return (PETTY_CO_HOLDERS[`${fund.branch_code}-${fund.division_code}`] ?? []).includes(employeeId);
+}
+
+/** ผู้อนุมัติคือผู้ถือกองทุน (หรือผู้ถือร่วม) — การเป็นการเงินไม่ทำให้อนุมัติแทนได้ (spec §4.1) */
 export function canApprove(user: U | null | undefined, fund: F | null | undefined): boolean {
   if (!user?.employee_id || !fund) return false;
-  return user.is_petty_super === true || user.employee_id === fund.holder_employee_id;
+  return user.is_petty_super === true || isFundHolder(user.employee_id, fund);
 }
 
 /** บัญชี/การเงินเห็นใบตั้งแต่หัวหน้าอนุมัติเคลียร์ส่งถึงบัญชีเป็นต้นไป ไม่ใช่ตั้งแต่เปิดใบ */
@@ -49,7 +70,7 @@ export function canSeeClaim(
   if (!user?.employee_id) return false;
   if (user.role === 'a' || canSeeOrgClaims(user)) return true;
   if (claim.created_by === user.employee_id) return true;
-  if (myFunds.some(f => f.id === claim.fund_id && f.holder_employee_id === user.employee_id)) return true;
+  if (myFunds.some(f => f.id === claim.fund_id && isFundHolder(user.employee_id, f))) return true;
   if (isBackOffice(user)) return FINANCE_VISIBLE.includes(claim.status);
   return false;
 }
@@ -75,11 +96,11 @@ export function canVoucher(user: U | null | undefined): boolean {
 /** ใครเปิดดูรอบส่งเคลียร์ได้ — can_clear มาจาก BE (สายงานรู้ที่ BE เท่านั้น) */
 export function canSeeRound(
   user: U | null | undefined,
-  round: { holder_employee_id: string | null; clear_approved_by: string | null; can_clear?: boolean | null },
+  round: { holder_employee_id: string | null; clear_approved_by: string | null; can_clear?: boolean | null } & FundKey,
 ): boolean {
   if (!user?.employee_id) return false;
   if (user.role === 'a' || isBackOffice(user)) return true;
-  if (round.holder_employee_id === user.employee_id) return true;
+  if (isFundHolder(user.employee_id, round)) return true;
   if (round.clear_approved_by === user.employee_id) return true;
   return round.can_clear === true;
 }
@@ -119,10 +140,10 @@ export function canUploadRoundSlip(user: U | null | undefined, round: { status: 
 }
 
 /** บัญชีรับเงินของเจ้าของเงินสด — เห็นเฉพาะคนที่ต้องโอน (การเงิน แอดมิน) และเจ้าของเอง */
-export function canSeeHolderPayee(user: U | null | undefined, round: { holder_employee_id: string | null }): boolean {
+export function canSeeHolderPayee(user: U | null | undefined, round: { holder_employee_id: string | null } & FundKey): boolean {
   if (!user?.employee_id) return false;
   if (canCloseBatch(user)) return true;
-  return !!round.holder_employee_id && round.holder_employee_id === user.employee_id;
+  return isFundHolder(user.employee_id, round);
 }
 
 type DocField = 'voucher_no' | 'voucher_date' | 'pay_doc_no';

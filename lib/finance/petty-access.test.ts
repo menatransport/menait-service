@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { FORM_ID_PATTERN } from '@/lib/s3';
 import {
   canApprove, canCloseBatch, canReview, canSeeAllClaims, canSeeClaim, canSeeOrgClaims, canSeeHolderPayee, canSeePettyWorklist, canSeeRound,
-  canUploadRoundSlip, canVoucher, editableRoundDocFields, isPettyFormId, isPettyRoundNo, roundDocNumbersAllowed, worklistPerms,
+  canUploadRoundSlip, canVoucher, editableRoundDocFields, isFundHolder, isPettyFormId, isPettyRoundNo, roundDocNumbersAllowed, worklistPerms,
 } from './petty-access';
 
 const fund = { id: 1, branch_code: '03', division_code: 'B02', holder_employee_id: '12345' };
@@ -208,5 +208,23 @@ describe('worklistPerms กับการเงิน 2 สาย (ผู้ใ
   test('ยังโหลดสิทธิ์ไม่เสร็จ/หลังบ้านล่ม ไม่ซ่อน (BE กันเอง)', () => {
     expect(worklistPerms(fin, null).pay).toBe(true);
     expect(worklistPerms(fin, { permissions: [], unavailable: true }).pay).toBe(true);
+  });
+});
+
+describe('ผู้ถือร่วม 02-A04 (690662 = พี่ปู 600181, ผู้ใช้สั่ง 14/12/2026)', () => {
+  const saraburi = { id: 9, branch_code: '02', division_code: 'A04', holder_employee_id: '600181' };
+  const co = { employee_id: '690662' };
+  test('acts as the holder of that fund', () => {
+    expect(isFundHolder('690662', saraburi)).toBe(true);
+    expect(canApprove(co, saraburi)).toBe(true);
+    expect(canSeeClaim(co, { created_by: '55555', fund_id: 9, status: 'PENDING_APPROVAL' }, [saraburi])).toBe(true);
+    const round = { ...saraburi, clear_approved_by: null };
+    expect(canSeeRound(co, round)).toBe(true);
+    expect(canSeeHolderPayee(co, round)).toBe(true);
+  });
+  test('but not of any other fund', () => {
+    expect(isFundHolder('690662', fund)).toBe(false);
+    expect(canApprove(co, fund)).toBe(false);
+    expect(isFundHolder('690662', { holder_employee_id: '600181' })).toBe(false); // ไม่รู้กอง = ไม่ใช่
   });
 });
