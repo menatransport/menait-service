@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { PettySpec } from '@/app/finance/types-petty';
-import { addsByTruck } from './petty-spec';
+import { addsByTruck, dropInapplicable, fieldApplies } from './petty-spec';
 import {
   blankHeader, blankItem, claimPayload, dupCheckParams, HOLDER_ATTACHMENTS, headerFields, isHolderAttachment, isItemBased, itemFields, itemsFrom,
   missingAtCreate, printUnit, requiredAtCreate, requiredAttachments, singleItemFrom,
@@ -229,5 +229,26 @@ describe('addsByTruck — ปุ่มเพิ่มหลายคัน เ�
   test('no truck field or no spec → plain rows', () => {
     expect(addsByTruck({ item_fields: [{ key: 'rate', type: 'number', label: 'ราคา' }] })).toBe(false);
     expect(addsByTruck(null)).toBe(false);
+  });
+});
+
+describe('fieldApplies — ประเภทรถ เฉพาะผู้ใช้ที่ไม่ใช่พนักงาน (14/12/2026)', () => {
+  const truckClass = { key: 'truck_class', label: 'ประเภทรถ', type: 'select', required: true,
+    when: { key: 'driver_role', not_in: ['', 'พนักงาน'] } };
+  const spec: PettySpec = { item_based: true, item_fields: [truckClass] };
+
+  test('พจส. ใช้ช่องนี้ · พนักงาน/ยังไม่เลือก ไม่ใช้', () => {
+    expect(fieldApplies(truckClass, { driver_role: 'พจส.' })).toBe(true);
+    expect(fieldApplies(truckClass, { driver_role: 'พนักงาน' })).toBe(false);
+    expect(fieldApplies(truckClass, {})).toBe(false);
+  });
+
+  test('ช่องที่ไม่ตั้ง when ใช้เสมอ', () => {
+    expect(fieldApplies({ key: 'rate', label: 'เงิน', type: 'money' }, {})).toBe(true);
+  });
+
+  test('เปลี่ยนเป็นพนักงานทีหลัง ค่าประเภทรถค้างถูกล้างก่อนส่ง', () => {
+    expect(dropInapplicable(spec, { driver_role: 'พนักงาน', truck_class: 'Trailer' })).toEqual({ driver_role: 'พนักงาน' });
+    expect(dropInapplicable(spec, { driver_role: 'พจส.', truck_class: 'Trailer' })).toEqual({ driver_role: 'พจส.', truck_class: 'Trailer' });
   });
 });

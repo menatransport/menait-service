@@ -4,7 +4,7 @@ import { Fragment, useRef } from 'react';
 import { ListPlus, Plus, Trash2, Truck } from 'lucide-react';
 import type { PettySpec } from '@/app/finance/types-petty';
 import { claimTotal, rowTotal, type PettyItemDraft } from '@/lib/finance/petty-items';
-import { addsByTruck, itemFields, itemTruckField, nextItem } from '@/lib/finance/petty-spec';
+import { addsByTruck, fieldApplies, itemFields, itemTruckField, nextItem } from '@/lib/finance/petty-spec';
 import { fleetAt } from '@/app/finance/petty-api';
 import { applyDriver, applyFleet } from '@/lib/finance/petty-driver-fill';
 import { hasTrailer, splitPlate, withTail } from '@/lib/finance/petty-truck-plate';
@@ -267,6 +267,8 @@ export function ItemGrid({ spec, rows, onChange, onAddMany, dups = [], readOnly 
                   {truckField && !truckInline && truckEditor(row, index, trailer)}
                   {ordered.map(f => {
                     if (f.key === 'truck') return truckEditor(row, index, trailer);
+                    // ประเภทรถ มีเฉพาะผู้ใช้ที่ไม่ใช่พนักงาน (spec when · 14/12/2026)
+                    if (!fieldApplies(f, row)) return null;
                     const numeric = f.type === 'money' || f.type === 'number';
                     return (
                       <label key={f.key} className={`block min-w-0 ${isWide(f) ? 'col-span-2' : numeric ? 'col-span-1' : 'col-span-2 sm:col-span-1'}`}>

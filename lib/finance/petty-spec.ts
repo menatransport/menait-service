@@ -14,6 +14,19 @@ export function itemFields(spec: PettySpec | null | undefined): PettySpecField[]
   return spec?.item_fields ?? [];
 }
 
+/** ช่องนี้ใช้กับแถวนี้ไหม — spec `when` (ประเภทรถ มีเฉพาะผู้ใช้ที่ไม่ใช่พนักงาน 14/12/2026) · ไม่ตั้ง = ใช้เสมอ */
+export function fieldApplies(field: PettySpecField, row: Record<string, unknown>): boolean {
+  if (!field.when) return true;
+  return !field.when.not_in.includes(String(row[field.when.key] ?? '').trim());
+}
+
+/** ช่องที่ไม่ใช้กับแถว (เปลี่ยนเป็นพนักงานทีหลัง) ล้างค่าทิ้งก่อนส่ง ไม่ให้ค่าค้างลงใบ */
+export function dropInapplicable(spec: PettySpec | null | undefined, row: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...row };
+  for (const field of itemFields(spec)) if (!fieldApplies(field, row)) delete out[field.key];
+  return out;
+}
+
 /**
  * ประเภทที่แถวรายการผูกกับรถ (ช่องรถบังคับ เช่น ค่าชั่ง ยาง ซ่อม) → ปุ่ม "เพิ่มหลายคัน" วางรหัสรถรวดเดียว
  * ช่องรถไม่บังคับ (ค่าใช้จ่ายทั่วไป "รถ (ถ้ามี)") หรือไม่มีช่องรถ → "เพิ่มหลายรายการ" แถวธรรมดา (ผู้ใช้สั่ง 25/11/2026)
@@ -29,7 +42,7 @@ export function itemTruckField(spec: PettySpec | null | undefined): PettySpecFie
 
 /** ช่องที่แถวใหม่ยกมาจากแถวก่อน — ค่าทางด่วน/ค่าเดินทาง วิ่งหลายด่าน/หลายเที่ยวมักวันเดียว รถคันเดียว คนเดิม (Bew 8/12/2026)
  *  เฉพาะประเภทที่แถวมีเส้นทาง (route_from) · ประเภทอื่นเพิ่มแถวเปล่าเหมือนเดิม */
-const CARRY_KEYS = ['event_date', 'truck_code', 'truck_plate', 'truck_type', 'fleet', 'driver_role', 'driver_name', 'driver_code', 'service', 'dept'];
+const CARRY_KEYS = ['event_date', 'truck_code', 'truck_plate', 'truck_type', 'truck_class', 'fleet', 'driver_role', 'driver_name', 'driver_code', 'service', 'dept'];
 export function nextItem(spec: PettySpec | null | undefined, prev?: Record<string, unknown>): PettyItemDraft & Record<string, unknown> {
   const row = blankItem(spec);
   if (!prev || !itemFields(spec).some(f => f.key === 'route_from')) return row;

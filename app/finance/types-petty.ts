@@ -5,6 +5,10 @@ export type PettySpecField = {
   default?: string;
   /** ช่องรถในแถว: แสดงตามลำดับใน spec (ค่าทางด่วน/ค่าเดินทาง) และแสดงแม้ไม่บังคับ — ไม่ตั้ง = รถขึ้นก่อน / ไม่บังคับถูกซ่อน */
   show?: boolean;
+  /** ช่องในแถวที่มีเฉพาะบางกรณี: ซ่อน/ไม่บังคับเมื่อค่าช่อง `key` อยู่ใน `not_in` (ประเภทรถ เมื่อผู้ใช้ไม่ใช่พนักงาน 14/12/2026) */
+  when?: { key: string; not_in: string[] };
+  /** บังคับเฉพาะตอนเปิด/แก้ใบ ด่านอนุมัติไม่ตีใบที่เปิดก่อนเพิ่มช่องนี้ */
+  new_claims_only?: boolean;
 };
 export type PettySpecAttachment = { key: string; label: string; required?: boolean; max?: number; note?: string };
 export type PettySpec = {

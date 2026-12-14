@@ -11,7 +11,7 @@ import { claimTotal, periodOf, type PettyItemDraft } from '@/lib/finance/petty-i
 import { PETTY_CLAIM_CAP, claimCapProblem, routeHint, singleDriverRoleProblem } from '@/lib/finance/petty-rules';
 import { expenseCodeLabel } from '@/lib/finance/petty-expense-code';
 import {
-  addsByTruck, blankHeader, claimPayload, dupCheckParams, headerFields, isHolderAttachment, isItemBased, itemsFrom, missingAtCreate,
+  addsByTruck, blankHeader, claimPayload, dropInapplicable, dupCheckParams, fieldApplies, headerFields, isHolderAttachment, isItemBased, itemsFrom, missingAtCreate,
 } from '@/lib/finance/petty-spec';
 import { payeeAccountType, payeeBankProblem, payeeBankText } from '@/lib/finance/petty-payee';
 import { fundLabelWithHolder } from '@/lib/finance/petty-fund-label';
@@ -333,7 +333,7 @@ function PettyClaimForm() {
             if (f.required && !String(row.truck_code ?? '').trim()) return `แถวที่ ${i + 1} ยังไม่ระบุรถ`;
             continue;
           }
-          if (f.required && String(row[f.key] ?? '').trim() === '') {
+          if (f.required && fieldApplies(f, row) && String(row[f.key] ?? '').trim() === '') {
             return `แถวที่ ${i + 1} ยังไม่กรอก ${f.label}`;
           }
         }
@@ -394,7 +394,7 @@ function PettyClaimForm() {
     if (!type) return;
     setSaving(true);
     try {
-      const items = itemBased ? rows : itemsFrom(header);
+      const items = itemBased ? rows.map(r => dropInapplicable(spec, r) as typeof r) : itemsFrom(header);
       const body = claimPayload({
         fund_id: Number(fundId),
         expense_type: type.code,
@@ -492,7 +492,7 @@ function PettyClaimForm() {
   const filled = (f: { key: string; type?: string; required?: boolean }) =>
     !f.required || (f.type === 'truck' ? !!String(header.truck_code ?? '').trim() : String(header[f.key] ?? '').trim() !== '');
   const rowsDone = rows.length > 0 && rows.every(row => (spec.item_fields ?? []).every(f =>
-    !f.required || (f.key === 'truck' ? !!String(row.truck_code ?? '').trim() : String(row[f.key] ?? '').trim() !== '')));
+    !f.required || !fieldApplies(f, row) || (f.key === 'truck' ? !!String(row.truck_code ?? '').trim() : String(row[f.key] ?? '').trim() !== '')));
   const payeeDone = !!payeeName && !payeeBankProblem(spec, header, attachedCounts[PAYEE_QR_FOLDER] ?? 0);
   // ค่าชั่งปน พจส./พจร. — เตือนที่ส่วนรายการทันที ไม่ต้องรอกรอกช่องอื่นครบ (16/11/2026)
   const roleMix = itemBased ? singleDriverRoleProblem(type?.code ?? '', rows) : null;
