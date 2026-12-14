@@ -8,8 +8,14 @@ import {
 import { claimCostCenterLine } from '@/lib/finance/petty-cost-centers';
 import { claimExpenseCode, expenseCodeLabel } from '@/lib/finance/petty-expense-code';
 import { fundPlaceWithHolder } from '@/lib/finance/petty-fund-label';
-import { payeeBankText, type PayeeBank } from '@/lib/finance/petty-payee';
+import { formatThaiId, payeeBankText, PAYEE_ID_CARD_KEY, type PayeeBank } from '@/lib/finance/petty-payee';
 import { documentControlFooter, esc, money, printedNow, wrapDocument, wrapSegments, type ESign } from '@/lib/finance/printShared';
+
+/** เลขบัตรประชาชนผู้รับเงิน (ค่าซ่อมฉุกเฉินจ่ายบุคคล 14/12/2026) · ไม่มี = ไม่พิมพ์บรรทัดนี้ */
+function payeeIdField(claim: { detail?: unknown }): string {
+  const raw = (claim.detail as Record<string, unknown> | null | undefined)?.[PAYEE_ID_CARD_KEY];
+  return raw ? field('เลขบัตรประชาชนผู้รับเงิน', formatThaiId(String(raw))) : '';
+}
 
 export const COMPANY = 'บริษัท มีนาทรานสปอร์ต จำกัด (มหาชน)';
 
@@ -156,7 +162,7 @@ ${docHead({ title: 'ใบสำคัญจ่ายเงินสดย่อ
 <p class="t2" style="margin-top:4px">${esc(COMPANY)}</p>
 
 ${sec(1, 'ข้อมูลการจ่าย', 'Payment')}
-<div class="grid">${field('จ่ายให้', payeeLine(claim))}${field('วงเงินสดย่อย', fundPlaceWithHolder(fund))}
+<div class="grid">${field('จ่ายให้', payeeLine(claim))}${payeeIdField(claim)}${field('วงเงินสดย่อย', fundPlaceWithHolder(fund))}
 ${field('รหัสค่าใช้จ่ายของผู้เบิก (บัญชี)', claimCostCenterLine(claim, fund))}${field('ประเภทการเบิก', typeName)}
 ${field('รหัสใบสำคัญจ่าย', expenseCodeLabel(claimExpenseCode(claim)))}${field('เลขที่ใบรับสินค้า (DD)', claim.dd_no)}
 ${claim.items.some(i => i.truck_code || i.truck_plate) ? field('ฟลีท', claimFleets(claim) || '-') : ''}</div>
@@ -215,7 +221,7 @@ ${sec(1, 'รายละเอียดรายจ่าย', 'Expenses')}
 <table class="items"><thead><tr><th class="c" style="width:24mm">วัน เดือน ปี</th><th>รายละเอียดรายจ่าย</th>
 <th class="a" style="width:26mm">จำนวนเงิน</th><th style="width:40mm">หมายเหตุ</th></tr></thead>
 <tbody>${rows.join('')}</tbody></table>
-<div class="sum"><div class="dates">${field('ข้าพเจ้า', claim.payee_name)}${field('ตำแหน่ง', opts.payeePosition)}</div>
+<div class="sum"><div class="dates">${field('ข้าพเจ้า', claim.payee_name)}${payeeIdField(claim)}${field('ตำแหน่ง', opts.payeePosition)}</div>
 ${totalBox('รวมทั้งสิ้น', money(total), bahtText(total))}</div>
 
 ${sec(2, 'คำรับรอง', 'Declaration')}
@@ -407,7 +413,7 @@ ${docHead({ title: `ใบสรุปรายการ ${typeName}`, english: 
     meta: [['เลขที่', claim.form_id], ['วันที่', voucherDate(claim)], ['วันที่ขอเบิก', requestedDate(claim)]] })}
 
 ${sec(1, 'ข้อมูลใบเบิก', 'Claim')}
-<div class="grid">${field('จ่ายให้', claim.payee_name)}${field('วงเงินสดย่อย', fundPlaceWithHolder(fund))}
+<div class="grid">${field('จ่ายให้', claim.payee_name)}${payeeIdField(claim)}${field('วงเงินสดย่อย', fundPlaceWithHolder(fund))}
 ${field('รหัสค่าใช้จ่ายของผู้เบิก (บัญชี)', claimCostCenterLine(claim, fund))}${field('ประเภทการเบิก', typeName)}
 ${field('เลขที่ใบรับสินค้า (DD)', claim.dd_no)}</div>
 

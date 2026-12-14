@@ -43,7 +43,7 @@ export const updateClaim = (formId: string, body: Record<string, unknown>) =>
 
 /** flow v2: อนุมัติ = จ่าย (ส่งวันที่จ่ายมาด้วย) · dd / debt-doc = เจ้าของเงินสดใส่เลข DD / เลขรับสภาพหนี้ หลังจ่าย ก่อนรวมรอบ
  *  head-approve = หัวหน้าของผู้ขอเบิกอนุมัติก่อนโอน (flow v3) · ตีกลับขั้นหัวหน้าใช้ return เหมือนกัน */
-export type PettyAction = 'approve' | 'return' | 'review' | 'dd' | 'debt-doc' | 'head-approve' | 'cancel';
+export type PettyAction = 'approve' | 'return' | 'review' | 'dd' | 'debt-doc' | 'head-approve' | 'cancel' | 'wht';
 
 export const postAction = (formId: string, action: PettyAction, body: Record<string, unknown> = {}) =>
   fetchJson<PettyClaim>(`/api/finance/petty/claims/${encodeURIComponent(formId)}/${action}`,
@@ -98,6 +98,10 @@ export const editRoundDocNumbers = (id: number, body: Partial<Record<RoundDocFie
 /** บัญชีตรวจทีละใบ: ผ่าน หรือส่งกลับแก้ไข (ต้องมีเหตุผล) */
 export const reviewClaim = (formId: string, pass: boolean, remark?: string) =>
   postAction(formId, 'review', { action: pass ? 'PASS' : 'SEND_BACK', ...(remark ? { remark } : {}) });
+
+/** บัญชีใส่/แก้หัก ณ ที่จ่ายตอนตรวจใบ (14/12/2026) · wht_amount 0 = ไม่หัก */
+export const setClaimWht = (formId: string, body: { wht_amount: number; wht_base?: number | null; wht_rate?: number | null }) =>
+  postAction(formId, 'wht', body);
 
 /**
  * เลขนี้ซ้ำกับรอบอื่นไหม (แบบ duplicateDocNoWarning ของ Advance) — คืนข้อความเตือนใส่ใน confirmReview ป๊อปอัปเดียว

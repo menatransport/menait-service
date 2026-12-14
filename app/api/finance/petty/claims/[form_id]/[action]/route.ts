@@ -7,7 +7,8 @@ import { beUrl, proxy, requireUser } from '@/lib/finance/server';
 // head-approve = หัวหน้าของผู้ขอเบิกอนุมัติก่อนโอน (flow v3) — BE ตรวจสายงานจาก employee_id เอง
 // cancel = ผู้เปิดใบยกเลิกใบที่ถูกตีกลับ (4/12/2026) — BE ตรวจว่าเป็นผู้เปิดและสถานะตีกลับจาก employee_id
 //          ผู้ดูแลทั้งองค์กรยกเลิกใบที่ยังไม่จ่ายของใครก็ได้ (9/12/2026) — BE ตรวจรหัสเอง
-const ACTIONS = new Set(['approve', 'return', 'review', 'dd', 'debt-doc', 'head-approve', 'cancel']);
+// wht = บัญชีใส่/แก้หัก ณ ที่จ่ายตอนตรวจใบ (14/12/2026) — BE ตรวจฝ่ายบัญชี/การเงินซ้ำ
+const ACTIONS = new Set(['approve', 'return', 'review', 'dd', 'debt-doc', 'head-approve', 'cancel', 'wht']);
 
 export async function POST(
   req: NextRequest,
@@ -20,7 +21,7 @@ export async function POST(
     return NextResponse.json({ error: 'หมายเลขเอกสารไม่ถูกต้อง' }, { status: 400 });
   }
   if (!ACTIONS.has(action)) return NextResponse.json({ error: 'คำสั่งไม่ถูกต้อง' }, { status: 400 });
-  if (action === 'review' && !canReview(guard.user)) {
+  if ((action === 'review' || action === 'wht') && !canReview(guard.user)) {
     return NextResponse.json({ error: 'เฉพาะฝ่ายบัญชีเท่านั้น' }, { status: 403 });
   }
   const body = await req.json().catch(() => ({}));

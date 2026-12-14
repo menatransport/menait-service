@@ -20,6 +20,18 @@ export function fieldApplies(field: PettySpecField, row: Record<string, unknown>
   return !field.when.not_in.includes(String(row[field.when.key] ?? '').trim());
 }
 
+/** ช่องหัวใบที่ใช้กับใบนี้ตอนนี้ — `when` ของหัวใบดูค่าช่องอื่นในหัวใบ (เลขบัตรผู้รับเงิน เมื่อผู้รับเงินเป็นบุคคล 14/12/2026) */
+export function headerFieldsFor(spec: PettySpec | null | undefined, header: Record<string, unknown>): PettySpecField[] {
+  return headerFields(spec).filter(f => fieldApplies(f, header));
+}
+
+/** ค่าหัวใบของช่องที่ไม่ใช้แล้ว (เปลี่ยนผู้รับเงินเป็นนิติบุคคลทีหลัง) ล้างทิ้งก่อนส่ง */
+export function dropInapplicableHeader(spec: PettySpec | null | undefined, header: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...header };
+  for (const field of headerFields(spec)) if (!fieldApplies(field, header)) delete out[field.key];
+  return out;
+}
+
 /** ช่องที่ไม่ใช้กับแถว (เปลี่ยนเป็นพนักงานทีหลัง) ล้างค่าทิ้งก่อนส่ง ไม่ให้ค่าค้างลงใบ */
 export function dropInapplicable(spec: PettySpec | null | undefined, row: Record<string, unknown>): Record<string, unknown> {
   const out = { ...row };

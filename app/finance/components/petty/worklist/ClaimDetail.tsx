@@ -11,7 +11,7 @@ import { claimCostCenterLine } from '@/lib/finance/petty-cost-centers';
 import { canApprove, canReview } from '@/lib/finance/petty-access';
 import { needsDebtDoc } from '@/lib/finance/petty-debt';
 import { fundLabelWithHolder } from '@/lib/finance/petty-fund-label';
-import { payeeAccountCopyText, payeeBankText } from '@/lib/finance/petty-payee';
+import { formatThaiId, payeeAccountCopyText, payeeBankText, PAYEE_ID_CARD_KEY } from '@/lib/finance/petty-payee';
 import { CopyTextButton } from '../../CopyTextButton';
 import { isItemBased } from '@/lib/finance/petty-spec';
 import { claimItemRows } from '@/lib/finance/petty-item-extra';
@@ -213,6 +213,9 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
               {payeeAccountNo && <span className="ml-1.5 inline-block align-middle"><CopyTextButton text={payeeAccountNo} label="คัดลอกเลขบัญชี" /></span>}
             </span>
           )} />
+          {!!claim.detail?.[PAYEE_ID_CARD_KEY] && (
+            <Field label="เลขบัตรประชาชนผู้รับเงิน" value={formatThaiId(String(claim.detail[PAYEE_ID_CARD_KEY]))} />
+          )}
           <Field label="ยอดเงิน" value={`${formatBaht(claim.amount)} บาท`} />
           <Field label="ยอดที่ต้องโอนจริง" value={(
             <span title={calc.note}>{formatBaht(calc.transfer)} บาท{calc.kind !== 'none' && (

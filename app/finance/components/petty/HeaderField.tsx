@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import type { PettySpecField } from '@/app/finance/types-petty';
 import { BANKS } from '@/lib/finance/bank';
-import { payeeAccountHint, payeeAccountType, type PayeeAccountType } from '@/lib/finance/petty-payee';
+import { payeeAccountHint, payeeAccountType, thaiIdError, type PayeeAccountType } from '@/lib/finance/petty-payee';
 import { fleetAt } from '@/app/finance/petty-api';
 import { applyDriver, applyFleet } from '@/lib/finance/petty-driver-fill';
 import { DriverPicker } from './DriverPicker';
@@ -153,6 +153,20 @@ export function HeaderField({ field, value, form, onChange }: {
           </label>}
         </div>
       </div>
+    );
+  }
+
+  // เลขบัตรประชาชนผู้รับเงิน (ค่าซ่อมฉุกเฉิน 14/12/2026) — ขอสำเนาบัตรหน้างานไม่ได้ จึงบังคับกรอกเลขแทน
+  if (field.type === 'id_card') {
+    const problem = thaiIdError(String(value ?? ''));
+    return (
+      <label className="block">
+        <span className={LABEL}>{label}</span>
+        <input value={String(value ?? '')} className={`${FIELD} tabular-nums ${problem ? '!border-rose-400' : ''}`}
+          placeholder="13 หลัก" inputMode="numeric" autoComplete="off" maxLength={17} aria-invalid={Boolean(problem)}
+          onChange={e => onChange({ [field.key]: e.target.value.replace(/[^0-9-\s]/g, '') })} />
+        {problem && <span className="mt-1 block text-xs text-rose-700">{problem}</span>}
+      </label>
     );
   }
 

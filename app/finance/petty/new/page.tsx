@@ -11,9 +11,9 @@ import { claimTotal, periodOf, type PettyItemDraft } from '@/lib/finance/petty-i
 import { PETTY_CLAIM_CAP, claimCapProblem, routeHint, singleDriverRoleProblem } from '@/lib/finance/petty-rules';
 import { expenseCodeLabel } from '@/lib/finance/petty-expense-code';
 import {
-  addsByTruck, blankHeader, claimPayload, dropInapplicable, dupCheckParams, fieldApplies, headerFields, isHolderAttachment, isItemBased, itemsFrom, missingAtCreate,
+  addsByTruck, blankHeader, claimPayload, dropInapplicable, dropInapplicableHeader, dupCheckParams, fieldApplies, headerFieldsFor, isHolderAttachment, isItemBased, itemsFrom, missingAtCreate,
 } from '@/lib/finance/petty-spec';
-import { payeeAccountType, payeeBankProblem, payeeBankText } from '@/lib/finance/petty-payee';
+import { payeeAccountType, payeeBankProblem, payeeBankText, thaiIdError } from '@/lib/finance/petty-payee';
 import { fundLabelWithHolder } from '@/lib/finance/petty-fund-label';
 import { fundsForExpenseType } from '@/lib/finance/petty-account-code';
 import { bangkokToday } from '@/lib/finance/petty-doc';
@@ -290,12 +290,16 @@ function PettyClaimForm() {
   const requiredMissing = (() => {
     if (!type || !fundId) return 'เลือกประเภทการเบิกและวงเงินสดย่อยก่อน';
     if (!costCenter) return 'ยังไม่เลือกศูนย์และแผนก';
-    for (const f of headerFields(spec)) {
+    for (const f of headerFieldsFor(spec, header)) {
       if (f.auto) continue;
       const filled = f.type === 'truck'
         ? String(header.truck_code ?? '').trim() !== ''
         : String(header[f.key] ?? '').trim() !== '';
       if (f.required && !filled) return `ยังไม่กรอก ${f.label}`;
+      if (f.type === 'id_card') {
+        const idProblem = thaiIdError(String(header[f.key] ?? ''));
+        if (idProblem) return idProblem;
+      }
       if (f.key === 'payee_name') {
         const problem = payeeBankProblem(spec, header, attachedCounts[PAYEE_QR_FOLDER] ?? 0);
         if (problem) return problem;
@@ -387,8 +391,8 @@ function PettyClaimForm() {
         wht_applicable: whtAmount > 0,
         // เก็บค่าที่กรอกไว้ให้เปิดแก้แล้วคืนได้ · ไม่หัก = ไม่ใส่สองช่องนี้
         detail: whtAmount > 0 && whtRate && Number(whtBase) > 0
-          ? { ...header, wht_base: Number(whtBase), wht_rate: whtRate }
-          : Object.fromEntries(Object.entries(header).filter(([k]) => k !== 'wht_base' && k !== 'wht_rate')),
+          ? { ...dropInapplicableHeader(spec, header), wht_base: Number(whtBase), wht_rate: whtRate }
+          : Object.fromEntries(Object.entries(dropInapplicableHeader(spec, header)).filter(([k]) => k !== 'wht_base' && k !== 'wht_rate')),
       }, items);
 
       const claim = editId ? await updateClaim(editId, body) : await createClaim(body);
@@ -437,7 +441,7 @@ function PettyClaimForm() {
     );
   }
 
-  const visibleHeader = headerFields(spec).filter(f => !f.auto);
+  const visibleHeader = headerFieldsFor(spec, header).filter(f => !f.auto);
   const needsDd = total >= 500 && !ddNo.trim();
   const hasFiles = (spec.attachments ?? []).length > 0;
   // หมวดที่บังคับเฉพาะบางกรณี (เช่น สำเนาบัตรเมื่อโอนเข้าบุคคล) — บอกเงื่อนไขบนช่องแนบเลย

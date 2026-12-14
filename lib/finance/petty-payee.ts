@@ -90,3 +90,21 @@ export function payeeAccountHint(header: Record<string, unknown>): string | null
   if (!bank) return 'เลือกธนาคารก่อน จะได้ตรวจจำนวนหลักให้ถูก';
   return accountNoError(bank, no);
 }
+
+/** ช่องเลขบัตรประชาชนผู้รับเงิน (ค่าซ่อมฉุกเฉิน 14/12/2026 แทนการบังคับแนบสำเนาบัตร) */
+export const PAYEE_ID_CARD_KEY = 'payee_id_card';
+
+/** เลขบัตรประชาชน 13 หลัก ตรวจหลักสุดท้ายตามสูตรกรมการปกครอง · ว่าง = null (ช่องว่างให้ด่านบังคับกรอกจัดการ) */
+export function thaiIdError(raw: string | null | undefined): string | null {
+  const n = String(raw ?? '').replace(/[\s-]/g, '');
+  if (!n) return null;
+  if (!/^[0-9]{13}$/.test(n)) return 'เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก';
+  const sum = [...n.slice(0, 12)].reduce((acc, d, i) => acc + Number(d) * (13 - i), 0);
+  return (11 - (sum % 11)) % 10 === Number(n[12]) ? null : 'เลขบัตรประชาชนไม่ถูกต้อง ตรวจเลขอีกครั้ง';
+}
+
+/** 1234567890123 → 1-2345-67890-12-3 (แสดงบนจอ/ใบพิมพ์) */
+export function formatThaiId(raw: string | null | undefined): string {
+  const n = String(raw ?? '').replace(/[\s-]/g, '');
+  return /^[0-9]{13}$/.test(n) ? `${n.slice(0, 1)}-${n.slice(1, 5)}-${n.slice(5, 10)}-${n.slice(10, 12)}-${n.slice(12)}` : n;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { PettySpec } from '@/app/finance/types-petty';
-import { addsByTruck, dropInapplicable, fieldApplies } from './petty-spec';
+import { addsByTruck, dropInapplicable, dropInapplicableHeader, fieldApplies, headerFieldsFor } from './petty-spec';
 import {
   blankHeader, blankItem, claimPayload, dupCheckParams, HOLDER_ATTACHMENTS, headerFields, isHolderAttachment, isItemBased, itemFields, itemsFrom,
   missingAtCreate, printUnit, requiredAtCreate, requiredAttachments, singleItemFrom,
@@ -250,5 +250,22 @@ describe('fieldApplies — ประเภทรถ เฉพาะผู้ใ�
   test('เปลี่ยนเป็นพนักงานทีหลัง ค่าประเภทรถค้างถูกล้างก่อนส่ง', () => {
     expect(dropInapplicable(spec, { driver_role: 'พนักงาน', truck_class: 'Trailer' })).toEqual({ driver_role: 'พนักงาน' });
     expect(dropInapplicable(spec, { driver_role: 'พจส.', truck_class: 'Trailer' })).toEqual({ driver_role: 'พจส.', truck_class: 'Trailer' });
+  });
+});
+
+describe('headerFieldsFor (เลขบัตรผู้รับเงิน มีเฉพาะผู้รับเงินบุคคล 14/12/2026)', () => {
+  const repair = { header_fields: [
+    { key: 'payee_type', label: 'ผู้รับเงิน', type: 'select', required: true },
+    { key: 'payee_id_card', label: 'เลขบัตรประชาชนผู้รับเงิน', type: 'id_card', required: true,
+      when: { key: 'payee_type', not_in: ['', 'นิติบุคคล'] } },
+  ] };
+  test('hidden until an individual payee is chosen', () => {
+    expect(headerFieldsFor(repair, {}).map(f => f.key)).toEqual(['payee_type']);
+    expect(headerFieldsFor(repair, { payee_type: 'นิติบุคคล' }).map(f => f.key)).toEqual(['payee_type']);
+    expect(headerFieldsFor(repair, { payee_type: 'บุคคล/ร้านเงินสด' }).map(f => f.key)).toEqual(['payee_type', 'payee_id_card']);
+  });
+  test('a stale id is dropped once the payee becomes a company', () => {
+    expect(dropInapplicableHeader(repair, { payee_type: 'นิติบุคคล', payee_id_card: '1101700203450' }))
+      .toEqual({ payee_type: 'นิติบุคคล' });
   });
 });

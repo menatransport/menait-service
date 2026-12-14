@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { payeeAccountCopyText, payeeAccountHint, payeeBankProblem, payeeBankRequired, payeeBankText } from './petty-payee';
+import { formatThaiId, payeeAccountCopyText, payeeAccountHint, payeeBankProblem, payeeBankRequired, payeeBankText, thaiIdError } from './petty-payee';
 
 const weigh = { header_fields: [{ key: 'payee_name', label: 'จ่ายให้', type: 'employee', required: true }] };
 const tire = { header_fields: [
@@ -97,4 +97,17 @@ describe('payeeAccountCopyText — เลขบัญชีตัวเลขล
   test('ใบชำระหนี้ ไม่มีเลขให้คัดลอก', () =>
     expect(payeeAccountCopyText({ payee_account_type: 'bill' } as never)).toBe(''));
   test('ไม่มีเลข = ว่าง', () => expect(payeeAccountCopyText(null)).toBe(''));
+});
+
+describe('thaiIdError (เลขบัตรผู้รับเงิน ค่าซ่อมฉุกเฉิน 14/12/2026)', () => {
+  test('empty is left to the required check', () => expect(thaiIdError('')).toBeNull());
+  test('a valid id passes with or without dashes', () => {
+    expect(thaiIdError('1101700203450')).toBeNull();
+    expect(thaiIdError('1-1017-00203-45-0')).toBeNull();
+  });
+  test('wrong length or wrong check digit is refused', () => {
+    expect(thaiIdError('110170020345')).toMatch(/13 หลัก/);
+    expect(thaiIdError('1101700203451')).toMatch(/ไม่ถูกต้อง/);
+  });
+  test('formats 13 digits for screens and prints', () => expect(formatThaiId('1101700203450')).toBe('1-1017-00203-45-0'));
 });
