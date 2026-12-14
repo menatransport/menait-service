@@ -22,6 +22,7 @@ import {
   lockedFundFor,
 } from '@/lib/finance/petty-cost-centers';
 import { requiredDocs } from '@/lib/finance/petty-preset';
+import { usesDd } from '../../components/petty/approvals/model';
 import { formatDate } from '@/lib/finance/status';
 import { showAlert, showSuccess } from '../../api';
 import { checkDuplicate, createClaim, getClaim, getExpenseTypes, updateClaim, getFunds, payeeMonth, previewRoute, uploadPettyFiles, type RoutePreview } from '../../petty-api';
@@ -383,7 +384,7 @@ function PettyClaimForm() {
         driver_employee_id: (header.driver_employee_id as string) ?? null,
         driver_name: (header.driver as string) ?? null,
         receipt_no: (header.receipt_no as string) ?? null,
-        dd_no: ddNo.trim() || null,
+        dd_no: (usesDd(spec) && ddNo.trim()) || null,
         cost_center: costCenter,
         fund_override: isOtherFund,
         expense_code: expenseCode || null,
@@ -442,7 +443,10 @@ function PettyClaimForm() {
   }
 
   const visibleHeader = headerFieldsFor(spec, header).filter(f => !f.auto);
-  const needsDd = total >= 500 && !ddNo.trim();
+  // DD ตาม spec ของประเภท — ค่าทางด่วน/ค่าเดินทางไม่มี DD (ช่องซ่อน) · บังคับเมื่อมีกติกา dd_no และยอดถึง 500
+  const hasDd = usesDd(spec);
+  const ddRule = (spec.rules ?? []).some(r => r.require_field === 'dd_no');
+  const needsDd = ddRule && total >= 500 && !ddNo.trim();
   const hasFiles = (spec.attachments ?? []).length > 0;
   // หมวดที่บังคับเฉพาะบางกรณี (เช่น สำเนาบัตรเมื่อโอนเข้าบุคคล) — บอกเงื่อนไขบนช่องแนบเลย
   const conditionOf = Object.fromEntries(requiredDocs(spec).filter(d => d.condition).map(d => [d.key, d.condition!]));
@@ -645,13 +649,13 @@ function PettyClaimForm() {
           </div>
         </StepSection>
 
-        <StepSection index={next()} label="DD และหัก ณ ที่จ่าย" optional done={!whtError && !needsDd}>
+        <StepSection index={next()} label={hasDd ? 'DD และหัก ณ ที่จ่าย' : 'หัก ณ ที่จ่าย'} optional done={!whtError && !needsDd}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
+            {hasDd && <label className="block">
               <span className={LABEL}>เลขที่ใบรับสินค้า (DD)</span>
               <input value={ddNo} onChange={e => setDdNo(e.target.value)} placeholder="กรอกทีหลังได้" className={FIELD} />
-              <span className="mt-1 block text-xs text-ink-500">{needsDd ? 'ยอดตั้งแต่ 500 ต้องใส่ DD ก่อนส่งบัญชี กรอกตอนนี้หรือทีหลังก็ได้' : 'ยอดต่ำกว่า 500 ไม่ต้องใส่ DD'}</span>
-            </label>
+              <span className="mt-1 block text-xs text-ink-500">{needsDd ? 'ยอดตั้งแต่ 500 ต้องใส่ DD ก่อนส่งบัญชี กรอกตอนนี้หรือทีหลังก็ได้' : ddRule ? 'ยอดต่ำกว่า 500 ไม่ต้องใส่ DD' : 'ไม่บังคับ'}</span>
+            </label>}
             <div>
               <label htmlFor="petty-wht" className={LABEL}>ยอดค่าใช้จ่ายก่อนหัก ณ ที่จ่าย (บาท)</label>
               <div className="flex items-center gap-2">
