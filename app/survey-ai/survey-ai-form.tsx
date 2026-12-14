@@ -192,7 +192,7 @@ export function SurveyAiForm() {
                                     <p className="flex items-start gap-2 text-sm text-gray-600">
                                         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden />
                                         <span>
-                                            คำตอบของคุณมีแค่ทีม DX/IT ที่เห็น เอาไปใช้วางนโยบายการใช้ AI ของบริษัท ไม่ได้เก็บเพื่อจับผิด ตอบตามจริงได้เลยครับ
+                                            คำตอบของคุณมีแค่ทีม DX/IT ที่เห็น เอาไปใช้วางนโยบายการใช้ AI ของบริษัท
                                             {open && closeText && ` เปิดรับถึง ${closeText}`}
                                         </span>
                                     </p>
