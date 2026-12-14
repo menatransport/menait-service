@@ -5,25 +5,35 @@ import { expenseDetailText, submittedDay, type RoundWithClaims } from '@/lib/fin
 
 /**
  * Excel รอบส่งเคลียร์แบบสมุดเงินสดย่อยของบัญชี (ผู้ใช้ส่งตัวอย่าง 12.xlsx 3/12/2026 "ปรับ excel ให้ใกล้เคียง format นี้")
- * รอบละชีต: หัวบริษัท · เลขที่รอบ · ช่วงวันที่ · ใบละแถว (รับ/จ่าย/เหลือ เป็นสูตร) · แถวรวม · กล่องสรุปวงเงิน · ช่องลงชื่อ
+ * รอบละชีต: หัวบริษัท · เลขที่รอบ · ช่วงวันที่ · ใบละแถว (ก่อนหัก W/H · W/H · รับ/จ่ายสุทธิ/เหลือ เป็นสูตร) · แถวรวม · กล่องสรุปวงเงิน · ช่องลงชื่อ
  * ช่องที่ระบบไม่มีข้อมูล (ยอดยกมา รับเงินสดย่อย Account Code ยอด Advance) เว้นว่างให้บัญชีกรอก สูตรคิดต่อให้เอง
  */
 
 export const LEDGER_HEADERS = [
-  'เลขที่', 'แผนกขอเบิก', 'DD', 'วันที่', 'ผู้ขอเบิก', 'รายการ', 'รหัสแผนก', 'แผนก',
-  'Account Code', 'Description', 'รับ', 'จ่าย', 'เหลือ', 'หมายเหตุ/เลขรับสภาพหนี้',
+  'เลขที่', 'แผนกขอเบิก', 'DD', 'วันที่ขอเบิก', 'วันที่ใช้จริง', 'ผู้ขอเบิก', 'รายการ', 'รหัสแผนก', 'แผนก',
+  'Account Code', 'Description', 'ยอดค่าใช้จ่ายก่อนหัก W/H', 'ยอด W/H', 'รับ', 'จ่ายสุทธิ', 'เหลือ', 'หมายเหตุ/เลขรับสภาพหนี้',
 ] as const;
 
 /** ความกว้างตามไฟล์ตัวอย่าง */
-export const LEDGER_WIDTHS = [18, 14, 14, 11, 22, 60, 9, 22, 11, 16, 13, 13, 13, 22];
+export const LEDGER_WIDTHS = [18, 14, 14, 11, 20, 22, 60, 9, 22, 11, 16, 15, 12, 13, 13, 13, 22];
 
 export type LedgerLine = {
-  formId: string; deptShort: string; ddNo: string; date: string; requester: string; item: string;
-  ccCode: string; ccName: string; amount: number; note: string;
+  formId: string; deptShort: string; ddNo: string; date: string; useDate: string; requester: string; item: string;
+  ccCode: string; ccName: string; gross: number; wht: number; amount: number; note: string;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const ddmmyy = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); return y && m && d ? `${d}.${m}.${y.slice(2)}` : ''; };
+const dmy = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); return y && m && d ? `${d}/${m}/${y.slice(2)}` : ''; };
+
+/** วันที่ใช้จริง (ผู้ใช้สั่ง 14/12/2026) — ช่วงวันของใบ หลายวันเป็น "01/12/26 ถึง 03/12/26" ใน cell เดียว
+ *  ใช้ period_from/to ก่อน ไม่มีก็คิดจากวันที่ของแต่ละแถว ไม่มีทั้งคู่ใช้วันที่ค่าใช้จ่าย */
+export function useDateText(c: Pick<PettyClaim, 'period_from' | 'period_to' | 'expense_date' | 'items'>): string {
+  const days = (c.items ?? []).map(i => i.event_date?.slice(0, 10)).filter(Boolean).sort();
+  const from = c.period_from ?? days[0] ?? c.expense_date;
+  const to = c.period_to ?? days[days.length - 1] ?? from;
+  return !to || from === to ? dmy(from) : `${dmy(from)} ถึง ${dmy(to)}`;
+}
 
 /** "3B01 ศลบ - จัดส่ง" → ชื่อ "ศลบ - จัดส่ง" */
 function ccName(code: string | null | undefined): string {
@@ -37,19 +47,24 @@ export function ledgerLines(claims: readonly PettyClaim[], types: readonly Pick<
     .sort((a, b) => a.expense_date.localeCompare(b.expense_date) || a.form_id.localeCompare(b.form_id))
     .map(c => {
       const detail = expenseDetailText(c);
-      const wht = Number(c.wht_amount ?? 0);
-      const note = [c.debt_doc_no ? `รับสภาพหนี้ ${c.debt_doc_no}` : '', wht > 0 ? `หัก ณ ที่จ่าย ${wht.toFixed(2)}` : ''].filter(Boolean).join(' · ');
+      // ยอด W/H มีคอลัมน์ของตัวเองแล้ว (14/12/2026) หมายเหตุเหลือแค่เลขรับสภาพหนี้
+      const gross = r2(Number(c.amount || 0));
+      const wht = r2(Number(c.wht_amount ?? 0));
+      const note = c.debt_doc_no ? `รับสภาพหนี้ ${c.debt_doc_no}` : '';
       const name = ccName(c.cost_center);
       return {
         formId: c.form_id,
         deptShort: name.replace(/^\S+\s*-\s*/, ''),
         ddNo: c.dd_no ?? '',
         date: c.expense_date,
+        useDate: useDateText(c),
         requester: c.created_by_name ?? c.created_by,
         item: [typeName(c.expense_type), detail, c.payee_name ? `จ่ายให้ ${c.payee_name}` : ''].filter(Boolean).join(' · '),
         ccCode: c.cost_center ?? '',
         ccName: name,
-        amount: r2(Number(c.amount || 0)),
+        gross,
+        wht,
+        amount: r2(gross - wht),
         note,
       };
     });
@@ -109,16 +124,16 @@ export async function ledgerXlsxBuffer(rounds: readonly RoundWithClaims[], types
 
     // แถว 6 ยอดยกมา · แถว 7 รับเงินสดย่อย — ระบบไม่รู้ยอด เว้นให้บัญชีกรอกในช่อง รับ
     const first = 6;
-    ws.getRow(first).values = ['', '', '', '', round.holder_name ?? '', 'ยอดยกมา', '', '', '', '', null, null, { formula: `K${first}` }, ''];
-    ws.getRow(first + 1).values = ['', '', '', '', round.holder_name ?? '', 'รับเงินสดย่อย', '', '', '', '', null, null, { formula: `K${first + 1}+M${first}` }, ''];
+    ws.getRow(first).values = ['', '', '', '', '', round.holder_name ?? '', 'ยอดยกมา', '', '', '', '', null, null, null, null, { formula: `N${first}` }, ''];
+    ws.getRow(first + 1).values = ['', '', '', '', '', round.holder_name ?? '', 'รับเงินสดย่อย', '', '', '', '', null, null, null, null, { formula: `N${first + 1}+P${first}` }, ''];
     lines.forEach((l, i) => {
       const r = first + 2 + i;
-      ws.getRow(r).values = [l.formId, l.deptShort, l.ddNo, new Date(`${l.date}T00:00:00`), l.requester, l.item, l.ccCode, l.ccName,
-        '', '', null, l.amount, { formula: `M${r - 1}+K${r}-L${r}` }, l.note];
+      ws.getRow(r).values = [l.formId, l.deptShort, l.ddNo, new Date(`${l.date}T00:00:00`), l.useDate, l.requester, l.item, l.ccCode, l.ccName,
+        '', '', l.gross, l.wht, null, l.amount, { formula: `P${r - 1}+N${r}-O${r}` }, l.note];
     });
     const last = first + 1 + lines.length;
     const total = last + 1;
-    ws.getRow(total).values = ['', '', '', '', '', 'รวม', '', '', '', '', { formula: `SUM(K${first}:K${last})` }, { formula: `SUM(L${first}:L${last})` }, { formula: `K${total}-L${total}` }, `${lines.length} ใบ`];
+    ws.getRow(total).values = ['', '', '', '', '', '', 'รวม', '', '', '', '', { formula: `SUM(L${first}:L${last})` }, { formula: `SUM(M${first}:M${last})` }, { formula: `SUM(N${first}:N${last})` }, { formula: `SUM(O${first}:O${last})` }, { formula: `N${total}-O${total}` }, `${lines.length} ใบ`];
 
     // สไตล์ตาราง
     for (let r = 1; r <= total; r++) ws.getRow(r).eachCell({ includeEmpty: true }, c => { c.font = FONT; });
@@ -135,8 +150,8 @@ export async function ledgerXlsxBuffer(rounds: readonly RoundWithClaims[], types
           cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF4F1' } };
         } else {
-          cell.alignment = { vertical: 'middle', wrapText: c === 6 || c === 14 };
-          if (c >= 11 && c <= 13) cell.numFmt = MONEY;
+          cell.alignment = { vertical: 'middle', wrapText: c === 5 || c === 7 || c === 17 };
+          if (c >= 12 && c <= 16) cell.numFmt = MONEY;
           if (c === 4) cell.numFmt = 'dd/mm/yy';
         }
       }
@@ -148,29 +163,29 @@ export async function ledgerXlsxBuffer(rounds: readonly RoundWithClaims[], types
     const summary: [string, unknown][] = [
       ['รายการตั้งเบิกประจำรอบ', 'บาท'],
       ['วงเงินสดย่อย', limit ?? null],
-      ['จ่ายจริง', { formula: `L${total}` }],
-      ['วงเงินคงเหลือ', { formula: `M${total}` }],
-      ['ยอดเงินรอเบิก', { formula: `L${s + 1}-L${s + 3}-L${s + 2}` }],
+      ['จ่ายจริง', { formula: `O${total}` }],
+      ['วงเงินคงเหลือ', { formula: `P${total}` }],
+      ['ยอดเงินรอเบิก', { formula: `O${s + 1}-O${s + 3}-O${s + 2}` }],
       ['ยอด Advance', null],
-      ['สรุปเงินสดคงเหลือ', { formula: `L${s + 3}-L${s + 5}` }],
+      ['สรุปเงินสดคงเหลือ', { formula: `O${s + 3}-O${s + 5}` }],
     ];
     summary.forEach(([label, value], i) => {
       const row = s + i;
-      const k = ws.getCell(row, 11), l = ws.getCell(row, 12);
+      const k = ws.getCell(row, 14), l = ws.getCell(row, 15);
       k.value = label; l.value = value as never;
       k.font = { ...FONT, bold: i === 0 || i === 6 }; l.font = { ...FONT, bold: i === 6 };
       if (i > 0) { k.border = box; l.border = box; l.numFmt = MONEY; }
     });
     const sign = s + summary.length + 2;
-    ws.getCell(sign, 9).value = round.holder_name ?? '';
-    ws.getCell(sign + 1, 9).value = 'ผู้จัดทำ';
-    ws.getCell(sign + 1, 12).value = 'ผู้ตรวจสอบ';
-    for (const [r, c] of [[sign, 9], [sign + 1, 9], [sign + 1, 12]]) {
+    ws.getCell(sign, 12).value = round.holder_name ?? '';
+    ws.getCell(sign + 1, 12).value = 'ผู้จัดทำ';
+    ws.getCell(sign + 1, 15).value = 'ผู้ตรวจสอบ';
+    for (const [r, c] of [[sign, 12], [sign + 1, 12], [sign + 1, 15]]) {
       ws.getCell(r, c).font = FONT;
       ws.getCell(r, c).alignment = { horizontal: 'center' };
     }
+    ws.getCell(sign, 15).border = { bottom: { style: 'dotted' } };
     ws.getCell(sign, 12).border = { bottom: { style: 'dotted' } };
-    ws.getCell(sign, 9).border = { bottom: { style: 'dotted' } };
     ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '5:5' };
   }
 
