@@ -214,6 +214,7 @@ export const MENU_GROUPS: MenuGroup[] = [
             { title: 'ผู้สร้างฟอร์ม', description: 'สร้างและแก้ไขแบบฟอร์ม', icon: Building, href: '/builder' },
             { title: 'ฐานข้อมูล', description: 'ผู้ใช้ ฝ่าย ตำแหน่ง และสถานที่', icon: Database, href: '/master' },
             { title: 'จัดการทบทวนสิทธิ์ (IT)', description: 'รอบทบทวน กลุ่มสิทธิ์ และผู้ใช้ ATMS / Winspeed / Email', icon: ShieldCheck, href: '/access-review/admin' },
+            { title: 'ผลสำรวจการใช้ AI', description: 'ดูคำตอบ คนที่ยังไม่ตอบ และส่งออก Excel', icon: ChartNoAxesCombined, href: '/survey-ai/results' },
         ],
     },
 ];
