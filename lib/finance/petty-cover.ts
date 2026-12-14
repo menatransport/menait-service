@@ -116,16 +116,23 @@ export function coverRows(group: ClerkGroup, types: readonly PettyExpenseType[])
   }));
 }
 
-/** checklist ต่อใบ: เอกสารที่ระบบพิมพ์ให้ + หลักฐานที่ spec บังคับ — เจ้าหน้าที่ติ๊กตอนรวบรวมก่อนส่งบัญชี */
-export function checklistHtml(group: ClerkGroup, types: readonly PettyExpenseType[]): string {
-  const box = (label: string) => `<span class="cbi"><span class="cb"></span>${esc(label)}</span>`;
+/** จำนวนไฟล์แนบในระบบของแต่ละใบ: form_id → หมวดไฟล์ (= key ของ spec.attachments) → จำนวน */
+export type ClaimFileCounts = Record<string, Record<string, number>>;
+
+/**
+ * checklist ต่อใบ: เอกสารที่ระบบพิมพ์ให้ + หลักฐานที่ spec บังคับ — เจ้าหน้าที่ติ๊กเองตอนรวบรวมตัวจริงก่อนส่งบัญชี
+ * หลักฐานที่แนบไฟล์ในระบบแล้ว ระบบติ๊กช่องให้เลย (ผู้ใช้สั่ง 14/12/2026) · ยังไม่แนบ = ช่องว่าง
+ */
+export function checklistHtml(group: ClerkGroup, types: readonly PettyExpenseType[], fileCounts?: ClaimFileCounts): string {
+  const box = (label: string, inSystem = false) =>
+    `<span class="cbi"><span class="cb${inSystem ? ' checked' : ''}"></span>${esc(label)}</span>`;
   const rows = group.claims.map(claim => {
     const spec = types.find(t => t.code === claim.expense_type)?.spec ?? null;
-    const printed = printableDocs(spec).map(box).join('');
-    const attached = requiredDocs(spec).filter(d => d.required).map(d => box(d.label)).join('');
+    const printed = printableDocs(spec).map(label => box(label)).join('');
+    const attached = requiredDocs(spec, fileCounts?.[claim.form_id]).filter(d => d.required).map(d => box(d.label, d.done)).join('');
     return `<tr><td class="nw">${esc(claim.form_id)}</td><td><div class="cbs" style="margin:0">${printed}</div></td><td><div class="cbs" style="margin:0">${attached}</div></td></tr>`;
   }).join('');
-  return `<table class="items"><thead><tr><th style="width:34mm">เลขที่ใบเบิก</th><th>เอกสารที่พิมพ์จากระบบ</th><th>หลักฐานที่ต้องแนบ</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="items cover"><thead><tr><th style="width:29mm">เลขที่ใบเบิก</th><th>เอกสารที่พิมพ์จากระบบ</th><th>หลักฐานที่ต้องแนบ</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /** ใบปะหน้าส่งบัญชี — โครงและสไตล์เดียวกับใบ Advance */
@@ -139,6 +146,8 @@ export function coverSheetHtml(opts: {
   /** 'round' = ใบปะหน้าของรอบส่งเคลียร์ (ผู้ส่ง = เจ้าของเงินสด มีช่องหัวหน้าอนุมัติเคลียร์) */
   mode?: 'clerk' | 'round';
   clearApproverName?: string | null;
+  /** ไฟล์แนบในระบบของแต่ละใบ → ติ๊กช่องหลักฐานที่แนบแล้วใน checklist · ไม่ส่ง = ช่องว่างทั้งหมด */
+  fileCounts?: ClaimFileCounts;
   /** ตรา e-Signature ช่องลงนาม (เหมือนใบสำคัญจ่าย 16/11/2026) — ไม่มี = ช่องว่างให้เซ็นมือ */
   stamps?: { sender?: ESign | null; head?: ESign | null; accounting?: ESign | null };
   logoUrl?: string | null;
@@ -171,20 +180,20 @@ ${sec(1, 'ผู้ส่งเอกสาร', 'Sender')}
 ${field('สาขา · แผนก', fundCostCenterLine({ branch_code: opts.branchCode, division_code: opts.divisionCode }) || `${opts.branchCode} · ${opts.divisionCode}`)}${field(isRound ? 'รอบส่งเคลียร์' : 'รอบคืนยอด', opts.batchNo ?? '-')}</div>
 
 ${sec(2, 'รายการใบเบิก', 'Documents')}
-<table class="items" style="margin-top:0"><thead><tr><th>รหัสใบสำคัญจ่าย</th><th class="c" style="width:16mm">จำนวนใบ</th>
-<th class="a" style="width:28mm">ยอดค่าใช้จ่าย</th><th class="a" style="width:22mm">WHT</th><th class="a" style="width:28mm">ยอดจ่ายสุทธิ</th></tr></thead>
+<table class="items cover" style="margin-top:0"><thead><tr><th>รหัสใบสำคัญจ่าย</th><th class="c" style="width:14mm">จำนวนใบ</th>
+<th class="a" style="width:24mm">ยอดค่าใช้จ่าย</th><th class="a" style="width:18mm">WHT</th><th class="a" style="width:24mm">ยอดจ่ายสุทธิ</th></tr></thead>
 <tbody>${codes.map(c => `<tr><td>${esc(c.label)}</td><td class="c">${c.count}</td><td class="a">${money(c.amount)}</td>` +
     `<td class="a">${whtCell(c.wht)}</td><td class="a">${money(c.net)}</td></tr>`).join('')}
 ${codes.length > 1 ? `<tr><td><b>รวม</b></td><td class="c">${rows.length}</td><td class="a">${money(amount)}</td><td class="a">${whtCell(wht)}</td><td class="a">${money(net)}</td></tr>` : ''}</tbody></table>
-<table class="items"><thead><tr><th class="c" style="width:8mm">#</th><th style="width:34mm">เลขที่ใบเบิก</th><th>ประเภท</th>
-<th>จ่ายให้</th><th style="width:34mm">ช่วงวันที่</th><th style="width:14mm">ฟลีท</th><th class="c" style="width:16mm">พจส./พจร.</th><th style="width:28mm">เลขที่ DD</th>
-<th class="a" style="width:24mm">ยอดค่าใช้จ่าย</th><th class="a" style="width:18mm">WHT</th><th class="a" style="width:24mm">ยอดจ่ายสุทธิ</th></tr></thead>
+<table class="items cover fixed"><thead><tr><th class="c" style="width:7mm">#</th><th style="width:29mm">เลขที่ใบเบิก</th><th>ประเภท</th>
+<th>จ่ายให้</th><th style="width:36mm">ช่วงวันที่</th><th style="width:11mm">ฟลีท</th><th class="c" style="width:15mm">พจส./พจร.</th><th style="width:24mm">เลขที่ DD</th>
+<th class="a" style="width:20mm">ยอดค่าใช้จ่าย</th><th class="a" style="width:13mm">WHT</th><th class="a" style="width:20mm">ยอดจ่ายสุทธิ</th></tr></thead>
 <tbody>${rows.map(r => `<tr><td class="c">${r.no}</td><td class="nw">${esc(r.formId)}</td><td>${esc(r.typeName)}</td><td>${esc(r.payee)}</td>` +
     `<td>${esc(r.period)}</td><td class="nw">${esc(r.fleet)}</td><td class="c nw">${esc(r.role || '-')}</td><td>${esc(r.ddNo)}</td><td class="a">${money(r.amount)}</td>` +
     `<td class="a">${whtCell(r.wht)}</td><td class="a">${money(r.net)}</td></tr>`).join('')}</tbody></table>
 
 ${sec(3, 'รายการเอกสารที่ต้องรวบรวม', 'Checklist')}
-${checklistHtml(part, opts.types)}
+${checklistHtml(part, opts.types, opts.fileCounts)}
 
 ${signBlock(4, 'ลงนาม', 'Signatures', isRound
     ? [

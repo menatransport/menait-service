@@ -49,6 +49,15 @@ table.sig th { padding-top: 3px; padding-bottom: 3px; }
 .tot { padding: 4px 10px; }
 .tot .amt { font-size: 18px; }
 table.sig td { padding-bottom: 3px; }
+/* ตารางใบปะหน้ากระชับ (ผู้ใช้สั่ง 14/12/2026): ยกเลิก td.a 34mm ของใบ Advance ให้ความกว้างตาม th · ตัวเลขไม่ตัดบรรทัด
+   ที่เหลือยกให้ ประเภท / จ่ายให้ · แถวเตี้ยลง */
+table.items.cover th, table.items.cover td { padding: 2px 4px; }
+table.items.cover th { font-size: 10px; line-height: 1.25; }
+table.items.cover td { height: auto; font-size: 10.5px; line-height: 1.3; }
+table.items.cover th.a, table.items.cover td.a { width: auto; white-space: nowrap; }
+table.items.cover.fixed { table-layout: fixed; }
+table.items.cover.fixed td { overflow-wrap: anywhere; }
+table.items.cover .cbs { gap: 4px 10px; font-size: 10px; }
 /* หน้ากว้าง: ข้อมูลผู้ส่ง 4 ช่องอยู่แถวเดียว */
 .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 `;

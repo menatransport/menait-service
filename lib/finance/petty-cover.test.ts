@@ -82,7 +82,7 @@ describe('ใบปะหน้า มาตรฐานเดียวกับ
     expect(html).toContain('(Petty Cash Cover Sheet)');
   });
   test('ตารางรายการแบบ Advance · ไม่มีกล่องยอดหรือบรรทัดสรุปท้าย ยอดอยู่ในตารางรหัสด้านบน (25/11/2026)', () => {
-    expect(html).toContain('<table class="items">');
+    expect(html).toContain('<table class="items cover fixed">');
     expect(html).not.toContain('<div class="tot">');
     expect(html).not.toContain('cover-sum');
   });
@@ -219,16 +219,32 @@ describe('ใบปะหน้าแผ่นเดียว เรียงต
     expect(html).toContain('<span>รหัสใบสำคัญจ่าย</span><b>3200, 3300, 3B02</b>');
     const order = ['A2', 'A1', 'A4', 'A3', 'A5'].map(id => html.indexOf(`<td class="nw">${id}</td>`));
     expect(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1]))).toBe(true);
-    expect(html).toContain('<th class="c" style="width:16mm">พจส./พจร.</th>');
+    expect(html).toContain('<th class="c" style="width:15mm">พจส./พจร.</th>');
   });
   test('section is "รายการใบเบิก" with the code summary on top, rows show expense, WHT and net', () => {
     expect(html).toContain('รายการใบเบิก');
-    expect(html.indexOf('<th>รหัสใบสำคัญจ่าย</th>')).toBeLessThan(html.indexOf('<th style="width:34mm">เลขที่ใบเบิก</th>'));
+    expect(html.indexOf('<th>รหัสใบสำคัญจ่าย</th>')).toBeLessThan(html.indexOf('<th style="width:29mm">เลขที่ใบเบิก</th>'));
     expect(html).toContain('<td class="a">1,600.00</td><td class="a">30.00</td><td class="a">1,570.00</td>');
     expect(html).toContain('<td class="nw">ML</td><td class="c nw">พจส.</td><td>LBDD26090931</td><td class="a">1,000.00</td><td class="a">30.00</td><td class="a">970.00</td>');
   });
   test('a single part has no page counter', () => {
     const one = coverSheetHtml({ group: roundGroup({ holder_employee_id: 'h', claims: [claims[0]] }), types: TYPES, clerkName: 'x', branchCode: '03', divisionCode: 'B02' });
     expect(one).not.toContain('<span>แผ่น</span>');
+  });
+});
+
+describe('checklist ระบบติ๊กหลักฐานที่แนบในระบบแล้ว (ผู้ใช้สั่ง 14/12/2026)', () => {
+  const types = [{ code: 'TOLL', name_th: 'ค่าทางด่วน', spec: { attachments: [{ key: 'receipt', label: 'ใบเสร็จค่าทางด่วน', required: true }] } }] as never[];
+  const group = groupByClerk([CLAIMS[2]])[0];
+  test('แนบไฟล์ในระบบแล้ว = ช่องติ๊ก', () => {
+    const html = coverSheetHtml({ group, types, clerkName: 'x', branchCode: '03', divisionCode: 'B02',
+      fileCounts: { '03-B02-2610-003': { receipt: 1 } } });
+    expect(html).toContain('<span class="cbi"><span class="cb checked"></span>ใบเสร็จค่าทางด่วน</span>');
+  });
+  test('ยังไม่แนบ หรือไม่ได้ส่งจำนวนไฟล์ = ช่องว่าง', () => {
+    for (const fileCounts of [undefined, { '03-B02-2610-003': { other: 2 } }]) {
+      const html = coverSheetHtml({ group, types, clerkName: 'x', branchCode: '03', divisionCode: 'B02', fileCounts });
+      expect(html).toContain('<span class="cbi"><span class="cb"></span>ใบเสร็จค่าทางด่วน</span>');
+    }
   });
 });

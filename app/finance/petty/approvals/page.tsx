@@ -203,7 +203,7 @@ function PettyApprovals() {
       await load();
       const again = await pettyConfirm({ icon: 'success', title: `ส่งรอบ ${round.batch_no} แล้ว`,
         text: 'พิมพ์ใบปะหน้าแนบไปกับเอกสารตัวจริงเลยไหม', confirmButtonText: 'พิมพ์ใบปะหน้า', cancelButtonText: 'ไว้ทีหลัง' }) as { isConfirmed?: boolean };
-      if (again?.isConfirmed) printRoundCover(round.claims ? round : await getRound(round.id), types, funds ?? []);
+      if (again?.isConfirmed) await printRoundCover(round.claims ? round : await getRound(round.id), types, funds ?? []);
     } catch (err) {
       const api = err instanceof ApiError ? err : null;
       const bad = Array.isArray(api?.body?.claims) ? api!.body!.claims as { form_id: string; missing: { label?: string; key?: string }[] }[] : [];
@@ -215,7 +215,7 @@ function PettyApprovals() {
   async function printCover(round: PettyRound) {
     setBusy(`print-${round.id}`);
     try {
-      printRoundCover(round.claims ? round : await getRound(round.id), types, funds ?? []);
+      await printRoundCover(round.claims ? round : await getRound(round.id), types, funds ?? []);
     } catch (err) {
       showAlert({ icon: 'error', title: 'เปิดใบปะหน้าไม่สำเร็จ', text: (err as Error).message });
     } finally { setBusy(null); }

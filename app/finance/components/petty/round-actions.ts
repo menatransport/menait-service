@@ -2,7 +2,8 @@
 
 import type { PettyExpenseType, PettyFund, PettyRound } from '@/app/finance/types-petty';
 import { ApiError } from '@/lib/finance/api-error';
-import { coverSheetHtml, roundGroup, roundStamps } from '@/lib/finance/petty-cover';
+import { coverSheetHtml, roundGroup, roundStamps, type ClaimFileCounts } from '@/lib/finance/petty-cover';
+import { fileCounts } from '@/lib/finance/petty-edit';
 import { bangkokDate } from '@/lib/finance/petty-doc';
 import { openPrintWindow } from '@/lib/finance/printShared';
 import { formatBaht } from '@/lib/finance/status';
@@ -68,8 +69,24 @@ export async function runRoundAction(round: PettyRound, action: RoundAction): Pr
   }
 }
 
+const FILE_BATCH = 5;
+
+/** นับไฟล์แนบในระบบของทุกใบในรอบ (ทีละ 5 ใบพร้อมกัน แบบพิมพ์ที่เลือก) · ใบที่ดึงไม่ได้ = ช่องว่าง ไม่ขวางการพิมพ์ */
+async function claimFileCounts(formIds: readonly string[]): Promise<ClaimFileCounts> {
+  const out: ClaimFileCounts = {};
+  for (let i = 0; i < formIds.length; i += FILE_BATCH) {
+    await Promise.all(formIds.slice(i, i + FILE_BATCH).map(async id => {
+      try {
+        const res = await fetch(`/api/uploads3?form_id=${encodeURIComponent(id)}`, { cache: 'no-store' });
+        if (res.ok) out[id] = fileCounts(((await res.json()) as { files?: { folder?: string | null }[] }).files ?? []);
+      } catch { /* ช่องของใบนี้ว่าง */ }
+    }));
+  }
+  return out;
+}
+
 /** ใบปะหน้าของรอบ — แยกตามเจ้าของเงินสด (flow v2) · ต้องมีใบในรอบ (ขอรายละเอียดรอบมาก่อน) */
-export function printRoundCover(round: PettyRound, types: PettyExpenseType[], funds: PettyFund[]): void {
+export async function printRoundCover(round: PettyRound, types: PettyExpenseType[], funds: PettyFund[]): Promise<void> {
   const claims = round.claims ?? [];
   if (claims.length === 0) {
     showAlert({ icon: 'info', title: 'รอบนี้ไม่มีใบให้พิมพ์', text: 'รอบที่หัวหน้าไม่อนุมัติ ใบจะหลุดออกจากรอบแล้ว' });
@@ -81,6 +98,7 @@ export function printRoundCover(round: PettyRound, types: PettyExpenseType[], fu
     clerkName: round.holder_name ?? round.holder_employee_id ?? '-',
     branchCode: round.branch_code ?? fund?.branch_code ?? '-', divisionCode: round.division_code ?? fund?.division_code ?? '-',
     batchNo: round.batch_no, mode: 'round', clearApproverName: round.clear_approved_by_name, stamps: roundStamps(round),
+    fileCounts: await claimFileCounts(claims.map(c => c.form_id)),
     logoUrl: `${window.location.origin}/mena.png`,
   });
   if (!openPrintWindow(html)) {

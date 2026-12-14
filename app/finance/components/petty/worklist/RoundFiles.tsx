@@ -98,7 +98,7 @@ export function RoundFiles({ round, types, funds, canUpload, refreshKey }: {
         <div className="space-y-2">
           <p className="text-xs font-semibold text-gray-600">ใบปะหน้า</p>
           <p className="text-xs text-gray-400">พิมพ์จากใบในรอบนี้ แยกตามเจ้าของเงินสด</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => printRoundCover(round, types, funds)}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void printRoundCover(round, types, funds)}>
             <FileStack className="mr-1 h-4 w-4" /> พิมพ์ใบปะหน้า
           </Button>
         </div>

@@ -113,7 +113,7 @@ export function RoundDetail({ roundId, onChanged, onOpenClaim, onLoaded }: {
             .catch(err => showAlert({ icon: 'error', title: 'ออก Excel ไม่สำเร็จ', text: (err as Error).message }))}>
           <FileSpreadsheet className="mr-1 h-4 w-4" /> Export Excel
         </Button>
-        <Button type="button" variant="outline" size="sm" onClick={() => printRoundCover(round, types, funds)}>
+        <Button type="button" variant="outline" size="sm" onClick={() => void printRoundCover(round, types, funds)}>
           <FileStack className="mr-1 h-4 w-4" /> พิมพ์ใบปะหน้า
         </Button>
       </div>
