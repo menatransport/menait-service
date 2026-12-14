@@ -125,10 +125,10 @@ function PettyClaimForm() {
   useEffect(() => {
     if (!fundId || total <= 0) { setRoute(null); return; }
     const timer = setTimeout(() => {
-      previewRoute(fundId, total.toFixed(2)).then(setRoute).catch(() => setRoute(null));
+      previewRoute(fundId, total.toFixed(2), type?.code).then(setRoute).catch(() => setRoute(null));
     }, 400);
     return () => clearTimeout(timer);
-  }, [fundId, total]);
+  }, [fundId, total, type?.code]);
 
   useEffect(() => {
     (async () => {

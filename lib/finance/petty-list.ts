@@ -85,7 +85,7 @@ export function quickAction(claim: PettyClaim, role: PettyRole): QuickAction | n
  * ตีกลับคือ "หลุดราง" อยู่ที่ขั้นที่ต้องทำซ้ำ · 23/11/2026 แก้ใบรอเจ้าของเงินสดที่เคยไฮไลต์ขั้นหัวหน้า + เพิ่มขั้นส่งเคลียร์ */
 export const FLOW_STEPS: { key: string; label: string; at: PettyStatus[] }[] = [
   { key: 'submit', label: 'ขออนุมัติ', at: ['RETURNED', 'CANCELLED'] },
-  { key: 'head', label: 'หัวหน้า (ถ้าเกิน TOA)', at: ['PENDING_HEAD'] },
+  { key: 'head', label: 'หัวหน้า/ผู้บริหาร', at: ['PENDING_HEAD', 'PENDING_DIV_MGR', 'PENDING_PATH_EXEC'] },
   { key: 'holder', label: 'เจ้าของเงินสดอนุมัติ', at: ['PENDING_APPROVAL'] },
   { key: 'round', label: 'ส่งเคลียร์', at: ['APPROVED', 'TRANSFERRED'] },
   { key: 'clear', label: 'หัวหน้าอนุมัติเคลียร์', at: ['CLEAR_PENDING'] },

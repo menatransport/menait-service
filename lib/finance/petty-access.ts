@@ -35,7 +35,7 @@ const isBackOffice = (user: U) =>
  *  ต้องตรงกับ ORG_ADMIN_IDS ใน ncacdb services/finance/petty_logic.py (BE ตัดสินซ้ำอีกชั้น) */
 export const PETTY_ORG_ADMIN_IDS = ['680043', '680103', '670108'];
 /** สถานะที่ผู้ดูแลทั้งองค์กรยกเลิกได้ = ยังไม่อนุมัติจ่าย (ตรงกับ ORG_CANCELLABLE ของ BE) */
-export const PETTY_ORG_CANCELLABLE: PettyStatus[] = ['PENDING_HEAD', 'PENDING_APPROVAL', 'RETURNED'];
+export const PETTY_ORG_CANCELLABLE: PettyStatus[] = ['PENDING_HEAD', 'PENDING_DIV_MGR', 'PENDING_PATH_EXEC', 'PENDING_APPROVAL', 'RETURNED'];
 
 export function canSeeOrgClaims(user: U | null | undefined): boolean {
   return !!user?.employee_id && PETTY_ORG_ADMIN_IDS.includes(String(user.employee_id));

@@ -17,6 +17,7 @@ import { isItemBased } from '@/lib/finance/petty-spec';
 import { claimItemRows } from '@/lib/finance/petty-item-extra';
 import { transferCalc } from '@/lib/finance/petty-transfer';
 import { canUploadPettyFile } from '@/lib/finance/petty-upload';
+import { PETTY_EXEC_STATUSES, isPreHolder } from '@/lib/finance/petty-status';
 import { claimHistory } from '@/lib/finance/petty-worklist';
 import { canEditReturned } from '@/lib/finance/petty-edit';
 import { formatBaht, formatDate } from '@/lib/finance/status';
@@ -61,6 +62,21 @@ export function headApproverText(claim: PettyClaim): string {
     return who ? `${who} (เจ้าของเงินสด อนุมัติเองตาม TOA)` : 'ไม่ต้องผ่านหัวหน้า (ยอดอยู่ในอำนาจเจ้าของเงินสดตาม TOA)';
   }
   return claim.head_approved_by_name ?? claim.head_approved_by ?? (claim.status === 'PENDING_HEAD' ? 'รออนุมัติ' : '-');
+}
+
+/** ใบที่เข้าขั้นผู้บริหาร (ค่าเดินทางยอดสูง 14/12/2026) — แสดงผู้จัดการฝ่าย/ผู้บริหารสายงานแทนช่องหัวหน้า */
+export function isExecClaim(claim: PettyClaim): boolean {
+  return (PETTY_EXEC_STATUSES as string[]).includes(claim.status) || !!claim.div_mgr_approved_by || !!claim.path_exec_approved_by;
+}
+
+export function execApproverText(claim: PettyClaim, step: 'div_mgr' | 'path_exec'): string {
+  const who = step === 'div_mgr' ? (claim.div_mgr_approved_by_name ?? claim.div_mgr_approved_by)
+    : (claim.path_exec_approved_by_name ?? claim.path_exec_approved_by);
+  if (who) return who;
+  const waiting = step === 'div_mgr' ? 'PENDING_DIV_MGR' : 'PENDING_PATH_EXEC';
+  if (claim.status === waiting) return 'รออนุมัติ';
+  if (step === 'div_mgr' && claim.status === 'PENDING_PATH_EXEC') return 'ข้าม (ฝ่ายนี้ไม่มีผู้จัดการ)';
+  return '-';
 }
 
 export function ClaimDetail({ formId, onChanged, onOpenRound }: {
@@ -209,7 +225,12 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
           <Field label="วงเงินสดย่อย" value={fund ? fundLabelWithHolder(fund) : '-'} />
           <Field label="รหัสค่าใช้จ่ายของผู้เบิก (บัญชี)" value={claimCostCenterLine(claim, fund) || '-'} />
           <Field label="รหัสใบสำคัญจ่าย" value={claim.expense_code ? expenseCodeLabel(claim.expense_code) : 'ตามแผนกผู้เบิก'} />
-          <Field label="หัวหน้าผู้อนุมัติ" value={headApproverText(claim)} />
+          {isExecClaim(claim) ? (
+            <>
+              <Field label="ผู้จัดการฝ่ายอนุมัติ" value={execApproverText(claim, 'div_mgr')} />
+              <Field label="ผู้บริหารสายงานอนุมัติ" value={execApproverText(claim, 'path_exec')} />
+            </>
+          ) : <Field label="หัวหน้าผู้อนุมัติ" value={headApproverText(claim)} />}
           <Field label="เจ้าของเงินสด (ผู้อนุมัติจ่าย)" value={claim.approved_by_name ?? claim.approved_by ?? '-'} />
           <Field label="วันที่จ่าย" value={claim.transfer_date ? formatDate(claim.transfer_date) : '-'} />
           {(claim.debt_doc_no || needsDebtDoc(claim)) && (
@@ -261,15 +282,20 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
       )}
 
       {/* ผู้เปิดใบ: ส่งลิงก์ขออนุมัติทาง LINE (แบบ Advance) ระหว่างรอหัวหน้า/เจ้าของเงินสด */}
-      {isClerk && (claim.status === 'PENDING_HEAD' || claim.status === 'PENDING_APPROVAL') && (
+      {isClerk && (isPreHolder(claim.status) || claim.status === 'PENDING_APPROVAL') && (
         <PettyShareLink claim={claim} typeName={typeName} />
       )}
 
       {/* หัวหน้าของผู้ขอเบิก: อนุมัติก่อนเจ้าของเงินสดโอน (flow v3) — เจ้าของเงินสดที่เป็นหัวหน้าด้วยใช้แผงอนุมัติจ่ายข้างล่าง */}
-      {claim.status === 'PENDING_HEAD' && claim.can_head_approve && (!isHolder || user?.is_petty_super) && (
-        <Panel title="หัวหน้าอนุมัติ">
+      {isPreHolder(claim.status) && claim.can_head_approve && (!isHolder || user?.is_petty_super) && (
+        <Panel title={claim.status === 'PENDING_DIV_MGR' ? 'ผู้จัดการฝ่ายอนุมัติ'
+          : claim.status === 'PENDING_PATH_EXEC' ? 'ผู้บริหารสายงานอนุมัติ' : 'หัวหน้าอนุมัติ'}>
           <div className="space-y-3">
-            <p className="text-sm text-ink-700">อนุมัติแล้วใบไปที่เจ้าของเงินสด เพื่ออนุมัติจ่ายและโอนเงิน</p>
+            <p className="text-sm text-ink-700">
+              {claim.status === 'PENDING_DIV_MGR'
+                ? 'อนุมัติแล้วใบไปที่ผู้บริหารสายงาน (ถ้าฝ่ายนี้มี) แล้วถึงเจ้าของเงินสด'
+                : 'อนุมัติแล้วใบไปที่เจ้าของเงินสด เพื่ออนุมัติจ่ายและโอนเงิน'}
+            </p>
             <Button type="button" onClick={() => void act('head-approve')} disabled={busy !== null} className={PRIMARY_BTN}>
               {busy === 'head-approve' ? 'กำลังบันทึก...' : 'อนุมัติ'}
             </Button>
@@ -283,6 +309,11 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
       {claim.status === 'PENDING_HEAD' && isHolder && !user?.is_petty_super && (
         <p className="rounded-2xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
           ใบนี้ยอดเกินอำนาจอนุมัติของคุณตาม TOA ต้องรอหัวหน้าของผู้ขอเบิกอนุมัติก่อน แล้วคุณถึงอนุมัติจ่ายได้
+        </p>
+      )}
+      {(PETTY_EXEC_STATUSES as string[]).includes(claim.status) && isHolder && !user?.is_petty_super && (
+        <p className="rounded-2xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+          ใบนี้ยอดถึงเกณฑ์ผู้บริหาร ต้องรอผู้จัดการฝ่ายและผู้บริหารสายงานของผู้ขอเบิกอนุมัติก่อน แล้วคุณถึงอนุมัติจ่ายได้
         </p>
       )}
 

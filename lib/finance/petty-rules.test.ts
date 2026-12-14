@@ -25,6 +25,9 @@ describe('บรรทัดบอกว่าใบจะไปหาใคร 
   const base = { required_level: 2, holder_employee_id: '690189', holder_name: 'เสถียรพงษ์', over_cap: false, cap: 2000 };
   test('เจ้าของเงินสดครอบ → ไม่ต้องผ่านหัวหน้า', () =>
     expect(routeHint({ ...base, head_required: false })).toBe('เจ้าของเงินสด (เสถียรพงษ์) อนุมัติจ่ายได้เลย ไม่ต้องผ่านหัวหน้า'));
+  test('ค่าเดินทางยอดสูง → บอกขั้นผู้บริหาร (14/12/2026)', () =>
+    expect(routeHint({ ...base, head_required: false, exec_steps: ['DIV_MGR', 'PATH_EXEC'] }))
+      .toBe('ยอดถึงเกณฑ์ผู้บริหาร: ผู้จัดการฝ่าย → ผู้บริหารสายงาน อนุมัติก่อน แล้วถึงเจ้าของเงินสด'));
   test('ไม่ครอบ → บอกระดับหัวหน้า', () =>
     expect(routeHint({ ...base, head_required: true, required_level: 3 })).toBe('หัวหน้าระดับ 3 ขึ้นไปอนุมัติก่อน แล้วถึงเจ้าของเงินสด'));
   test('เกินเพดาน และยังไม่รู้', () => {

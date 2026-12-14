@@ -4,6 +4,7 @@ import { Check, FileText, Undo2 } from 'lucide-react';
 import type { PettyClaim, PettySpec } from '@/app/finance/types-petty';
 import { costCenterLabel } from '@/lib/finance/petty-cost-centers';
 import { formatDate } from '@/lib/finance/status';
+import { PETTY_STATUS_LABELS } from '@/lib/finance/petty-status';
 import { Field } from '../../FinanceShell';
 import { ClaimFiles } from './ClaimFiles';
 import type { ClaimFile } from './files-api';
@@ -32,7 +33,7 @@ export function HeadClaimCard({ claim, typeName, spec, files, mode, highlight = 
           <p className="text-xs text-gray-500">{openerName(claim)}</p>
         </div>
         {team ? <ClaimStatusPill status={claim.status} />
-          : pending ? <WaitingBadge text="รอหัวหน้าอนุมัติ" /> : <OutcomeBadge ok okText="อนุมัติแล้ว" noText="" />}
+          : pending ? <WaitingBadge text={PETTY_STATUS_LABELS[claim.status] ?? 'รอหัวหน้าอนุมัติ'} /> : <OutcomeBadge ok okText="อนุมัติแล้ว" noText="" />}
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">

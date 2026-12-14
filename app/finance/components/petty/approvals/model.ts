@@ -7,6 +7,7 @@ import { attachmentLabel } from '@/lib/finance/petty-payee-qr';
 import { needsDebtDoc } from '@/lib/finance/petty-debt';
 import { paidInCash } from '@/lib/finance/petty-payee';
 import { isHolderAttachment } from '@/lib/finance/petty-spec';
+import { isPreHolder } from '@/lib/finance/petty-status';
 import { formatDate } from '@/lib/finance/status';
 
 export type HolderView = 'pending' | 'clear' | 'history';
@@ -50,15 +51,19 @@ export function pendingClaims(claims: readonly PettyClaim[], fundId: number | nu
 
 /** ใบที่กำลังมา — ยังรอหัวหน้าของผู้ขอเบิกอนุมัติ เจ้าของเงินสดยังกดจ่ายไม่ได้ (flow v3) */
 export function waitingHeadClaims(claims: readonly PettyClaim[], fundId: number | null): PettyClaim[] {
-  return ofFund(claims, fundId).filter(c => c.status === 'PENDING_HEAD')
+  return ofFund(claims, fundId).filter(c => isPreHolder(c.status))
     .sort((a, b) => b.id - a.id);
 }
 
 /** ใบที่หัวหน้าคนนี้อนุมัติไปแล้ว — อนุมัติล่าสุดก่อน (แถบ อนุมัติ/ไม่อนุมัติแล้ว ของหัวหน้า) */
 export function headDoneClaims(claims: readonly PettyClaim[], me: string | null | undefined): PettyClaim[] {
   if (!me) return [];
-  return claims.filter(c => c.head_approved_by === me)
-    .sort((a, b) => (b.head_approved_at ?? '').localeCompare(a.head_approved_at ?? '') || b.id - a.id);
+  // ขั้นผู้บริหาร (14/12/2026): ผู้จัดการฝ่าย/ผู้บริหารสายงานที่กดไปแล้วก็เห็นในแถบนี้
+  const mine = (c: PettyClaim) => c.head_approved_by === me || c.path_exec_approved_by === me || c.div_mgr_approved_by === me;
+  const mineAt = (c: PettyClaim) => (c.head_approved_by === me ? c.head_approved_at
+    : c.path_exec_approved_by === me ? c.path_exec_approved_at : c.div_mgr_approved_at) ?? '';
+  return claims.filter(mine)
+    .sort((a, b) => mineAt(b).localeCompare(mineAt(a)) || b.id - a.id);
 }
 
 /** อนุมัติจ่ายแล้ว รอส่งเคลียร์ — วันที่จ่ายเก่าสุดก่อน เพราะรวมรอบตามช่วงวันที่จ่าย */
@@ -71,7 +76,7 @@ export function clearableClaims(claims: readonly PettyClaim[], fundId: number | 
 export function handledClaims(claims: readonly PettyClaim[], fundId: number | null): PettyClaim[] {
   // ตีกลับโดยหัวหน้า (ยังไม่มี head_approved_by) ไม่เคยถึงมือเจ้าของเงินสด จึงไม่นับ
   return ofFund(claims, fundId)
-    .filter(c => c.status !== 'PENDING_APPROVAL' && c.status !== 'PENDING_HEAD')
+    .filter(c => c.status !== 'PENDING_APPROVAL' && !isPreHolder(c.status))
     .filter(c => c.status !== 'RETURNED' || !!c.head_approved_by)
     .sort((a, b) => (b.approved_at ?? '').localeCompare(a.approved_at ?? '') || b.id - a.id);
 }

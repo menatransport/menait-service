@@ -4,8 +4,12 @@ import {
 } from './petty-status';
 
 describe('labels — flow v2 (29/10/2026)', () => {
-  test('ten live statuses (CANCELLED 4/12/2026) plus the old TRANSFERRED for history', () =>
-    expect(Object.keys(PETTY_STATUS_LABELS)).toHaveLength(11));
+  test('twelve live statuses (CANCELLED 4/12 · DIV_MGR/PATH_EXEC 14/12/2026) plus the old TRANSFERRED for history', () =>
+    expect(Object.keys(PETTY_STATUS_LABELS)).toHaveLength(13));
+  test('ขั้นผู้บริหารค่าเดินทางยอดสูง (14/12/2026) — ป้ายตรง BE', () => {
+    expect(PETTY_STATUS_LABELS.PENDING_DIV_MGR).toBe('รอผู้จัดการฝ่ายอนุมัติ');
+    expect(PETTY_STATUS_LABELS.PENDING_PATH_EXEC).toBe('รอผู้บริหารสายงานอนุมัติ');
+  });
   test('flow v3 (30/10/2026): หัวหน้าอนุมัติก่อนโอน', () =>
     expect(PETTY_STATUS_LABELS.PENDING_HEAD).toBe('รอหัวหน้าอนุมัติ'));
   test('wording matches the backend', () => {

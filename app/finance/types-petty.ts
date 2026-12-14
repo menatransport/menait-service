@@ -78,6 +78,9 @@ export type PettyClaim = {
   created_by_name?: string | null; approved_by_name?: string | null;
   /** หัวหน้าของผู้ขอเบิกที่อนุมัติก่อนโอน (flow v3 30/10/2026) — ใบเก่าว่าง */
   head_approved_by?: string | null; head_approved_by_name?: string | null; head_approved_at?: string | null;
+  /** ขั้นผู้บริหาร ค่าเดินทางยอดสูง (14/12/2026) — ผู้บริหารสายงานคนสุดท้ายลง head_approved_by ด้วย */
+  div_mgr_approved_by?: string | null; div_mgr_approved_by_name?: string | null; div_mgr_approved_at?: string | null;
+  path_exec_approved_by?: string | null; path_exec_approved_by_name?: string | null; path_exec_approved_at?: string | null;
   /** คนที่เปิดดูกดอนุมัติขั้นหัวหน้าได้ไหม (BE คิดจากสายงาน) — มีเฉพาะใบที่รอหัวหน้า */
   can_head_approve?: boolean;
   /** TOA ให้เจ้าของเงินสดอนุมัติเอง ไม่มีขั้นหัวหน้า (7/11/2026) — อนุมัติแล้วชื่อหัวหน้าผู้อนุมัติ = เจ้าของเงินสด */

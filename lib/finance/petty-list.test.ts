@@ -96,9 +96,11 @@ describe('flowPosition — แถบขั้นตอน', () => {
   // ขั้นที่ไฮไลต์ = ขั้นที่ใบกำลังรออยู่ ตรงกับป้ายสถานะ (23/11/2026: ใบรอเจ้าของเงินสดเคยไปไฮไลต์ที่หัวหน้า)
   test('eight steps in swimlane order (flow v3.2)', () =>
     expect(FLOW_STEPS.map(s => s.label)).toEqual(
-      ['ขออนุมัติ', 'หัวหน้า (ถ้าเกิน TOA)', 'เจ้าของเงินสดอนุมัติ', 'ส่งเคลียร์', 'หัวหน้าอนุมัติเคลียร์', 'บัญชีตรวจ', 'ตั้งเบิก/ทำจ่าย', 'ปิด']));
+      ['ขออนุมัติ', 'หัวหน้า/ผู้บริหาร', 'เจ้าของเงินสดอนุมัติ', 'ส่งเคลียร์', 'หัวหน้าอนุมัติเคลียร์', 'บัญชีตรวจ', 'ตั้งเบิก/ทำจ่าย', 'ปิด']));
   test('each on-track status highlights the step it waits on', () => {
     expect(flowPosition('PENDING_HEAD')).toEqual({ index: 1, offTrack: false });
+    expect(flowPosition('PENDING_DIV_MGR')).toEqual({ index: 1, offTrack: false });
+    expect(flowPosition('PENDING_PATH_EXEC')).toEqual({ index: 1, offTrack: false });
     expect(flowPosition('PENDING_APPROVAL')).toEqual({ index: 2, offTrack: false });
     expect(flowPosition('APPROVED')).toEqual({ index: 3, offTrack: false });
     expect(flowPosition('CLEAR_PENDING')).toEqual({ index: 4, offTrack: false });

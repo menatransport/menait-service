@@ -186,10 +186,13 @@ export type RoutePreview = {
   head_required: boolean; required_level: number | null;
   holder_employee_id: string | null; holder_name: string | null;
   over_cap: boolean; cap: number;
+  /** ขั้นผู้บริหารของค่าเดินทางยอดสูง (DIV_MGR / PATH_EXEC) · ว่าง = ทางเดิม (14/12/2026) */
+  exec_steps?: string[];
 };
 
-export function previewRoute(fundId: number | string, amount: number | string) {
+export function previewRoute(fundId: number | string, amount: number | string, expenseType?: string) {
   const qs = new URLSearchParams({ fund_id: String(fundId), amount: String(amount) });
+  if (expenseType) qs.set('expense_type', expenseType);
   return fetchJson<RoutePreview>(`/api/finance/petty/claims/route-preview?${qs.toString()}`);
 }
 

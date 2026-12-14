@@ -4,6 +4,8 @@ import { pettyApprovalLink, pettyApprovalMessage, pettyShareStep } from './petty
 describe('petty share link', () => {
   test('only the two waiting statuses get a link', () => {
     expect(pettyShareStep('PENDING_HEAD')).toBe('head');
+    expect(pettyShareStep('PENDING_DIV_MGR')).toBe('head');
+    expect(pettyShareStep('PENDING_PATH_EXEC')).toBe('head');
     expect(pettyShareStep('PENDING_APPROVAL')).toBe('holder');
     expect(pettyShareStep('APPROVED')).toBeNull();
     expect(pettyShareStep('RETURNED')).toBeNull();

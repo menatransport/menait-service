@@ -4,7 +4,8 @@ import { formatBaht } from './status';
 export type PettyShareStep = 'head' | 'holder';
 
 export function pettyShareStep(status: string | null | undefined): PettyShareStep | null {
-  if (status === 'PENDING_HEAD') return 'head';
+  // ขั้นผู้บริหาร (14/12/2026) ใช้หน้าหัวหน้าอนุมัติเดียวกัน
+  if (status === 'PENDING_HEAD' || status === 'PENDING_DIV_MGR' || status === 'PENDING_PATH_EXEC') return 'head';
   if (status === 'PENDING_APPROVAL') return 'holder';
   return null;
 }

@@ -304,6 +304,20 @@ describe('headDoneClaims (head history tab)', () => {
     expect(headDoneClaims(rows, '600050').map(c => c.id)).toEqual([2, 1]);
     expect(headDoneClaims(rows, null)).toEqual([]);
   });
+  test('ขั้นผู้บริหาร (14/12/2026): ผู้จัดการฝ่ายที่กดไปแล้วเห็นใบแม้ head_approved_by เป็นคนอื่น', () => {
+    const rows = [
+      claim({ id: 4, status: 'PENDING_PATH_EXEC', div_mgr_approved_by: '690079', div_mgr_approved_at: '2026-12-14T03:00:00Z' }),
+      claim({ id: 5, status: 'PENDING_APPROVAL', div_mgr_approved_by: '690079', div_mgr_approved_at: '2026-12-13T03:00:00Z',
+        path_exec_approved_by: '650400', path_exec_approved_at: '2026-12-15T03:00:00Z', head_approved_by: '650400' }),
+    ];
+    expect(headDoneClaims(rows, '690079').map(c => c.id)).toEqual([4, 5]);
+    expect(headDoneClaims(rows, '650400').map(c => c.id)).toEqual([5]);
+  });
+  test('ใบรอผู้บริหารนับเป็นใบที่กำลังมาของเจ้าของเงินสด ไม่ใช่ที่ทำแล้ว', () => {
+    const rows = [claim({ id: 6, status: 'PENDING_DIV_MGR' }), claim({ id: 7, status: 'PENDING_PATH_EXEC' })];
+    expect(waitingHeadClaims(rows, 1).map(c => c.id)).toEqual([7, 6]);
+    expect(handledClaims(rows, 1)).toEqual([]);
+  });
 });
 
 describe('splitByPrimary', () => {

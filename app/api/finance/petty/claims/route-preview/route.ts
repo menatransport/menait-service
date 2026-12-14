@@ -8,5 +8,6 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   return proxy(beUrl('/finance/petty/claims/route-preview', {
     created_by: guard.user.employee_id, fund_id: sp.get('fund_id'), amount: sp.get('amount'),
+    expense_type: sp.get('expense_type'),
   }));
 }
