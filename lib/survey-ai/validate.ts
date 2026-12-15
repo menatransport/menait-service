@@ -1,5 +1,5 @@
 import {
-    DATA_NONE, DATA_TYPES, EMPTY_ANSWER, FREQUENCIES, OTHER, OTHER_MAX_LENGTH, PAYMENTS, PURPOSES, TOOLS,
+    AWARENESS, DATA_NONE, DATA_TYPES, EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, TOOLS, WANTS,
     type Choice, type SurveyAnswer,
 } from './questions';
 
@@ -40,50 +40,61 @@ export function validateAnswer(input: unknown): ValidationResult {
     }
     const body = input as Record<string, unknown>;
 
-    if (typeof body.uses_ai !== 'boolean') return fail('uses_ai', 'กรุณาตอบข้อ 1 ว่าใช้ AI ในการทำงานไหม');
+    if (typeof body.uses_ai !== 'boolean') return fail('uses_ai', 'กรุณาตอบก่อนว่าใช้ AI ในการทำงานไหม');
 
-    // "ไม่ใช้" ends the survey — whatever else was sent is dropped
-    if (!body.uses_ai) return { ok: true, value: { ...EMPTY_ANSWER } };
+    // "ไม่ใช้" skips the usage questions — whatever was sent for them is dropped
+    if (!body.uses_ai) {
+        const wantsAi = pickOne(body.wants_ai, WANTS);
+        if (!wantsAi) return fail('wants_ai', 'กรุณาเลือกว่าอยากใช้ AI ช่วยงานไหม');
+        const awareness = pickOne(body.awareness, AWARENESS);
+        if (!awareness) return fail('awareness', 'กรุณาตอบข้อสุดท้ายเรื่องข้อมูลที่ใส่ใน AI');
+        return { ok: true, value: { ...EMPTY_ANSWER, wants_ai: wantsAi, awareness } };
+    }
 
     const tools = pickMany(body.tools, TOOLS);
-    if (!tools) return fail('tools', 'ตัวเลือกข้อ 2 ไม่ถูกต้อง');
-    if (!tools.length) return fail('tools', 'กรุณาเลือกข้อ 2 อย่างน้อยหนึ่งตัว');
+    if (!tools) return fail('tools', 'ตัวเลือก AI ที่ใช้ไม่ถูกต้อง');
+    if (!tools.length) return fail('tools', 'กรุณาเลือก AI ที่ใช้อย่างน้อยหนึ่งตัว');
     const toolsOther = tools.includes(OTHER) ? cleanText(body.tools_other) : '';
-    if (tools.includes(OTHER) && !toolsOther) return fail('tools_other', 'ข้อ 2 เลือก "อื่น ๆ" กรุณาพิมพ์ชื่อ AI ที่ใช้');
+    if (tools.includes(OTHER) && !toolsOther) return fail('tools_other', 'เลือก "อื่น ๆ" ไว้ กรุณาพิมพ์ชื่อ AI ที่ใช้');
 
     const purposes = pickMany(body.purposes, PURPOSES);
-    if (!purposes) return fail('purposes', 'ตัวเลือกข้อ 3 ไม่ถูกต้อง');
-    if (!purposes.length) return fail('purposes', 'กรุณาเลือกข้อ 3 อย่างน้อยหนึ่งเรื่อง');
+    if (!purposes) return fail('purposes', 'ตัวเลือกงานที่ใช้ AI ไม่ถูกต้อง');
+    if (!purposes.length) return fail('purposes', 'กรุณาเลือกว่าใช้ทำอะไรอย่างน้อยหนึ่งเรื่อง');
     const purposesOther = purposes.includes(OTHER) ? cleanText(body.purposes_other) : '';
-    if (purposes.includes(OTHER) && !purposesOther) return fail('purposes_other', 'ข้อ 3 เลือก "อื่น ๆ" กรุณาพิมพ์ว่าใช้ทำอะไร');
+    if (purposes.includes(OTHER) && !purposesOther) return fail('purposes_other', 'เลือก "อื่น ๆ" ไว้ กรุณาพิมพ์ว่าใช้ทำอะไร');
 
     const frequency = pickOne(body.frequency, FREQUENCIES);
-    if (!frequency) return fail('frequency', 'กรุณาเลือกข้อ 4 ว่าใช้บ่อยแค่ไหน');
+    if (!frequency) return fail('frequency', 'กรุณาเลือกว่าใช้บ่อยแค่ไหน');
 
-    const payment = pickOne(body.payment, PAYMENTS);
-    if (!payment) return fail('payment', 'กรุณาเลือกข้อ 5 ว่าฟรีหรือเสียเงิน');
+    const monthlyCost = pickOne(body.monthly_cost, MONTHLY_COSTS);
+    if (!monthlyCost) return fail('monthly_cost', 'กรุณาเลือกช่วงค่าใช้จ่ายต่อเดือน');
 
     const dataTypes = pickMany(body.data_types, DATA_TYPES);
-    if (!dataTypes) return fail('data_types', 'ตัวเลือกข้อ 6 ไม่ถูกต้อง');
-    if (!dataTypes.length) return fail('data_types', 'กรุณาเลือกข้อ 6 อย่างน้อยหนึ่งข้อ');
+    if (!dataTypes) return fail('data_types', 'ตัวเลือกข้อมูลที่เคยใส่ไม่ถูกต้อง');
+    if (!dataTypes.length) return fail('data_types', 'กรุณาเลือกข้อมูลที่เคยใส่อย่างน้อยหนึ่งข้อ');
     if (dataTypes.includes(DATA_NONE) && dataTypes.length > 1) {
-        return fail('data_types', 'ข้อ 6 ถ้าเลือก "ไม่เคยใส่ข้อมูลบริษัท" เลือกข้ออื่นพร้อมกันไม่ได้');
+        return fail('data_types', 'ถ้าเลือก "ไม่เคยใส่ข้อมูลบริษัท" เลือกข้ออื่นพร้อมกันไม่ได้');
     }
     const dataOther = dataTypes.includes(OTHER) ? cleanText(body.data_other) : '';
-    if (dataTypes.includes(OTHER) && !dataOther) return fail('data_other', 'ข้อ 6 เลือก "อื่น ๆ" กรุณาพิมพ์ว่าเป็นข้อมูลแบบไหน');
+    if (dataTypes.includes(OTHER) && !dataOther) return fail('data_other', 'เลือก "อื่น ๆ" ไว้ กรุณาพิมพ์ว่าเป็นข้อมูลแบบไหน');
+
+    const awareness = pickOne(body.awareness, AWARENESS);
+    if (!awareness) return fail('awareness', 'กรุณาตอบข้อสุดท้ายเรื่องข้อมูลที่ใส่ใน AI');
 
     return {
         ok: true,
         value: {
             uses_ai: true,
+            wants_ai: null,
             tools,
             tools_other: toolsOther || null,
             purposes,
             purposes_other: purposesOther || null,
             frequency,
-            payment,
+            monthly_cost: monthlyCost,
             data_types: dataTypes,
             data_other: dataOther || null,
+            awareness,
         },
     };
 }

@@ -7,9 +7,12 @@ const full = {
     tools: ['chatgpt', 'gemini'],
     purposes: ['writing', 'translate'],
     frequency: 'weekly',
-    payment: 'free',
+    monthly_cost: 'lt500',
     data_types: ['pricing', 'customer'],
+    awareness: 'heard',
 };
+
+const notUsing = { uses_ai: false, wants_ai: 'yes', awareness: 'new' };
 
 const errorOf = (input: unknown) => {
     const r = validateAnswer(input);
@@ -23,21 +26,35 @@ describe('validateAnswer', () => {
             ok: true,
             value: {
                 uses_ai: true,
+                wants_ai: null,
                 tools: ['chatgpt', 'gemini'],
                 tools_other: null,
                 purposes: ['writing', 'translate'],
                 purposes_other: null,
                 frequency: 'weekly',
-                payment: 'free',
+                monthly_cost: 'lt500',
                 data_types: ['customer', 'pricing'],
                 data_other: null,
+                awareness: 'heard',
             },
         });
     });
 
-    test('"ไม่ใช้" ends the survey and drops everything else that was sent', () => {
-        const r = validateAnswer({ ...full, uses_ai: false, tools_other: 'x' });
-        expect(r).toEqual({ ok: true, value: EMPTY_ANSWER });
+    test('"ไม่ใช้" keeps only "อยากใช้ไหม" and the awareness answer; usage answers sent along are dropped', () => {
+        const r = validateAnswer({ ...full, ...notUsing, tools_other: 'x' });
+        expect(r).toEqual({ ok: true, value: { ...EMPTY_ANSWER, wants_ai: 'yes', awareness: 'new' } });
+    });
+
+    test('"ไม่ใช้" still has to say whether they want to, and answer the awareness question', () => {
+        expect(errorOf({ uses_ai: false })).toBe('wants_ai');
+        expect(errorOf({ ...notUsing, wants_ai: 'maybe' })).toBe('wants_ai');
+        expect(errorOf({ ...notUsing, awareness: undefined })).toBe('awareness');
+        expect(errorOf({ ...notUsing, awareness: 'nope' })).toBe('awareness');
+    });
+
+    test('"อยากใช้ไหม" is not stored for someone who uses AI', () => {
+        const r = validateAnswer({ ...full, wants_ai: 'no' });
+        expect(r.ok && r.value.wants_ai).toBeNull();
     });
 
     test('question 1 must be answered with true/false', () => {
@@ -49,18 +66,20 @@ describe('validateAnswer', () => {
         expect(errorOf({ ...full, tools: ['chatgpt', 'skynet'] })).toBe('tools');
         expect(errorOf({ ...full, purposes: ['hack'] })).toBe('purposes');
         expect(errorOf({ ...full, frequency: 'hourly' })).toBe('frequency');
-        expect(errorOf({ ...full, payment: 'stolen' })).toBe('payment');
+        expect(errorOf({ ...full, monthly_cost: '999' })).toBe('monthly_cost');
+        expect(errorOf({ ...full, awareness: 'x' })).toBe('awareness');
         expect(errorOf({ ...full, data_types: ['everything'] })).toBe('data_types');
         expect(errorOf({ ...full, tools: 'chatgpt' })).toBe('tools');
         expect(errorOf({ ...full, tools: [1, 2] })).toBe('tools');
     });
 
-    test('questions 2–6 are required once question 1 is "ใช้"', () => {
+    test('the usage questions and the awareness question are required once question 1 is "ใช้"', () => {
         expect(errorOf({ ...full, tools: [] })).toBe('tools');
         expect(errorOf({ ...full, purposes: [] })).toBe('purposes');
         expect(errorOf({ ...full, frequency: null })).toBe('frequency');
-        expect(errorOf({ ...full, payment: undefined })).toBe('payment');
+        expect(errorOf({ ...full, monthly_cost: undefined })).toBe('monthly_cost');
         expect(errorOf({ ...full, data_types: [] })).toBe('data_types');
+        expect(errorOf({ ...full, awareness: null })).toBe('awareness');
     });
 
     test('"อื่น ๆ" needs its text; the text is trimmed, squeezed and capped at 200', () => {

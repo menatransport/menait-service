@@ -21,7 +21,7 @@ const answer = (employee_id: string, over: Partial<AnswerRow> = {}): AnswerRow =
 });
 
 const using = (employee_id: string, over: Partial<AnswerRow> = {}) => answer(employee_id, {
-    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', payment: 'free', data_types: ['none'], ...over,
+    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', monthly_cost: 'free', data_types: ['none'], awareness: 'know', ...over,
 });
 
 const count = (list: { key: string; count: number }[], key: string) => list.find(c => c.key === key)?.count;
@@ -40,8 +40,8 @@ describe('isInTarget', () => {
 describe('summarize', () => {
     const answers = [
         using('1', { tools: ['chatgpt', 'gemini'], purposes: ['writing', 'data'], frequency: 'weekly', data_types: ['customer', 'pricing'] }),
-        answer('2'),                                    // ไม่ใช้
-        using('4', { payment: 'self_paid' }),
+        answer('2', { wants_ai: 'yes', awareness: 'new' }), // ไม่ใช้
+        using('4', { monthly_cost: '500_1000', awareness: 'heard' }),
         using('5', { tools: ['claude'] }),              // executive: counted in totals, not in target
         using('99', { tools: ['copilot'] }),            // no longer an active employee
     ];
@@ -80,9 +80,21 @@ describe('summarize', () => {
         expect(count(s.frequency, 'daily')).toBe(3);
         expect(count(s.frequency, 'weekly')).toBe(1);
         expect(s.frequency.reduce((n, c) => n + c.count, 0)).toBe(s.uses_ai);
-        expect(count(s.payment, 'free')).toBe(3);
-        expect(count(s.payment, 'self_paid')).toBe(1);
-        expect(s.payment.reduce((n, c) => n + c.count, 0)).toBe(s.uses_ai);
+        expect(count(s.monthly_cost, 'free')).toBe(3);
+        expect(count(s.monthly_cost, '500_1000')).toBe(1);
+        expect(s.monthly_cost.reduce((n, c) => n + c.count, 0)).toBe(s.uses_ai);
+    });
+
+    test('"อยากใช้ไหม" counts only people who do not use AI', () => {
+        expect(count(s.wants_ai, 'yes')).toBe(1);
+        expect(s.wants_ai.reduce((n, c) => n + c.count, 0)).toBe(s.not_uses_ai);
+    });
+
+    test('awareness counts everyone who answered', () => {
+        expect(count(s.awareness, 'know')).toBe(3);
+        expect(count(s.awareness, 'heard')).toBe(1);
+        expect(count(s.awareness, 'new')).toBe(1);
+        expect(s.awareness.reduce((n, c) => n + c.count, 0)).toBe(s.answers_total);
     });
 
     test('every choice is listed even with zero answers, in question order', () => {

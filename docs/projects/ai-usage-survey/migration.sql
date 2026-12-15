@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS survey_ai_config (
 
 INSERT INTO survey_ai_config (id, is_open) VALUES (1, true) ON CONFLICT (id) DO NOTHING;
 
+-- 15/12/2026 — question changes: "อยากใช้ไหม" for non-users, monthly cost range instead of free / paid,
+-- and an awareness question for everyone. Three nullable columns; `payment` stays but is no longer used.
+ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS wants_ai     text;   -- only when uses_ai = false
+ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS monthly_cost text;   -- Q5 (was payment)
+ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS awareness    text;   -- asked of everyone
+
 COMMIT;
 
 -- Undo (only if the feature is dropped; this deletes every answer):

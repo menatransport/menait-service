@@ -41,11 +41,28 @@ export const FREQUENCIES: Choice[] = [
     { key: 'rarely', label: 'นาน ๆ ที' },
 ];
 
-export const PAYMENTS: Choice[] = [
-    { key: 'free', label: 'ฟรี' },
-    { key: 'self_paid', label: 'เสียเงินเอง' },
-    { key: 'company_paid', label: 'บริษัทจ่าย' },
-    { key: 'mixed', label: 'ทั้งฟรีและเสียเงิน' },
+/** Asked only of people who answered "ไม่ใช้" */
+export const WANTS: Choice[] = [
+    { key: 'yes', label: 'อยากใช้' },
+    { key: 'unsure', label: 'ยังไม่แน่ใจ' },
+    { key: 'no', label: 'ไม่อยากใช้' },
+];
+
+/** What the person spends a month on every AI tool together (replaced the old free / paid question) */
+export const MONTHLY_COSTS: Choice[] = [
+    { key: 'free', label: 'ไม่เสียเงิน (ใช้แบบฟรี)' },
+    { key: 'lt500', label: 'ไม่เกิน 500 บาท' },
+    { key: '500_1000', label: '501–1,000 บาท' },
+    { key: '1000_3000', label: '1,001–3,000 บาท' },
+    { key: 'gt3000', label: 'มากกว่า 3,000 บาท' },
+    { key: 'unknown', label: 'ไม่ทราบยอด (บริษัทจ่ายให้)' },
+];
+
+/** Asked of everyone: do they know what happens to what they type into an AI */
+export const AWARENESS: Choice[] = [
+    { key: 'know', label: 'รู้อยู่แล้ว' },
+    { key: 'heard', label: 'เคยได้ยิน แต่ไม่แน่ใจ' },
+    { key: 'new', label: 'เพิ่งรู้ตอนนี้' },
 ];
 
 export const DATA_TYPES: Choice[] = [
@@ -62,33 +79,41 @@ export const QUESTION_TITLES = {
     tools: 'ใช้ตัวไหน',
     purposes: 'ใช้ทำอะไร',
     frequency: 'ใช้บ่อยแค่ไหน',
-    payment: 'ฟรีหรือเสียเงิน',
-    data_types: 'เคยใส่ข้อมูลบริษัทแบบไหน',
+    wants_ai: 'อยากใช้ AI ช่วยงานไหม',
+    monthly_cost: 'เสียค่าใช้จ่ายเดือนละเท่าไหร่',
+    data_types: 'เคยใส่ข้อมูลแบบไหนบ้าง',
+    awareness: 'รู้ไหมว่าข้อมูลที่ใส่ใน AI อาจถูกเก็บไว้และนำไปฝึก AI ต่อ',
 } as const;
 
 /** One person's answer, as stored (survey_ai_usage) and as sent by the form */
 export interface SurveyAnswer {
     uses_ai: boolean;
+    /** only when uses_ai is false */
+    wants_ai: string | null;
     tools: string[];
     tools_other: string | null;
     purposes: string[];
     purposes_other: string | null;
     frequency: string | null;
-    payment: string | null;
+    monthly_cost: string | null;
     data_types: string[];
     data_other: string | null;
+    /** asked of everyone */
+    awareness: string | null;
 }
 
 export const EMPTY_ANSWER: SurveyAnswer = {
     uses_ai: false,
+    wants_ai: null,
     tools: [],
     tools_other: null,
     purposes: [],
     purposes_other: null,
     frequency: null,
-    payment: null,
+    monthly_cost: null,
     data_types: [],
     data_other: null,
+    awareness: null,
 };
 
 export const labelOf = (choices: Choice[], key: string | null | undefined) =>

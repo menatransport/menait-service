@@ -16,8 +16,9 @@ export interface SurveyConfig {
     updated_at: string | null;
 }
 
-const ANSWER_COLUMNS = `employee_id, fullname, department, uses_ai, tools, tools_other, purposes, purposes_other,
-    frequency, payment, data_types, data_other, created_at, updated_at`;
+// `payment` (the old free / paid question) stays in the table but is no longer read or written
+const ANSWER_COLUMNS = `employee_id, fullname, department, uses_ai, wants_ai, tools, tools_other, purposes, purposes_other,
+    frequency, monthly_cost, data_types, data_other, awareness, created_at, updated_at`;
 
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 
@@ -28,14 +29,16 @@ const toAnswerRow = (r: Row): AnswerRow => ({
     fullname: r.fullname,
     department: r.department,
     uses_ai: r.uses_ai,
+    wants_ai: r.wants_ai ?? null,
     tools: r.tools ?? [],
     tools_other: r.tools_other,
     purposes: r.purposes ?? [],
     purposes_other: r.purposes_other,
     frequency: r.frequency,
-    payment: r.payment,
+    monthly_cost: r.monthly_cost ?? null,
     data_types: r.data_types ?? [],
     data_other: r.data_other,
+    awareness: r.awareness ?? null,
     updated_at: iso(r.updated_at),
 });
 
@@ -69,15 +72,16 @@ export async function saveAnswer(
 ): Promise<AnswerRow> {
     const res = await query(
         `INSERT INTO survey_ai_usage
-            (employee_id, fullname, department, uses_ai, tools, tools_other, purposes, purposes_other,
-             frequency, payment, data_types, data_other)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            (employee_id, fullname, department, uses_ai, wants_ai, tools, tools_other, purposes, purposes_other,
+             frequency, monthly_cost, data_types, data_other, awareness)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT (employee_id) DO UPDATE SET
-            fullname = $2, department = $3, uses_ai = $4, tools = $5, tools_other = $6, purposes = $7,
-            purposes_other = $8, frequency = $9, payment = $10, data_types = $11, data_other = $12, updated_at = now()
+            fullname = $2, department = $3, uses_ai = $4, wants_ai = $5, tools = $6, tools_other = $7, purposes = $8,
+            purposes_other = $9, frequency = $10, monthly_cost = $11, data_types = $12, data_other = $13, awareness = $14,
+            updated_at = now()
          RETURNING ${ANSWER_COLUMNS}`,
-        [who.employee_id, who.fullname, who.department, a.uses_ai, a.tools, a.tools_other, a.purposes, a.purposes_other,
-            a.frequency, a.payment, a.data_types, a.data_other],
+        [who.employee_id, who.fullname, who.department, a.uses_ai, a.wants_ai, a.tools, a.tools_other, a.purposes,
+            a.purposes_other, a.frequency, a.monthly_cost, a.data_types, a.data_other, a.awareness],
     );
     return toAnswerRow(res.rows[0]);
 }

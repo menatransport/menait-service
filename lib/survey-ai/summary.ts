@@ -1,5 +1,5 @@
 import {
-    DATA_TYPES, FREQUENCIES, PAYMENTS, PURPOSES, TOOLS, type Choice, type SurveyAnswer,
+    AWARENESS, DATA_TYPES, FREQUENCIES, MONTHLY_COSTS, PURPOSES, TOOLS, WANTS, type Choice, type SurveyAnswer,
 } from './questions';
 import { isInTarget, type Person } from './target';
 
@@ -37,12 +37,16 @@ export interface SurveySummary {
     outside_target: number;
     uses_ai: number;
     not_uses_ai: number;
+    /** Counts are people among those who answered "ไม่ใช้" */
+    wants_ai: ChoiceCount[];
     /** Counts are people among those who answered "ใช้" */
     tools: ChoiceCount[];
     purposes: ChoiceCount[];
     frequency: ChoiceCount[];
-    payment: ChoiceCount[];
+    monthly_cost: ChoiceCount[];
     data_types: ChoiceCount[];
+    /** Counts are people among everyone who answered */
+    awareness: ChoiceCount[];
     /** Target people only, largest department first */
     departments: DepartmentCount[];
 }
@@ -63,6 +67,7 @@ export function summarize(people: Person[], answers: AnswerRow[]): SurveySummary
     const answeredIds = new Set(answers.map(a => a.employee_id));
     const pending = target.filter(p => !answeredIds.has(p.employee_id));
     const users = answers.filter(a => a.uses_ai);
+    const nonUsers = answers.filter(a => !a.uses_ai);
 
     const byDept = new Map<string, DepartmentCount>();
     for (const p of target) {
@@ -81,12 +86,14 @@ export function summarize(people: Person[], answers: AnswerRow[]): SurveySummary
         answers_total: answers.length,
         outside_target: answers.filter(a => !targetIds.has(a.employee_id)).length,
         uses_ai: users.length,
-        not_uses_ai: answers.length - users.length,
+        not_uses_ai: nonUsers.length,
+        wants_ai: countOne(WANTS, nonUsers, r => r.wants_ai),
         tools: countMany(TOOLS, users, r => r.tools),
         purposes: countMany(PURPOSES, users, r => r.purposes),
         frequency: countOne(FREQUENCIES, users, r => r.frequency),
-        payment: countOne(PAYMENTS, users, r => r.payment),
+        monthly_cost: countOne(MONTHLY_COSTS, users, r => r.monthly_cost),
         data_types: countMany(DATA_TYPES, users, r => r.data_types),
+        awareness: countOne(AWARENESS, answers, r => r.awareness),
         departments: [...byDept.values()].sort((a, b) => b.total - a.total || a.department.localeCompare(b.department, 'th')),
     };
 }

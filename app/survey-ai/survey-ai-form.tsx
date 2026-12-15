@@ -9,7 +9,7 @@ import { SubmitSuccess } from '@/components/ui/submit-success';
 import { ContentLoading } from '@/components/ui/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import {
-    DATA_NONE, DATA_TYPES, EMPTY_ANSWER, FREQUENCIES, OTHER, OTHER_MAX_LENGTH, PAYMENTS, PURPOSES, QUESTION_TITLES, TOOLS,
+    AWARENESS, DATA_NONE, DATA_TYPES, EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, QUESTION_TITLES, TOOLS, WANTS,
     type Choice, type SurveyAnswer,
 } from '@/lib/survey-ai/questions';
 import { validateAnswer, type AnswerField } from '@/lib/survey-ai/validate';
@@ -27,10 +27,12 @@ function Question({ no, title, hint, error, children }: {
 }) {
     return (
         <fieldset className="space-y-3">
-            <legend className="flex items-baseline gap-2 text-base font-semibold text-gray-900">
+            <legend className="flex items-start gap-2 text-base font-semibold text-gray-900">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm text-white">{no}</span>
-                <span>{title}</span>
-                {hint && <span className="text-sm font-normal text-gray-500">{hint}</span>}
+                <span className="pt-0.5">
+                    {title}
+                    {hint && <span className="ml-2 text-sm font-normal text-gray-500">{hint}</span>}
+                </span>
             </legend>
             {children}
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -274,15 +276,15 @@ export function SurveyAiForm() {
                                             <Chips choices={FREQUENCIES} selected={form.frequency ? [form.frequency] : []} multi={false} disabled={locked} onToggle={k => set({ frequency: k })} />
                                         </Question>
 
-                                        <Question no={5} title={QUESTION_TITLES.payment} error={errorFor('payment')}>
-                                            <Chips choices={PAYMENTS} selected={form.payment ? [form.payment] : []} multi={false} disabled={locked} onToggle={k => set({ payment: k })} />
+                                        <Question no={5} title={QUESTION_TITLES.monthly_cost} hint="รวม AI ทุกตัวที่ใช้" error={errorFor('monthly_cost')}>
+                                            <Chips choices={MONTHLY_COSTS} selected={form.monthly_cost ? [form.monthly_cost] : []} multi={false} disabled={locked} onToggle={k => set({ monthly_cost: k })} />
                                         </Question>
 
                                         <Question no={6} title={QUESTION_TITLES.data_types} hint="เลือกได้หลายข้อ" error={errorFor('data_types', 'data_other')}>
                                             <Chips choices={DATA_TYPES} selected={form.data_types} multi disabled={locked} onToggle={toggleData} />
                                             {form.data_types.includes(OTHER) && (
                                                 <Input
-                                                    aria-label="ข้อมูลบริษัทแบบอื่นที่เคยใส่"
+                                                    aria-label="ข้อมูลแบบอื่นที่เคยใส่"
                                                     placeholder="พิมพ์ว่าเป็นข้อมูลแบบไหน"
                                                     maxLength={OTHER_MAX_LENGTH}
                                                     disabled={locked}
@@ -294,8 +296,16 @@ export function SurveyAiForm() {
                                     </>
                                 )}
 
-                                {answered && !form.uses_ai && open && (
-                                    <p className="text-sm text-gray-600">ตอบแค่นี้พอครับ กดส่งได้เลย</p>
+                                {answered && !form.uses_ai && (
+                                    <Question no={2} title={QUESTION_TITLES.wants_ai} error={errorFor('wants_ai')}>
+                                        <Chips choices={WANTS} selected={form.wants_ai ? [form.wants_ai] : []} multi={false} disabled={locked} onToggle={k => set({ wants_ai: k })} />
+                                    </Question>
+                                )}
+
+                                {answered && (
+                                    <Question no={form.uses_ai ? 7 : 3} title={QUESTION_TITLES.awareness} hint="โดยเฉพาะบัญชีส่วนตัวหรือแบบฟรี" error={errorFor('awareness')}>
+                                        <Chips choices={AWARENESS} selected={form.awareness ? [form.awareness] : []} multi={false} disabled={locked} onToggle={k => set({ awareness: k })} />
+                                    </Question>
                                 )}
 
                                 {open && (

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ContentLoading } from '@/components/ui/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import {
-    DATA_TYPES, FREQUENCIES, PAYMENTS, PURPOSES, QUESTION_TITLES, TOOLS, labelOf, labelsOf,
+    AWARENESS, DATA_TYPES, FREQUENCIES, MONTHLY_COSTS, PURPOSES, QUESTION_TITLES, TOOLS, WANTS, labelOf, labelsOf,
 } from '@/lib/survey-ai/questions';
 import type { AnswerRow, ChoiceCount, SurveySummary } from '@/lib/survey-ai/summary';
 
@@ -44,16 +44,20 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
     );
 }
 
-/** One bar per choice, every number shown. Percent is of the people who use AI. */
-function BarList({ no, title, rows, base, note }: { no: number; title: string; rows: ChoiceCount[]; base: number; note?: string }) {
+/** One bar per choice, every number shown. `base` is the group the percent is of. */
+function BarList({ title, rows, base, note, single }: {
+    title: string; rows: ChoiceCount[]; base: number; note: string; single?: boolean;
+}) {
     const max = Math.max(1, ...rows.map(r => r.count));
+    // pick-one questions should add up to `base`; the gap is people who answered before the question was added
+    const missing = single ? base - rows.reduce((n, r) => n + r.count, 0) : 0;
     return (
         <section className="rounded-xl border border-gray-200 p-4">
-            <h3 className="font-semibold text-gray-900">{no}. {title}</h3>
-            {note && <p className="text-xs text-gray-500">{note}</p>}
+            <h3 className="font-semibold text-gray-900">{title}</h3>
+            <p className="text-xs text-gray-500">{note}</p>
             <ul className="mt-3 space-y-2">
                 {rows.map(r => (
-                    <li key={r.key} className="grid grid-cols-[minmax(0,11rem)_1fr_5.5rem] items-center gap-3 text-sm">
+                    <li key={r.key} className="grid grid-cols-[minmax(0,12rem)_1fr_5.5rem] items-center gap-3 text-sm">
                         <span className="truncate text-gray-700" title={r.label}>{r.label}</span>
                         <span className="h-3 rounded-full bg-gray-100" aria-hidden>
                             <span className="block h-3 rounded-full bg-brand-600" style={{ width: `${(r.count / max) * 100}%` }} />
@@ -64,6 +68,9 @@ function BarList({ no, title, rows, base, note }: { no: number; title: string; r
                     </li>
                 ))}
             </ul>
+            {missing > 0 && (
+                <p className="mt-2 text-xs text-amber-700">ยังไม่ได้ตอบข้อนี้ {missing} คน (ตอบไว้ก่อนเพิ่มคำถามนี้)</p>
+            )}
         </section>
     );
 }
@@ -142,12 +149,14 @@ export function ResultsContent() {
             'ชื่อ-นามสกุล': a.fullname,
             'แผนก': a.department,
             'กลุ่ม': a.in_target ? 'ในเป้า' : 'นอกเป้า',
-            [`1. ${QUESTION_TITLES.uses_ai}`]: a.uses_ai ? 'ใช้' : 'ไม่ใช้',
-            [`2. ${QUESTION_TITLES.tools}`]: labelsOf(TOOLS, a.tools, a.tools_other),
-            [`3. ${QUESTION_TITLES.purposes}`]: labelsOf(PURPOSES, a.purposes, a.purposes_other),
-            [`4. ${QUESTION_TITLES.frequency}`]: labelOf(FREQUENCIES, a.frequency),
-            [`5. ${QUESTION_TITLES.payment}`]: labelOf(PAYMENTS, a.payment),
-            [`6. ${QUESTION_TITLES.data_types}`]: labelsOf(DATA_TYPES, a.data_types, a.data_other),
+            [QUESTION_TITLES.uses_ai]: a.uses_ai ? 'ใช้' : 'ไม่ใช้',
+            [QUESTION_TITLES.wants_ai]: labelOf(WANTS, a.wants_ai),
+            [QUESTION_TITLES.tools]: labelsOf(TOOLS, a.tools, a.tools_other),
+            [QUESTION_TITLES.purposes]: labelsOf(PURPOSES, a.purposes, a.purposes_other),
+            [QUESTION_TITLES.frequency]: labelOf(FREQUENCIES, a.frequency),
+            [QUESTION_TITLES.monthly_cost]: labelOf(MONTHLY_COSTS, a.monthly_cost),
+            [QUESTION_TITLES.data_types]: labelsOf(DATA_TYPES, a.data_types, a.data_other),
+            [QUESTION_TITLES.awareness]: labelOf(AWARENESS, a.awareness),
             'ตอบล่าสุด': a.updated_at ? new Date(a.updated_at).toLocaleString('th-TH') : '',
         }));
         const pendingRows = data.summary.pending.map(p => ({
@@ -261,11 +270,13 @@ export function ResultsContent() {
                 <div className="space-y-4">
                     {s.answers_total === 0 && <p className="text-sm text-gray-500">ยังไม่มีใครตอบ ส่งลิงก์แบบสำรวจให้พนักงานก่อนครับ</p>}
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        <BarList no={2} title={QUESTION_TITLES.tools} rows={s.tools} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายตัว · % ของคนที่ใช้ AI" />
-                        <BarList no={3} title={QUESTION_TITLES.purposes} rows={s.purposes} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายเรื่อง · % ของคนที่ใช้ AI" />
-                        <BarList no={4} title={QUESTION_TITLES.frequency} rows={s.frequency} base={s.uses_ai} />
-                        <BarList no={5} title={QUESTION_TITLES.payment} rows={s.payment} base={s.uses_ai} />
-                        <BarList no={6} title={QUESTION_TITLES.data_types} rows={s.data_types} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายข้อ · % ของคนที่ใช้ AI" />
+                        <BarList title={QUESTION_TITLES.tools} rows={s.tools} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายตัว · % ของคนที่ใช้ AI" />
+                        <BarList title={QUESTION_TITLES.purposes} rows={s.purposes} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายเรื่อง · % ของคนที่ใช้ AI" />
+                        <BarList title={QUESTION_TITLES.frequency} rows={s.frequency} single base={s.uses_ai} note="% ของคนที่ใช้ AI" />
+                        <BarList title={QUESTION_TITLES.monthly_cost} rows={s.monthly_cost} single base={s.uses_ai} note="รวม AI ทุกตัวที่ใช้ · % ของคนที่ใช้ AI" />
+                        <BarList title={QUESTION_TITLES.data_types} rows={s.data_types} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายข้อ · % ของคนที่ใช้ AI" />
+                        <BarList title={QUESTION_TITLES.awareness} rows={s.awareness} single base={s.answers_total} note="ถามทุกคน · % ของคนที่ตอบ" />
+                        <BarList title={`คนที่ไม่ใช้: ${QUESTION_TITLES.wants_ai}`} rows={s.wants_ai} single base={s.not_uses_ai} note="% ของคนที่ตอบว่าไม่ใช้" />
                     </div>
                     <section className="rounded-xl border border-gray-200 p-4">
                         <h3 className="font-semibold text-gray-900">รายแผนก (เฉพาะคนในเป้า)</h3>
@@ -336,17 +347,19 @@ export function ResultsContent() {
                     <p className="text-sm text-gray-500">ยังไม่มีคำตอบ</p>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[60rem] text-sm">
+                        <table className="w-full min-w-[72rem] text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200 text-left text-gray-500">
                                     <th className="py-2 pr-3 font-medium">ชื่อ-นามสกุล</th>
                                     <th className="py-2 px-3 font-medium">แผนก</th>
                                     <th className="py-2 px-3 font-medium">ใช้ AI</th>
+                                    <th className="py-2 px-3 font-medium">อยากใช้ไหม</th>
                                     <th className="py-2 px-3 font-medium">ตัวที่ใช้</th>
                                     <th className="py-2 px-3 font-medium">ใช้ทำอะไร</th>
                                     <th className="py-2 px-3 font-medium">ความถี่</th>
-                                    <th className="py-2 px-3 font-medium">ฟรี/เสียเงิน</th>
-                                    <th className="py-2 pl-3 font-medium">ข้อมูลบริษัทที่เคยใส่</th>
+                                    <th className="py-2 px-3 font-medium">ค่าใช้จ่าย/เดือน</th>
+                                    <th className="py-2 px-3 font-medium">ข้อมูลที่เคยใส่</th>
+                                    <th className="py-2 pl-3 font-medium">รู้เรื่องข้อมูลถูกเก็บ</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -358,11 +371,13 @@ export function ResultsContent() {
                                         </td>
                                         <td className="py-2 px-3 text-gray-700">{a.department}</td>
                                         <td className="py-2 px-3">{a.uses_ai ? 'ใช้' : 'ไม่ใช้'}</td>
+                                        <td className="py-2 px-3 text-gray-700">{labelOf(WANTS, a.wants_ai)}</td>
                                         <td className="py-2 px-3 text-gray-700">{labelsOf(TOOLS, a.tools, a.tools_other)}</td>
                                         <td className="py-2 px-3 text-gray-700">{labelsOf(PURPOSES, a.purposes, a.purposes_other)}</td>
                                         <td className="py-2 px-3 text-gray-700">{labelOf(FREQUENCIES, a.frequency)}</td>
-                                        <td className="py-2 px-3 text-gray-700">{labelOf(PAYMENTS, a.payment)}</td>
-                                        <td className="py-2 pl-3 text-gray-700">{labelsOf(DATA_TYPES, a.data_types, a.data_other)}</td>
+                                        <td className="py-2 px-3 text-gray-700">{labelOf(MONTHLY_COSTS, a.monthly_cost)}</td>
+                                        <td className="py-2 px-3 text-gray-700">{labelsOf(DATA_TYPES, a.data_types, a.data_other)}</td>
+                                        <td className="py-2 pl-3 text-gray-700">{labelOf(AWARENESS, a.awareness)}</td>
                                     </tr>
                                 ))}
                             </tbody>
