@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { claimRole, clerkNameOf, codeSummary, coverRows, coverSheetHtml, groupByClerk, partLabel, roundGroup, splitByFleetRole } from './petty-cover';
+import { claimRole, clerkNameOf, codeSummary, coverRows, coverSheetHtml, groupByClerk, partLabel, roundGroup, sortByFormId, splitByFleetRole } from './petty-cover';
 import type { PettyClaim } from '@/app/finance/types-petty';
 
 const CLAIMS = [
@@ -213,11 +213,11 @@ describe('ใบปะหน้าแผ่นเดียว เรียงต
     expect(parts[1].total).toBe(1200);
   });
   const html = coverSheetHtml({ group, types: TYPES, clerkName: 'x', branchCode: '03', divisionCode: 'B02', mode: 'round', batchNo: 'B1' });
-  test('one sheet for the whole round, rows grouped by fleet × role with a role column (Noon 4/12/2026)', () => {
+  test('one sheet for the whole round, rows sorted by form id with a role column (15/12/2026)', () => {
     expect(html.match(/<section class="doc-part">/g)).toHaveLength(1);
     expect(html).not.toContain('<span>แผ่น</span>');
     expect(html).toContain('<span>รหัสใบสำคัญจ่าย</span><b>3200, 3300, 3B02</b>');
-    const order = ['A2', 'A1', 'A4', 'A3', 'A5'].map(id => html.indexOf(`<td class="nw">${id}</td>`));
+    const order = ['A1', 'A2', 'A3', 'A4', 'A5'].map(id => html.indexOf(`<td class="nw">${id}</td>`));
     expect(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1]))).toBe(true);
     expect(html).toContain('<th class="c" style="width:15mm">พจส./พจร.</th>');
   });
@@ -231,6 +231,12 @@ describe('ใบปะหน้าแผ่นเดียว เรียงต
     const one = coverSheetHtml({ group: roundGroup({ holder_employee_id: 'h', claims: [claims[0]] }), types: TYPES, clerkName: 'x', branchCode: '03', divisionCode: 'B02' });
     expect(one).not.toContain('<span>แผ่น</span>');
   });
+});
+
+describe('sortByFormId — เลขที่ใบเบิกน้อยไปมาก', () => {
+  const ids = (xs: string[]) => sortByFormId(xs.map(form_id => ({ form_id }))).map(x => x.form_id);
+  test('numeric, not text', () => expect(ids(['SB-B02-2612-010', 'SB-B02-2612-9', 'SB-B02-2612-008'])).toEqual(['SB-B02-2612-008', 'SB-B02-2612-9', 'SB-B02-2612-010']));
+  test('earlier month first', () => expect(ids(['SB-B02-2612-001', 'SB-B02-2611-099'])).toEqual(['SB-B02-2611-099', 'SB-B02-2612-001']));
 });
 
 describe('checklist ระบบติ๊กหลักฐานที่แนบในระบบแล้ว (ผู้ใช้สั่ง 14/12/2026)', () => {

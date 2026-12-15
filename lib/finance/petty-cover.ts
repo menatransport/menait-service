@@ -76,6 +76,11 @@ export function splitByFleetRole(group: ClerkGroup): CoverPart[] {
   return [...parts.values()].sort((a, b) => rank(a).localeCompare(rank(b)));
 }
 
+/** เรียงใบตามเลขที่ใบเบิก น้อยไปมาก — เทียบตัวเลขแบบ natural (2611-099 < 2612-001, -9 < -10) */
+export function sortByFormId<T extends Pick<PettyClaim, 'form_id'>>(claims: readonly T[]): T[] {
+  return [...claims].sort((a, b) => a.form_id.localeCompare(b.form_id, 'en', { numeric: true }));
+}
+
 /** ป้ายฟลีทของแผ่น เช่น "ML · พจส." · ไม่มีรถ = "ไม่มีรถ" */
 export function partLabel(part: Pick<CoverPart, 'fleet' | 'role'>): string {
   return [part.fleet || 'ไม่มีรถ', part.role].filter(Boolean).join(' · ');
@@ -157,8 +162,8 @@ export function coverSheetHtml(opts: {
   const isRound = opts.mode === 'round';
   const ref = opts.batchNo ?? opts.group.claims[0]?.form_id ?? '-';
   const today = thaiDate(bangkokDate((opts.now ?? new Date()).toISOString()));
-  // แผ่นเดียวทั้งรอบ (Noon บอก 4/12/2026 แยกแผ่นแล้วตรวจยาก) — เรียงใบให้ฟลีท × พจส./พจร. เดียวกันอยู่ติดกัน มีคอลัมน์ พจส./พจร. ให้เห็นกลุ่ม
-  const ordered = splitByFleetRole(opts.group).flatMap(p => p.claims);
+  // แผ่นเดียวทั้งรอบ (Noon บอก 4/12/2026 แยกแผ่นแล้วตรวจยาก) — เรียงตามเลขที่ใบเบิกน้อยไปมาก (ผู้ใช้สั่ง 15/12/2026) ฟลีท/พจส. ดูจากคอลัมน์
+  const ordered = sortByFormId(opts.group.claims);
   const body = coverPart({ ...opts.group, claims: ordered, fleet: '', role: '' }, 0, 1);
 
   function coverPart(part: CoverPart, index: number, count: number): string {
