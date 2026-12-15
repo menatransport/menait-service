@@ -57,8 +57,8 @@ export const MONTHLY_COSTS: Choice[] = [
 ];
 
 /**
- * Q6 — a knowledge check, not a usage question: "which of these should not go into a personal / free AI?"
- * Four are sensitive (should be ticked), two are safe (should be left). Each right call is one point.
+ * Q6 — a knowledge check asked without hinting at the answer: "which data can be used with AI?"
+ * Two are safe (should be ticked), four are sensitive (should be left). Each right call is one point.
  */
 export interface KnowledgeChoice extends Choice {
     sensitive: boolean;
@@ -80,9 +80,9 @@ export const KNOWLEDGE_LEVELS: Choice[] = [
     { key: 'risk', label: 'ไม่รู้ เสี่ยงสูง (0–3/6)' },
 ];
 
-/** Right calls out of 6: ticked a sensitive item, or left a safe one */
+/** Right calls out of 6: ticked a safe item, or left a sensitive one */
 export const knowledgeScore = (picks: string[]) =>
-    SENSITIVE_CHOICES.filter(c => picks.includes(c.key) === c.sensitive).length;
+    SENSITIVE_CHOICES.filter(c => picks.includes(c.key) !== c.sensitive).length;
 
 /** null = question not answered (e.g. answered before the question existed) */
 export const knowledgeLevel = (picks: string[] | null | undefined): string | null => {
@@ -98,7 +98,7 @@ export const QUESTION_TITLES = {
     frequency: 'ใช้บ่อยแค่ไหน',
     wants_ai: 'อยากใช้ AI ช่วยงานไหม',
     monthly_cost: 'เสียค่าใช้จ่ายเดือนละเท่าไหร่',
-    sensitive_picks: 'ข้อมูลข้อไหนบ้างที่ไม่ควรใส่ใน AI บัญชีส่วนตัวหรือแบบฟรี',
+    sensitive_picks: 'ข้อมูลที่ใช้กับ AI ได้',
     knowledge_level: 'ระดับความรู้เรื่องข้อมูล sensitive',
 } as const;
 

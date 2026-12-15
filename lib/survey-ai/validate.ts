@@ -28,8 +28,8 @@ function pickOne(raw: unknown, choices: Choice[]): string | null {
 /** Q6 knowledge check: at least one tick, known keys only */
 function pickSensitive(raw: unknown): { value: string[] } | { error: ValidationResult } {
     const picks = pickMany(raw, SENSITIVE_CHOICES);
-    if (!picks) return { error: fail('sensitive_picks', 'ตัวเลือกข้อมูลที่ไม่ควรใส่ใน AI ไม่ถูกต้อง') };
-    if (!picks.length) return { error: fail('sensitive_picks', 'กรุณาเลือกข้อมูลที่ไม่ควรใส่ใน AI อย่างน้อยหนึ่งข้อ') };
+    if (!picks) return { error: fail('sensitive_picks', 'ตัวเลือกข้อมูลที่ใช้กับ AI ไม่ถูกต้อง') };
+    if (!picks.length) return { error: fail('sensitive_picks', 'กรุณาเลือกข้อมูลที่ใช้กับ AI ได้อย่างน้อยหนึ่งข้อ') };
     return { value: picks };
 }
 

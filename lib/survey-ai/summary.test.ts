@@ -21,7 +21,7 @@ const answer = (employee_id: string, over: Partial<AnswerRow> = {}): AnswerRow =
 });
 
 const using = (employee_id: string, over: Partial<AnswerRow> = {}) => answer(employee_id, {
-    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', monthly_cost: 'free', sensitive_picks: ['cost', 'employee', 'contract', 'password'], ...over,
+    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', monthly_cost: 'free', sensitive_picks: ['public_news', 'formula'], ...over,
 });
 
 const count = (list: { key: string; count: number }[], key: string) => list.find(c => c.key === key)?.count;
@@ -39,8 +39,8 @@ describe('isInTarget', () => {
 
 describe('summarize', () => {
     const answers = [
-        using('1', { tools: ['chatgpt', 'gemini'], purposes: ['writing', 'data'], frequency: 'weekly', sensitive_picks: ['cost', 'employee', 'contract', 'password', 'formula'] }),
-        answer('2', { wants_ai: 'yes', sensitive_picks: ['formula', 'public_news'] }), // ไม่ใช้
+        using('1', { tools: ['chatgpt', 'gemini'], purposes: ['writing', 'data'], frequency: 'weekly', sensitive_picks: ['formula'] }),
+        answer('2', { wants_ai: 'yes', sensitive_picks: ['cost', 'employee', 'contract', 'password'] }), // ไม่ใช้
         using('4', { monthly_cost: '500_1000' }),
         using('5', { tools: ['claude'] }),              // executive: counted in totals, not in target
         using('99', { tools: ['copilot'] }),            // no longer an active employee
@@ -88,10 +88,11 @@ describe('summarize', () => {
     });
 
     test('knowledge check counts everyone who answered and sorts them into three bands', () => {
-        // 1: four sensitive + one safe ticked = 5/6 → mid · 2: only the two safe ones = 0/6 → risk
-        // 4, 5, 99: exactly the four sensitive ones = 6/6 → good
-        expect(count(s.sensitive_picks, 'cost')).toBe(4);
-        expect(count(s.sensitive_picks, 'formula')).toBe(2);
+        // 1: one safe item only = 5/6 → mid · 2: the four sensitive ones = 0/6 → risk
+        // 4, 5, 99: exactly the two safe ones = 6/6 → good
+        expect(count(s.sensitive_picks, 'formula')).toBe(4);
+        expect(count(s.sensitive_picks, 'public_news')).toBe(3);
+        expect(count(s.sensitive_picks, 'cost')).toBe(1);
         expect(count(s.knowledge_levels, 'good')).toBe(3);
         expect(count(s.knowledge_levels, 'mid')).toBe(1);
         expect(count(s.knowledge_levels, 'risk')).toBe(1);
@@ -141,18 +142,18 @@ describe('labels', () => {
 });
 
 describe('knowledge score', () => {
-    test('one point per right call out of six', () => {
-        expect(knowledgeScore(['cost', 'employee', 'contract', 'password'])).toBe(6);
-        expect(knowledgeScore(['cost', 'employee', 'contract', 'password', 'formula', 'public_news'])).toBe(4);
-        expect(knowledgeScore(['cost'])).toBe(3);
+    test('one point per right call out of six: tick what is fine for AI, leave what is sensitive', () => {
+        expect(knowledgeScore(['public_news', 'formula'])).toBe(6);
+        expect(knowledgeScore(['public_news', 'formula', 'cost'])).toBe(5);
+        expect(knowledgeScore(['cost', 'employee', 'contract', 'password', 'formula', 'public_news'])).toBe(2);
+        expect(knowledgeScore(['cost', 'employee', 'contract', 'password'])).toBe(0);
     });
     test('bands: 6 good, 4–5 mid, 0–3 risk, nothing ticked = not answered', () => {
-        expect(knowledgeLevel(['cost', 'employee', 'contract', 'password'])).toBe('good');
-        expect(knowledgeLevel(['cost', 'employee', 'contract'])).toBe('mid');
-        expect(knowledgeLevel(['cost', 'employee', 'contract', 'password', 'formula', 'public_news'])).toBe('mid');
-        expect(knowledgeLevel(['cost', 'employee'])).toBe('mid'); // 2 sensitive ticked + 2 safe left = 4/6
-        expect(knowledgeLevel(['cost'])).toBe('risk');
-        expect(knowledgeLevel(['cost', 'formula'])).toBe('risk');
+        expect(knowledgeLevel(['public_news', 'formula'])).toBe('good');
+        expect(knowledgeLevel(['formula'])).toBe('mid');                      // 5/6
+        expect(knowledgeLevel(['public_news', 'formula', 'cost', 'employee'])).toBe('mid'); // 4/6
+        expect(knowledgeLevel(['public_news', 'cost', 'employee'])).toBe('risk');           // 3/6
+        expect(knowledgeLevel(['cost', 'employee', 'contract', 'password', 'formula', 'public_news'])).toBe('risk');
         expect(knowledgeLevel([])).toBeNull();
         expect(knowledgeLevel(null)).toBeNull();
     });

@@ -196,9 +196,9 @@ export function ResultsContent() {
     if (!data) return shell(<ContentLoading />);
 
     const s = data.summary;
-    // mark which items are the sensitive ones, so DX can read the answer key off the chart
+    // answer key on the chart: ✓ = fine to use with AI (should be ticked), ✗ = sensitive (should be left)
     const knowledgeRows = s.sensitive_picks.map(r => ({
-        ...r, label: `${SENSITIVE_CHOICES.find(c => c.key === r.key)?.sensitive ? '✓' : '✗'} ${r.label}`,
+        ...r, label: `${SENSITIVE_CHOICES.find(c => c.key === r.key)?.sensitive ? '✗' : '✓'} ${r.label}`,
     }));
     const link = typeof window !== 'undefined' ? `${window.location.origin}/survey-ai` : '/survey-ai';
     const pending = s.pending.filter(p => !dept || p.department === dept);
@@ -281,7 +281,7 @@ export function ResultsContent() {
                         <BarList title={QUESTION_TITLES.frequency} rows={s.frequency} single base={s.uses_ai} note="% ของคนที่ใช้ AI" />
                         <BarList title={QUESTION_TITLES.monthly_cost} rows={s.monthly_cost} single base={s.uses_ai} note="รวม AI ทุกตัวที่ใช้ · % ของคนที่ใช้ AI" />
                         <BarList title={QUESTION_TITLES.knowledge_level} rows={s.knowledge_levels} single base={s.answers_total} note="ถามทุกคน · ตอบถูกได้ข้อละ 1 คะแนน เต็ม 6 · % ของคนที่ตอบ" />
-                        <BarList title={QUESTION_TITLES.sensitive_picks} rows={knowledgeRows} base={s.answers_total} note="นับคนที่ติ๊ก · ✓ = ควรติ๊ก (sensitive) · % ของคนที่ตอบ" />
+                        <BarList title={QUESTION_TITLES.sensitive_picks} rows={knowledgeRows} base={s.answers_total} note="นับคนที่ติ๊ก · ✓ = ใช้กับ AI ได้ · ✗ = ข้อมูล sensitive ไม่ควรติ๊ก · % ของคนที่ตอบ" />
                         <BarList title={`คนที่ไม่ใช้: ${QUESTION_TITLES.wants_ai}`} rows={s.wants_ai} single base={s.not_uses_ai} note="% ของคนที่ตอบว่าไม่ใช้" />
                     </div>
                     <section className="rounded-xl border border-gray-200 p-4">
