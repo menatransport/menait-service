@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { ContentLoading } from '@/components/ui/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import {
-    AWARENESS, DATA_TYPES, FREQUENCIES, MONTHLY_COSTS, PURPOSES, QUESTION_TITLES, TOOLS, WANTS, labelOf, labelsOf,
+    FREQUENCIES, KNOWLEDGE_LEVELS, MONTHLY_COSTS, PURPOSES, QUESTION_TITLES, SENSITIVE_CHOICES, TOOLS, WANTS,
+    knowledgeLevel, knowledgeScore, labelOf, labelsOf,
 } from '@/lib/survey-ai/questions';
 import type { AnswerRow, ChoiceCount, SurveySummary } from '@/lib/survey-ai/summary';
 
@@ -155,8 +156,9 @@ export function ResultsContent() {
             [QUESTION_TITLES.purposes]: labelsOf(PURPOSES, a.purposes, a.purposes_other),
             [QUESTION_TITLES.frequency]: labelOf(FREQUENCIES, a.frequency),
             [QUESTION_TITLES.monthly_cost]: labelOf(MONTHLY_COSTS, a.monthly_cost),
-            [QUESTION_TITLES.data_types]: labelsOf(DATA_TYPES, a.data_types, a.data_other),
-            [QUESTION_TITLES.awareness]: labelOf(AWARENESS, a.awareness),
+            [QUESTION_TITLES.sensitive_picks]: labelsOf(SENSITIVE_CHOICES, a.sensitive_picks, null),
+            'คะแนนข้อ 6 (เต็ม 6)': a.sensitive_picks.length ? knowledgeScore(a.sensitive_picks) : '',
+            [QUESTION_TITLES.knowledge_level]: labelOf(KNOWLEDGE_LEVELS, knowledgeLevel(a.sensitive_picks)),
             'ตอบล่าสุด': a.updated_at ? new Date(a.updated_at).toLocaleString('th-TH') : '',
         }));
         const pendingRows = data.summary.pending.map(p => ({
@@ -194,6 +196,10 @@ export function ResultsContent() {
     if (!data) return shell(<ContentLoading />);
 
     const s = data.summary;
+    // mark which items are the sensitive ones, so DX can read the answer key off the chart
+    const knowledgeRows = s.sensitive_picks.map(r => ({
+        ...r, label: `${SENSITIVE_CHOICES.find(c => c.key === r.key)?.sensitive ? '✓' : '✗'} ${r.label}`,
+    }));
     const link = typeof window !== 'undefined' ? `${window.location.origin}/survey-ai` : '/survey-ai';
     const pending = s.pending.filter(p => !dept || p.department === dept);
     const answers = data.answers.filter(a => !dept || a.department === dept);
@@ -274,8 +280,8 @@ export function ResultsContent() {
                         <BarList title={QUESTION_TITLES.purposes} rows={s.purposes} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายเรื่อง · % ของคนที่ใช้ AI" />
                         <BarList title={QUESTION_TITLES.frequency} rows={s.frequency} single base={s.uses_ai} note="% ของคนที่ใช้ AI" />
                         <BarList title={QUESTION_TITLES.monthly_cost} rows={s.monthly_cost} single base={s.uses_ai} note="รวม AI ทุกตัวที่ใช้ · % ของคนที่ใช้ AI" />
-                        <BarList title={QUESTION_TITLES.data_types} rows={s.data_types} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายข้อ · % ของคนที่ใช้ AI" />
-                        <BarList title={QUESTION_TITLES.awareness} rows={s.awareness} single base={s.answers_total} note="ถามทุกคน · % ของคนที่ตอบ" />
+                        <BarList title={QUESTION_TITLES.knowledge_level} rows={s.knowledge_levels} single base={s.answers_total} note="ถามทุกคน · ตอบถูกได้ข้อละ 1 คะแนน เต็ม 6 · % ของคนที่ตอบ" />
+                        <BarList title={QUESTION_TITLES.sensitive_picks} rows={knowledgeRows} base={s.answers_total} note="นับคนที่ติ๊ก · ✓ = ควรติ๊ก (sensitive) · % ของคนที่ตอบ" />
                         <BarList title={`คนที่ไม่ใช้: ${QUESTION_TITLES.wants_ai}`} rows={s.wants_ai} single base={s.not_uses_ai} note="% ของคนที่ตอบว่าไม่ใช้" />
                     </div>
                     <section className="rounded-xl border border-gray-200 p-4">
@@ -358,8 +364,7 @@ export function ResultsContent() {
                                     <th className="py-2 px-3 font-medium">ใช้ทำอะไร</th>
                                     <th className="py-2 px-3 font-medium">ความถี่</th>
                                     <th className="py-2 px-3 font-medium">ค่าใช้จ่าย/เดือน</th>
-                                    <th className="py-2 px-3 font-medium">ข้อมูลที่เคยใส่</th>
-                                    <th className="py-2 pl-3 font-medium">รู้เรื่องข้อมูลถูกเก็บ</th>
+                                    <th className="py-2 pl-3 font-medium">ความรู้ข้อมูล sensitive</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -376,8 +381,9 @@ export function ResultsContent() {
                                         <td className="py-2 px-3 text-gray-700">{labelsOf(PURPOSES, a.purposes, a.purposes_other)}</td>
                                         <td className="py-2 px-3 text-gray-700">{labelOf(FREQUENCIES, a.frequency)}</td>
                                         <td className="py-2 px-3 text-gray-700">{labelOf(MONTHLY_COSTS, a.monthly_cost)}</td>
-                                        <td className="py-2 px-3 text-gray-700">{labelsOf(DATA_TYPES, a.data_types, a.data_other)}</td>
-                                        <td className="py-2 pl-3 text-gray-700">{labelOf(AWARENESS, a.awareness)}</td>
+                                        <td className="py-2 pl-3 text-gray-700">
+                                            {a.sensitive_picks.length ? `${knowledgeScore(a.sensitive_picks)}/6 · ${labelOf(KNOWLEDGE_LEVELS, knowledgeLevel(a.sensitive_picks)).replace(/ \(.*\)$/, '')}` : ''}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>

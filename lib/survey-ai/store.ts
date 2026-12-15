@@ -16,9 +16,10 @@ export interface SurveyConfig {
     updated_at: string | null;
 }
 
-// `payment` (the old free / paid question) stays in the table but is no longer read or written
+// Retired columns stay in the table but are no longer read or written:
+// payment (old free / paid), data_types + data_other (old "data you put in"), awareness (dropped question)
 const ANSWER_COLUMNS = `employee_id, fullname, department, uses_ai, wants_ai, tools, tools_other, purposes, purposes_other,
-    frequency, monthly_cost, data_types, data_other, awareness, created_at, updated_at`;
+    frequency, monthly_cost, sensitive_picks, created_at, updated_at`;
 
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 
@@ -36,9 +37,7 @@ const toAnswerRow = (r: Row): AnswerRow => ({
     purposes_other: r.purposes_other,
     frequency: r.frequency,
     monthly_cost: r.monthly_cost ?? null,
-    data_types: r.data_types ?? [],
-    data_other: r.data_other,
-    awareness: r.awareness ?? null,
+    sensitive_picks: r.sensitive_picks ?? [],
     updated_at: iso(r.updated_at),
 });
 
@@ -73,15 +72,14 @@ export async function saveAnswer(
     const res = await query(
         `INSERT INTO survey_ai_usage
             (employee_id, fullname, department, uses_ai, wants_ai, tools, tools_other, purposes, purposes_other,
-             frequency, monthly_cost, data_types, data_other, awareness)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             frequency, monthly_cost, sensitive_picks)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          ON CONFLICT (employee_id) DO UPDATE SET
             fullname = $2, department = $3, uses_ai = $4, wants_ai = $5, tools = $6, tools_other = $7, purposes = $8,
-            purposes_other = $9, frequency = $10, monthly_cost = $11, data_types = $12, data_other = $13, awareness = $14,
-            updated_at = now()
+            purposes_other = $9, frequency = $10, monthly_cost = $11, sensitive_picks = $12, updated_at = now()
          RETURNING ${ANSWER_COLUMNS}`,
         [who.employee_id, who.fullname, who.department, a.uses_ai, a.wants_ai, a.tools, a.tools_other, a.purposes,
-            a.purposes_other, a.frequency, a.monthly_cost, a.data_types, a.data_other, a.awareness],
+            a.purposes_other, a.frequency, a.monthly_cost, a.sensitive_picks],
     );
     return toAnswerRow(res.rows[0]);
 }

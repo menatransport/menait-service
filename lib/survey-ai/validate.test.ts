@@ -8,11 +8,10 @@ const full = {
     purposes: ['writing', 'translate'],
     frequency: 'weekly',
     monthly_cost: 'lt500',
-    data_types: ['pricing', 'customer'],
-    awareness: 'heard',
+    sensitive_picks: ['password', 'cost'],
 };
 
-const notUsing = { uses_ai: false, wants_ai: 'yes', awareness: 'new' };
+const notUsing = { uses_ai: false, wants_ai: 'yes', sensitive_picks: ['cost', 'formula'] };
 
 const errorOf = (input: unknown) => {
     const r = validateAnswer(input);
@@ -33,23 +32,21 @@ describe('validateAnswer', () => {
                 purposes_other: null,
                 frequency: 'weekly',
                 monthly_cost: 'lt500',
-                data_types: ['customer', 'pricing'],
-                data_other: null,
-                awareness: 'heard',
+                sensitive_picks: ['cost', 'password'],
             },
         });
     });
 
-    test('"ไม่ใช้" keeps only "อยากใช้ไหม" and the awareness answer; usage answers sent along are dropped', () => {
+    test('"ไม่ใช้" keeps only "อยากใช้ไหม" and the knowledge check; usage answers sent along are dropped', () => {
         const r = validateAnswer({ ...full, ...notUsing, tools_other: 'x' });
-        expect(r).toEqual({ ok: true, value: { ...EMPTY_ANSWER, wants_ai: 'yes', awareness: 'new' } });
+        expect(r).toEqual({ ok: true, value: { ...EMPTY_ANSWER, wants_ai: 'yes', sensitive_picks: ['cost', 'formula'] } });
     });
 
-    test('"ไม่ใช้" still has to say whether they want to, and answer the awareness question', () => {
+    test('"ไม่ใช้" still has to say whether they want to, and answer the knowledge check', () => {
         expect(errorOf({ uses_ai: false })).toBe('wants_ai');
         expect(errorOf({ ...notUsing, wants_ai: 'maybe' })).toBe('wants_ai');
-        expect(errorOf({ ...notUsing, awareness: undefined })).toBe('awareness');
-        expect(errorOf({ ...notUsing, awareness: 'nope' })).toBe('awareness');
+        expect(errorOf({ ...notUsing, sensitive_picks: undefined })).toBe('sensitive_picks');
+        expect(errorOf({ ...notUsing, sensitive_picks: [] })).toBe('sensitive_picks');
     });
 
     test('"อยากใช้ไหม" is not stored for someone who uses AI', () => {
@@ -67,26 +64,23 @@ describe('validateAnswer', () => {
         expect(errorOf({ ...full, purposes: ['hack'] })).toBe('purposes');
         expect(errorOf({ ...full, frequency: 'hourly' })).toBe('frequency');
         expect(errorOf({ ...full, monthly_cost: '999' })).toBe('monthly_cost');
-        expect(errorOf({ ...full, awareness: 'x' })).toBe('awareness');
-        expect(errorOf({ ...full, data_types: ['everything'] })).toBe('data_types');
+        expect(errorOf({ ...full, sensitive_picks: ['cost', 'everything'] })).toBe('sensitive_picks');
         expect(errorOf({ ...full, tools: 'chatgpt' })).toBe('tools');
         expect(errorOf({ ...full, tools: [1, 2] })).toBe('tools');
     });
 
-    test('the usage questions and the awareness question are required once question 1 is "ใช้"', () => {
+    test('the usage questions and the knowledge check are required once question 1 is "ใช้"', () => {
         expect(errorOf({ ...full, tools: [] })).toBe('tools');
         expect(errorOf({ ...full, purposes: [] })).toBe('purposes');
         expect(errorOf({ ...full, frequency: null })).toBe('frequency');
         expect(errorOf({ ...full, monthly_cost: undefined })).toBe('monthly_cost');
-        expect(errorOf({ ...full, data_types: [] })).toBe('data_types');
-        expect(errorOf({ ...full, awareness: null })).toBe('awareness');
+        expect(errorOf({ ...full, sensitive_picks: [] })).toBe('sensitive_picks');
     });
 
     test('"อื่น ๆ" needs its text; the text is trimmed, squeezed and capped at 200', () => {
         expect(errorOf({ ...full, tools: ['other'] })).toBe('tools_other');
         expect(errorOf({ ...full, tools: ['other'], tools_other: '   ' })).toBe('tools_other');
         expect(errorOf({ ...full, purposes: ['other'] })).toBe('purposes_other');
-        expect(errorOf({ ...full, data_types: ['other'] })).toBe('data_other');
 
         const r = validateAnswer({ ...full, tools: ['other', 'claude'], tools_other: `  Perplexity \n  Pro ${'x'.repeat(300)}` });
         expect(r.ok).toBe(true);
@@ -98,10 +92,9 @@ describe('validateAnswer', () => {
     });
 
     test('text sent without ticking "อื่น ๆ" is not stored', () => {
-        const r = validateAnswer({ ...full, tools_other: 'Perplexity', purposes_other: 'x', data_other: 'y' });
+        const r = validateAnswer({ ...full, tools_other: 'Perplexity', purposes_other: 'x' });
         expect(r.ok && r.value.tools_other).toBeNull();
         expect(r.ok && r.value.purposes_other).toBeNull();
-        expect(r.ok && r.value.data_other).toBeNull();
     });
 
     test('duplicates collapse', () => {
@@ -109,10 +102,9 @@ describe('validateAnswer', () => {
         expect(r.ok && r.value.tools).toEqual(['chatgpt', 'gemini']);
     });
 
-    test('"ไม่เคยใส่ข้อมูลบริษัท" stands alone', () => {
-        expect(errorOf({ ...full, data_types: ['none', 'customer'] })).toBe('data_types');
-        const r = validateAnswer({ ...full, data_types: ['none'] });
-        expect(r.ok && r.value.data_types).toEqual(['none']);
+    test('knowledge check picks follow the question order', () => {
+        const r = validateAnswer({ ...full, sensitive_picks: ['password', 'employee', 'cost'] });
+        expect(r.ok && r.value.sensitive_picks).toEqual(['cost', 'employee', 'password']);
     });
 
     test('who the caller claims to be is ignored — no identity fields come back', () => {

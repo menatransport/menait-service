@@ -1,5 +1,5 @@
 import {
-    AWARENESS, DATA_NONE, DATA_TYPES, EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, TOOLS, WANTS,
+    EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, SENSITIVE_CHOICES, TOOLS, WANTS,
     type Choice, type SurveyAnswer,
 } from './questions';
 
@@ -25,6 +25,14 @@ function pickOne(raw: unknown, choices: Choice[]): string | null {
     return typeof raw === 'string' && keysOf(choices).includes(raw) ? raw : null;
 }
 
+/** Q6 knowledge check: at least one tick, known keys only */
+function pickSensitive(raw: unknown): { value: string[] } | { error: ValidationResult } {
+    const picks = pickMany(raw, SENSITIVE_CHOICES);
+    if (!picks) return { error: fail('sensitive_picks', 'ตัวเลือกข้อมูลที่ไม่ควรใส่ใน AI ไม่ถูกต้อง') };
+    if (!picks.length) return { error: fail('sensitive_picks', 'กรุณาเลือกข้อมูลที่ไม่ควรใส่ใน AI อย่างน้อยหนึ่งข้อ') };
+    return { value: picks };
+}
+
 function cleanText(raw: unknown): string {
     if (typeof raw !== 'string') return '';
     return raw.replace(/\s+/g, ' ').trim().slice(0, OTHER_MAX_LENGTH);
@@ -46,9 +54,9 @@ export function validateAnswer(input: unknown): ValidationResult {
     if (!body.uses_ai) {
         const wantsAi = pickOne(body.wants_ai, WANTS);
         if (!wantsAi) return fail('wants_ai', 'กรุณาเลือกว่าอยากใช้ AI ช่วยงานไหม');
-        const awareness = pickOne(body.awareness, AWARENESS);
-        if (!awareness) return fail('awareness', 'กรุณาตอบข้อสุดท้ายเรื่องข้อมูลที่ใส่ใน AI');
-        return { ok: true, value: { ...EMPTY_ANSWER, wants_ai: wantsAi, awareness } };
+        const picks = pickSensitive(body.sensitive_picks);
+        if ('error' in picks) return picks.error;
+        return { ok: true, value: { ...EMPTY_ANSWER, wants_ai: wantsAi, sensitive_picks: picks.value } };
     }
 
     const tools = pickMany(body.tools, TOOLS);
@@ -69,17 +77,8 @@ export function validateAnswer(input: unknown): ValidationResult {
     const monthlyCost = pickOne(body.monthly_cost, MONTHLY_COSTS);
     if (!monthlyCost) return fail('monthly_cost', 'กรุณาเลือกช่วงค่าใช้จ่ายต่อเดือน');
 
-    const dataTypes = pickMany(body.data_types, DATA_TYPES);
-    if (!dataTypes) return fail('data_types', 'ตัวเลือกข้อมูลที่เคยใส่ไม่ถูกต้อง');
-    if (!dataTypes.length) return fail('data_types', 'กรุณาเลือกข้อมูลที่เคยใส่อย่างน้อยหนึ่งข้อ');
-    if (dataTypes.includes(DATA_NONE) && dataTypes.length > 1) {
-        return fail('data_types', 'ถ้าเลือก "ไม่เคยใส่ข้อมูลบริษัท" เลือกข้ออื่นพร้อมกันไม่ได้');
-    }
-    const dataOther = dataTypes.includes(OTHER) ? cleanText(body.data_other) : '';
-    if (dataTypes.includes(OTHER) && !dataOther) return fail('data_other', 'เลือก "อื่น ๆ" ไว้ กรุณาพิมพ์ว่าเป็นข้อมูลแบบไหน');
-
-    const awareness = pickOne(body.awareness, AWARENESS);
-    if (!awareness) return fail('awareness', 'กรุณาตอบข้อสุดท้ายเรื่องข้อมูลที่ใส่ใน AI');
+    const picks = pickSensitive(body.sensitive_picks);
+    if ('error' in picks) return picks.error;
 
     return {
         ok: true,
@@ -92,9 +91,7 @@ export function validateAnswer(input: unknown): ValidationResult {
             purposes_other: purposesOther || null,
             frequency,
             monthly_cost: monthlyCost,
-            data_types: dataTypes,
-            data_other: dataOther || null,
-            awareness,
+            sensitive_picks: picks.value,
         },
     };
 }

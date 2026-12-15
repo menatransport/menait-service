@@ -9,7 +9,7 @@ import { SubmitSuccess } from '@/components/ui/submit-success';
 import { ContentLoading } from '@/components/ui/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import {
-    AWARENESS, DATA_NONE, DATA_TYPES, EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, QUESTION_TITLES, TOOLS, WANTS,
+    EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, QUESTION_TITLES, SENSITIVE_CHOICES, TOOLS, WANTS,
     type Choice, type SurveyAnswer,
 } from '@/lib/survey-ai/questions';
 import { validateAnswer, type AnswerField } from '@/lib/survey-ai/validate';
@@ -108,19 +108,8 @@ export function SurveyAiForm() {
     const set = (patch: Partial<SurveyAnswer>) => { setForm(f => ({ ...f, ...patch })); setError(null); };
 
     // updates read the latest state, so two quick taps never lose one
-    const toggleMany = (field: 'tools' | 'purposes', key: string) => {
+    const toggleMany = (field: 'tools' | 'purposes' | 'sensitive_picks', key: string) => {
         setForm(f => ({ ...f, [field]: f[field].includes(key) ? f[field].filter(k => k !== key) : [...f[field], key] }));
-        setError(null);
-    };
-
-    // "never put company data in" and the other choices switch each other off
-    const toggleData = (key: string) => {
-        setForm(f => {
-            const list = f.data_types;
-            if (list.includes(key)) return { ...f, data_types: list.filter(k => k !== key) };
-            if (key === DATA_NONE) return { ...f, data_types: [DATA_NONE], data_other: null };
-            return { ...f, data_types: [...list.filter(k => k !== DATA_NONE), key] };
-        });
         setError(null);
     };
 
@@ -280,19 +269,6 @@ export function SurveyAiForm() {
                                             <Chips choices={MONTHLY_COSTS} selected={form.monthly_cost ? [form.monthly_cost] : []} multi={false} disabled={locked} onToggle={k => set({ monthly_cost: k })} />
                                         </Question>
 
-                                        <Question no={6} title={QUESTION_TITLES.data_types} hint="เลือกได้หลายข้อ" error={errorFor('data_types', 'data_other')}>
-                                            <Chips choices={DATA_TYPES} selected={form.data_types} multi disabled={locked} onToggle={toggleData} />
-                                            {form.data_types.includes(OTHER) && (
-                                                <Input
-                                                    aria-label="ข้อมูลแบบอื่นที่เคยใส่"
-                                                    placeholder="พิมพ์ว่าเป็นข้อมูลแบบไหน"
-                                                    maxLength={OTHER_MAX_LENGTH}
-                                                    disabled={locked}
-                                                    value={form.data_other ?? ''}
-                                                    onChange={e => set({ data_other: e.target.value })}
-                                                />
-                                            )}
-                                        </Question>
                                     </>
                                 )}
 
@@ -303,8 +279,8 @@ export function SurveyAiForm() {
                                 )}
 
                                 {answered && (
-                                    <Question no={form.uses_ai ? 7 : 3} title={QUESTION_TITLES.awareness} hint="โดยเฉพาะบัญชีส่วนตัวหรือแบบฟรี" error={errorFor('awareness')}>
-                                        <Chips choices={AWARENESS} selected={form.awareness ? [form.awareness] : []} multi={false} disabled={locked} onToggle={k => set({ awareness: k })} />
+                                    <Question no={form.uses_ai ? 6 : 3} title={QUESTION_TITLES.sensitive_picks} hint="เลือกได้หลายข้อ" error={errorFor('sensitive_picks')}>
+                                        <Chips choices={SENSITIVE_CHOICES} selected={form.sensitive_picks} multi disabled={locked} onToggle={k => toggleMany('sensitive_picks', k)} />
                                     </Question>
                                 )}
 

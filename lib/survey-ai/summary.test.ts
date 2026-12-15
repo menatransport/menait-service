@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { summarize, type AnswerRow } from './summary';
 import { isInTarget, type Person } from './target';
-import { EMPTY_ANSWER, labelOf, labelsOf, TOOLS, FREQUENCIES } from './questions';
+import { EMPTY_ANSWER, labelOf, labelsOf, TOOLS, FREQUENCIES, knowledgeLevel, knowledgeScore } from './questions';
 
 const person = (employee_id: string, department: string, position = 'Officer'): Person =>
     ({ employee_id, fullname: `คน ${employee_id}`, department, position, email: `${employee_id}@x.test` });
@@ -21,7 +21,7 @@ const answer = (employee_id: string, over: Partial<AnswerRow> = {}): AnswerRow =
 });
 
 const using = (employee_id: string, over: Partial<AnswerRow> = {}) => answer(employee_id, {
-    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', monthly_cost: 'free', data_types: ['none'], awareness: 'know', ...over,
+    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', monthly_cost: 'free', sensitive_picks: ['cost', 'employee', 'contract', 'password'], ...over,
 });
 
 const count = (list: { key: string; count: number }[], key: string) => list.find(c => c.key === key)?.count;
@@ -39,9 +39,9 @@ describe('isInTarget', () => {
 
 describe('summarize', () => {
     const answers = [
-        using('1', { tools: ['chatgpt', 'gemini'], purposes: ['writing', 'data'], frequency: 'weekly', data_types: ['customer', 'pricing'] }),
-        answer('2', { wants_ai: 'yes', awareness: 'new' }), // ไม่ใช้
-        using('4', { monthly_cost: '500_1000', awareness: 'heard' }),
+        using('1', { tools: ['chatgpt', 'gemini'], purposes: ['writing', 'data'], frequency: 'weekly', sensitive_picks: ['cost', 'employee', 'contract', 'password', 'formula'] }),
+        answer('2', { wants_ai: 'yes', sensitive_picks: ['formula', 'public_news'] }), // ไม่ใช้
+        using('4', { monthly_cost: '500_1000' }),
         using('5', { tools: ['claude'] }),              // executive: counted in totals, not in target
         using('99', { tools: ['copilot'] }),            // no longer an active employee
     ];
@@ -71,9 +71,6 @@ describe('summarize', () => {
         expect(count(s.tools, 'other')).toBe(0);
         expect(count(s.purposes, 'writing')).toBe(4);
         expect(count(s.purposes, 'data')).toBe(1);
-        expect(count(s.data_types, 'none')).toBe(3);
-        expect(count(s.data_types, 'customer')).toBe(1);
-        expect(count(s.data_types, 'pricing')).toBe(1);
     });
 
     test('single-select questions add up to the people who use AI', () => {
@@ -90,11 +87,20 @@ describe('summarize', () => {
         expect(s.wants_ai.reduce((n, c) => n + c.count, 0)).toBe(s.not_uses_ai);
     });
 
-    test('awareness counts everyone who answered', () => {
-        expect(count(s.awareness, 'know')).toBe(3);
-        expect(count(s.awareness, 'heard')).toBe(1);
-        expect(count(s.awareness, 'new')).toBe(1);
-        expect(s.awareness.reduce((n, c) => n + c.count, 0)).toBe(s.answers_total);
+    test('knowledge check counts everyone who answered and sorts them into three bands', () => {
+        // 1: four sensitive + one safe ticked = 5/6 → mid · 2: only the two safe ones = 0/6 → risk
+        // 4, 5, 99: exactly the four sensitive ones = 6/6 → good
+        expect(count(s.sensitive_picks, 'cost')).toBe(4);
+        expect(count(s.sensitive_picks, 'formula')).toBe(2);
+        expect(count(s.knowledge_levels, 'good')).toBe(3);
+        expect(count(s.knowledge_levels, 'mid')).toBe(1);
+        expect(count(s.knowledge_levels, 'risk')).toBe(1);
+        expect(s.knowledge_levels.reduce((n, c) => n + c.count, 0)).toBe(s.answers_total);
+    });
+
+    test('an answer saved before the knowledge check existed is in no band', () => {
+        const old = summarize(people, [answer('1', { uses_ai: true, sensitive_picks: [] })]);
+        expect(old.knowledge_levels.reduce((n, c) => n + c.count, 0)).toBe(0);
     });
 
     test('every choice is listed even with zero answers, in question order', () => {
@@ -131,5 +137,23 @@ describe('labels', () => {
         expect(labelsOf(TOOLS, ['other', 'chatgpt'], 'Perplexity')).toBe('ChatGPT, อื่น ๆ: Perplexity');
         expect(labelsOf(TOOLS, ['gemini'], null)).toBe('Gemini');
         expect(labelsOf(TOOLS, [], null)).toBe('');
+    });
+});
+
+describe('knowledge score', () => {
+    test('one point per right call out of six', () => {
+        expect(knowledgeScore(['cost', 'employee', 'contract', 'password'])).toBe(6);
+        expect(knowledgeScore(['cost', 'employee', 'contract', 'password', 'formula', 'public_news'])).toBe(4);
+        expect(knowledgeScore(['cost'])).toBe(3);
+    });
+    test('bands: 6 good, 4–5 mid, 0–3 risk, nothing ticked = not answered', () => {
+        expect(knowledgeLevel(['cost', 'employee', 'contract', 'password'])).toBe('good');
+        expect(knowledgeLevel(['cost', 'employee', 'contract'])).toBe('mid');
+        expect(knowledgeLevel(['cost', 'employee', 'contract', 'password', 'formula', 'public_news'])).toBe('mid');
+        expect(knowledgeLevel(['cost', 'employee'])).toBe('mid'); // 2 sensitive ticked + 2 safe left = 4/6
+        expect(knowledgeLevel(['cost'])).toBe('risk');
+        expect(knowledgeLevel(['cost', 'formula'])).toBe('risk');
+        expect(knowledgeLevel([])).toBeNull();
+        expect(knowledgeLevel(null)).toBeNull();
     });
 });

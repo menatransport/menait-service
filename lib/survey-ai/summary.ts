@@ -1,5 +1,5 @@
 import {
-    AWARENESS, DATA_TYPES, FREQUENCIES, MONTHLY_COSTS, PURPOSES, TOOLS, WANTS, type Choice, type SurveyAnswer,
+    FREQUENCIES, KNOWLEDGE_LEVELS, MONTHLY_COSTS, PURPOSES, SENSITIVE_CHOICES, TOOLS, WANTS, knowledgeLevel, type Choice, type SurveyAnswer,
 } from './questions';
 import { isInTarget, type Person } from './target';
 
@@ -44,9 +44,9 @@ export interface SurveySummary {
     purposes: ChoiceCount[];
     frequency: ChoiceCount[];
     monthly_cost: ChoiceCount[];
-    data_types: ChoiceCount[];
-    /** Counts are people among everyone who answered */
-    awareness: ChoiceCount[];
+    /** Q6, asked of everyone: how many ticked each item, and how many fall in each score band */
+    sensitive_picks: ChoiceCount[];
+    knowledge_levels: ChoiceCount[];
     /** Target people only, largest department first */
     departments: DepartmentCount[];
 }
@@ -92,8 +92,8 @@ export function summarize(people: Person[], answers: AnswerRow[]): SurveySummary
         purposes: countMany(PURPOSES, users, r => r.purposes),
         frequency: countOne(FREQUENCIES, users, r => r.frequency),
         monthly_cost: countOne(MONTHLY_COSTS, users, r => r.monthly_cost),
-        data_types: countMany(DATA_TYPES, users, r => r.data_types),
-        awareness: countOne(AWARENESS, answers, r => r.awareness),
+        sensitive_picks: countMany(SENSITIVE_CHOICES, answers, r => r.sensitive_picks),
+        knowledge_levels: countOne(KNOWLEDGE_LEVELS, answers, r => knowledgeLevel(r.sensitive_picks)),
         departments: [...byDept.values()].sort((a, b) => b.total - a.total || a.department.localeCompare(b.department, 'th')),
     };
 }

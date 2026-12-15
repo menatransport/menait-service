@@ -11,8 +11,6 @@ export interface Choice {
 
 /** The key of the "other — type it in" choice of a multi-select question */
 export const OTHER = 'other';
-/** Q6: "never put company data in" — cannot be combined with any other choice */
-export const DATA_NONE = 'none';
 /** Longest text kept from an "other" box */
 export const OTHER_MAX_LENGTH = 200;
 
@@ -58,21 +56,40 @@ export const MONTHLY_COSTS: Choice[] = [
     { key: 'unknown', label: 'ไม่ทราบยอด (บริษัทจ่ายให้)' },
 ];
 
-/** Asked of everyone: do they know what happens to what they type into an AI */
-export const AWARENESS: Choice[] = [
-    { key: 'know', label: 'รู้อยู่แล้ว' },
-    { key: 'heard', label: 'เคยได้ยิน แต่ไม่แน่ใจ' },
-    { key: 'new', label: 'เพิ่งรู้ตอนนี้' },
+/**
+ * Q6 — a knowledge check, not a usage question: "which of these should not go into a personal / free AI?"
+ * Four are sensitive (should be ticked), two are safe (should be left). Each right call is one point.
+ */
+export interface KnowledgeChoice extends Choice {
+    sensitive: boolean;
+}
+
+export const SENSITIVE_CHOICES: KnowledgeChoice[] = [
+    { key: 'cost', label: 'ราคา ต้นทุน หรือกำไรของงาน', sensitive: true },
+    { key: 'public_news', label: 'ข่าวหรือประกาศที่บริษัทเผยแพร่แล้ว', sensitive: false },
+    { key: 'employee', label: 'เงินเดือนหรือเลขบัตรประชาชนพนักงาน', sensitive: true },
+    { key: 'contract', label: 'เอกสารสัญญากับคู่ค้า', sensitive: true },
+    { key: 'formula', label: 'สูตร Excel ที่ไม่มีข้อมูลจริง', sensitive: false },
+    { key: 'password', label: 'รหัสผ่านหรือลิงก์เข้าระบบบริษัท', sensitive: true },
 ];
 
-export const DATA_TYPES: Choice[] = [
-    { key: DATA_NONE, label: 'ไม่เคยใส่ข้อมูลบริษัท' },
-    { key: 'customer', label: 'ข้อมูลลูกค้า' },
-    { key: 'pricing', label: 'ราคา / ต้นทุน' },
-    { key: 'employee', label: 'ข้อมูลพนักงาน' },
-    { key: 'contract', label: 'เอกสารสัญญา' },
-    { key: OTHER, label: 'อื่น ๆ' },
+/** Score bands for Q6 (out of 6) */
+export const KNOWLEDGE_LEVELS: Choice[] = [
+    { key: 'good', label: 'รู้ว่าข้อมูลแบบไหน sensitive (6/6)' },
+    { key: 'mid', label: 'รู้บ้าง ไม่รู้บ้าง (4–5/6)' },
+    { key: 'risk', label: 'ไม่รู้ เสี่ยงสูง (0–3/6)' },
 ];
+
+/** Right calls out of 6: ticked a sensitive item, or left a safe one */
+export const knowledgeScore = (picks: string[]) =>
+    SENSITIVE_CHOICES.filter(c => picks.includes(c.key) === c.sensitive).length;
+
+/** null = question not answered (e.g. answered before the question existed) */
+export const knowledgeLevel = (picks: string[] | null | undefined): string | null => {
+    if (!picks || !picks.length) return null;
+    const score = knowledgeScore(picks);
+    return score === SENSITIVE_CHOICES.length ? 'good' : score >= 4 ? 'mid' : 'risk';
+};
 
 export const QUESTION_TITLES = {
     uses_ai: 'ใช้ AI ในการทำงานไหม',
@@ -81,8 +98,8 @@ export const QUESTION_TITLES = {
     frequency: 'ใช้บ่อยแค่ไหน',
     wants_ai: 'อยากใช้ AI ช่วยงานไหม',
     monthly_cost: 'เสียค่าใช้จ่ายเดือนละเท่าไหร่',
-    data_types: 'เคยใส่ข้อมูลแบบไหนบ้าง',
-    awareness: 'รู้ไหมว่าข้อมูลที่ใส่ใน AI อาจถูกเก็บไว้และนำไปฝึก AI ต่อ',
+    sensitive_picks: 'ข้อมูลข้อไหนบ้างที่ไม่ควรใส่ใน AI บัญชีส่วนตัวหรือแบบฟรี',
+    knowledge_level: 'ระดับความรู้เรื่องข้อมูล sensitive',
 } as const;
 
 /** One person's answer, as stored (survey_ai_usage) and as sent by the form */
@@ -96,10 +113,8 @@ export interface SurveyAnswer {
     purposes_other: string | null;
     frequency: string | null;
     monthly_cost: string | null;
-    data_types: string[];
-    data_other: string | null;
-    /** asked of everyone */
-    awareness: string | null;
+    /** Q6 knowledge check — asked of everyone */
+    sensitive_picks: string[];
 }
 
 export const EMPTY_ANSWER: SurveyAnswer = {
@@ -111,9 +126,7 @@ export const EMPTY_ANSWER: SurveyAnswer = {
     purposes_other: null,
     frequency: null,
     monthly_cost: null,
-    data_types: [],
-    data_other: null,
-    awareness: null,
+    sensitive_picks: [],
 };
 
 export const labelOf = (choices: Choice[], key: string | null | undefined) =>

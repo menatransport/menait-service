@@ -37,6 +37,10 @@ ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS wants_ai     text;   -- onl
 ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS monthly_cost text;   -- Q5 (was payment)
 ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS awareness    text;   -- asked of everyone
 
+-- 15/12/2026 (2) — Q6 becomes a knowledge check ("which of these should not go into a personal / free AI"),
+-- the awareness question is dropped. data_types, data_other and awareness stay but are no longer used.
+ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS sensitive_picks text[] NOT NULL DEFAULT '{}';
+
 COMMIT;
 
 -- Undo (only if the feature is dropped; this deletes every answer):
