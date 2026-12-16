@@ -16,7 +16,7 @@ import { CopyTextButton } from '../../CopyTextButton';
 import { isItemBased } from '@/lib/finance/petty-spec';
 import { claimItemRows } from '@/lib/finance/petty-item-extra';
 import { transferCalc } from '@/lib/finance/petty-transfer';
-import { canUploadPettyFile } from '@/lib/finance/petty-upload';
+import { canAddTransferSlip, canUploadPettyFile } from '@/lib/finance/petty-upload';
 import { PETTY_EXEC_STATUSES, isPreHolder } from '@/lib/finance/petty-status';
 import { claimHistory } from '@/lib/finance/petty-worklist';
 import { canEditReturned } from '@/lib/finance/petty-edit';
@@ -184,6 +184,7 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
 
   const typeName = type?.name_th ?? claim.expense_type;
   const canUpload = canUploadPettyFile({ user: user ?? { employee_id: null }, claim, fund });
+  const canAddTransfer = !!user?.employee_id && canAddTransferSlip('transfer', claim, true); // เปิดดูใบอยู่ = เห็นใบ
   const counts = files.reduce<Record<string, number>>((acc, f) => { const k = f.folder ?? 'request'; acc[k] = (acc[k] ?? 0) + 1; return acc; }, {});
   // สลิปโอน (holderMissing) ไม่กั้นปุ่มแล้ว — แนบในกล่องอนุมัติจ่ายพร้อมยืนยัน (ผู้ใช้สั่ง 5/11/2026)
   const blocked = (gate?.missing.length ?? 0) > 0 || (gate?.hard.length ?? 0) > 0;
@@ -266,9 +267,12 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
         <div className="mb-3"><DocumentPreset spec={spec} typeName={typeName} counts={counts} /></div>
         <PettyAttachments formId={claim.form_id} spec={spec}
           files={files.map(f => ({ key: f.key, fileName: f.fileName, url: f.url, folder: f.folder ?? 'other' }))}
-          canUpload={canUpload} onChanged={() => void loadFiles()} />
+          canUpload={canUpload} canAddTransfer={canAddTransfer} onChanged={() => void loadFiles()} />
         {!canUpload && (
-          <p className="mt-2 text-xs text-ink-400">แนบไฟล์เพิ่มได้เฉพาะเจ้าหน้าที่ผู้เปิดใบและเจ้าของเงินสด จนกว่าบัญชีจะตรวจผ่าน</p>
+          <p className="mt-2 text-xs text-ink-400">
+            {canAddTransfer ? 'แนบหลักฐานโอนเงินเพิ่มได้ · หมวดอื่นแนบได้เฉพาะเจ้าหน้าที่ผู้เปิดใบและเจ้าของเงินสด จนกว่าบัญชีจะตรวจผ่าน'
+              : 'แนบไฟล์เพิ่มได้เฉพาะเจ้าหน้าที่ผู้เปิดใบและเจ้าของเงินสด จนกว่าบัญชีจะตรวจผ่าน'}
+          </p>
         )}
       </Panel>
 

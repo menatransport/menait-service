@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { canApprove } from './petty-access';
 import {
-  canUploadPettyFile, folderIsFull, isPettyFolder, isPettyUploadHelper, PETTY_FOLDERS, PETTY_MAX_BYTES, PETTY_UPLOAD_HELPERS,
+  canAddTransferSlip, canUploadPettyFile, folderIsFull, isPettyFolder, isPettyUploadHelper, PETTY_FOLDERS, PETTY_MAX_BYTES, PETTY_UPLOAD_HELPERS,
   pettyFileProblem, pettyKeyBelongsTo, roundListProblem, roundUploadProblem,
 } from './petty-upload';
 
@@ -179,5 +179,18 @@ describe('สลิปโอนของรอบ (/api/uploads3 with a round nu
     expect(roundListProblem({ ...list, roundId: null })?.status).toBe(400);
     expect(roundListProblem({ ...list, round: null })?.status).toBe(404);
     expect(roundListProblem({ ...list, formId: 'LB-B02-2610-B1' })?.status).toBe(400);
+  });
+});
+
+describe('canAddTransferSlip — หลักฐานโอนเงิน ใครเห็นใบก็แนบได้ (16/12/2026)', () => {
+  const at = (status: string) => ({ status } as never);
+  test('viewer adds a transfer slip while the claim waits for the head', () =>
+    expect(canAddTransferSlip('transfer', at('PENDING_HEAD'), true)).toBe(true));
+  test('only the transfer folder opens', () =>
+    expect(canAddTransferSlip('receipt', at('PENDING_HEAD'), true)).toBe(false));
+  test('someone who cannot see the claim cannot add', () =>
+    expect(canAddTransferSlip('transfer', at('PENDING_APPROVAL'), false)).toBe(false));
+  test('closes once accounting has reviewed, and for cancelled claims', () => {
+    for (const s of ['REVIEWED', 'CLOSED', 'CANCELLED']) expect(canAddTransferSlip('transfer', at(s), true)).toBe(false);
   });
 });

@@ -66,6 +66,14 @@ export function canUploadPettyFile(opts: {
   return isPettyUploadHelper(user.employee_id, claim, fund, opts.helpers);
 }
 
+/** หมวดหลักฐานโอนเงิน — ใครเปิดดูใบได้ก็แนบเพิ่มได้ ทุกสถานะจนกว่าบัญชีตรวจผ่าน (ผู้ใช้สั่ง 16/12/2026: ผู้เบิกลืมแนบ)
+ *  ลบไฟล์ยังเป็นสิทธิ์เดิม (canUploadPettyFile) ไม่งั้นคนดูใบลบสลิปของเจ้าของเงินสดได้ */
+export const OPEN_TRANSFER_FOLDER = 'transfer';
+
+export function canAddTransferSlip(folder: string, claim: { status: PettyStatus } | null, canView: boolean): boolean {
+  return folder === OPEN_TRANSFER_FOLDER && canView && !!claim && OPEN_FOR_FILES.includes(claim.status);
+}
+
 /** ใบเงินสดย่อยรับแค่รูปกับ PDF — หลักฐานจริงมีแค่นั้น ไฟล์โปรแกรม/ซิปไม่ใช่หลักฐาน */
 export const PETTY_EXTENSIONS = ['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'pdf'] as const;
 export const PETTY_MAX_BYTES = 10 * 1024 * 1024;

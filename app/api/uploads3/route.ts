@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { DeleteObjectCommand, PutObjectCommand, ListObjectsV2Command, GetObjectCommand } from '@aws-sdk/client-s3';
 import { BASE_PATH, BUCKET_NAME, FORM_ID_PATTERN, s3 } from '@/lib/s3';
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { denyUnlessAdvViewer, isClaimHeadOf, isRoundHeadOf, loadPettyClaimFor, requireUser } from '@/lib/finance/server';
-import { canSeeClaim, isPettyFormId, isPettyRoundNo } from '@/lib/finance/petty-access';
+import { denyUnlessAdvViewer, loadPettyClaimFor, requireUser } from '@/lib/finance/server';
+import { isPettyFormId, isPettyRoundNo } from '@/lib/finance/petty-access';
 import { canUploadPettyFile, pettyKeyBelongsTo, roundListProblem } from '@/lib/finance/petty-upload';
-import { authorizeUpload, loadRound } from './authorize';
+import { authorizeUpload, canViewPettyFiles, loadRound } from './authorize';
 
 // POST แบบเดิม (ไฟล์วิ่งผ่าน Vercel → รับได้ไม่เกิน ~4.5 MB) · หน้าจอใช้ presign/confirm แทนแล้ว คงไว้ให้ผู้เรียกเก่า
 export async function POST(req: NextRequest) {
@@ -69,13 +69,7 @@ export async function GET(req: NextRequest) {
   } else if (isPettyFormId(form_id)) {
     // ไฟล์แนบของใบเงินสดย่อยเห็นได้เท่าที่เห็นตัวใบ — ไม่ใช่ทุกคนที่ล็อกอิน
     const loaded = await loadPettyClaimFor(form_id, guard.user.employee_id);
-    const allowed = !!loaded.claim && (canSeeClaim(
-      guard.user,
-      loaded.claim as { created_by: string; fund_id: number; status: never },
-      loaded.fund ? [loaded.fund] : [],
-    ) || canUploadPettyFile({ user: guard.user, claim: loaded.claim, fund: loaded.fund }) // ผู้ช่วยแนบไฟล์ของกอง เห็นไฟล์ที่ตัวเองแนบได้
-      || await isRoundHeadOf(guard.user.employee_id, loaded.claim.batch_id)
-      || await isClaimHeadOf(guard.user.employee_id, form_id)); // หัวหน้าของผู้ขอเบิกดูไฟล์แนบก่อนอนุมัติ (flow v3)
+    const allowed = await canViewPettyFiles(guard.user, form_id, loaded);
     if (!allowed) return NextResponse.json({ error: 'ไม่มีสิทธิ์ดูรายการนี้' }, { status: 403 });
   } else {
     const denied = await denyUnlessAdvViewer(guard.user, form_id);

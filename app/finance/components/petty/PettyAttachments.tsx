@@ -5,7 +5,7 @@ import { PAYEE_QR_FOLDER, PAYEE_QR_LABEL, PAYEE_QR_MAX } from '@/lib/finance/pet
 import { FileText, Trash2 } from 'lucide-react';
 import type { PettySpec } from '@/app/finance/types-petty';
 import { displayFileName } from '@/lib/finance/status';
-import { pettyFileProblem } from '@/lib/finance/petty-upload';
+import { OPEN_TRANSFER_FOLDER, pettyFileProblem } from '@/lib/finance/petty-upload';
 import { showAlert, showSuccess, uploadFiles } from '../../api';
 import { PettyFileDrop } from './PettyFileDrop';
 import { pettyConfirm } from './petty-confirm';
@@ -17,8 +17,10 @@ export type PettyFile = { key: string; fileName?: string; url: string; folder: s
  * ไฟล์แนบของใบเงินสดย่อย แยกตามหมวดใน spec — แนบเพิ่มได้ทั้งเจ้าหน้าที่ผู้เปิดใบและผู้ถือเงิน
  * (REQUIREMENT §2.2 ขั้น 4: สลิปโอนแนบโดยผู้อนุมัติหรือผู้เบิก) · สิทธิ์จริงตัดสินที่ /api/uploads3
  */
-export function PettyAttachments({ formId, spec, files, canUpload, onChanged }: {
-  formId: string; spec: PettySpec; files: PettyFile[]; canUpload: boolean; onChanged: () => void;
+export function PettyAttachments({ formId, spec, files, canUpload, canAddTransfer = false, onChanged }: {
+  formId: string; spec: PettySpec; files: PettyFile[]; canUpload: boolean;
+  /** แนบหลักฐานโอนเงินเพิ่มได้ (ใครเห็นใบก็แนบได้ 16/12/2026) — ลบยังต้องมี canUpload */
+  canAddTransfer?: boolean; onChanged: () => void;
 }) {
   const [pending, setPending] = useState<Record<string, File[]>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -78,6 +80,7 @@ export function PettyAttachments({ formId, spec, files, canUpload, onChanged }: 
         const list = files.filter(f => f.folder === a.key);
         const full = a.max !== undefined && list.length >= a.max;
         const picked = pending[a.key] ?? [];
+        const canAdd = canUpload || (canAddTransfer && a.key === OPEN_TRANSFER_FOLDER);
         return (
           <div key={a.key} className="min-w-0">
             <p className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
@@ -105,7 +108,7 @@ export function PettyAttachments({ formId, spec, files, canUpload, onChanged }: 
                 ))}
               </ul>
             )}
-            {canUpload && !full && (
+            {canAdd && !full && (
               <div className="mt-2 space-y-2">
                 <PettyFileDrop label="เพิ่มไฟล์" files={picked} disabled={busy === a.key}
                   tag={picked.length ? `เลือกแล้ว ${picked.length}` : 'เลือกไฟล์'}

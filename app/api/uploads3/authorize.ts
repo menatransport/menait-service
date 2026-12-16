@@ -1,12 +1,12 @@
 import { ListObjectsV2Command } from '@aws-sdk/client-s3';
 import type { UserInfo } from '@/app/context/SessionContext';
 import { BASE_PATH, BUCKET_NAME, FORM_ID_PATTERN, isSafeUploadName, s3 } from '@/lib/s3';
-import { beJsonOrNull, beUrl, isAdvOwner, loadPettyClaimFor } from '@/lib/finance/server';
+import { beJsonOrNull, beUrl, isAdvOwner, isClaimHeadOf, isRoundHeadOf, loadPettyClaimFor } from '@/lib/finance/server';
 import { isAdvTarget } from '@/lib/finance/formsubmit-guard';
 import { advUploadRole, isAdvUploadFolder } from '@/lib/finance/adv-access';
-import { isPettyFormId, isPettyRoundNo } from '@/lib/finance/petty-access';
+import { canSeeClaim, isPettyFormId, isPettyRoundNo } from '@/lib/finance/petty-access';
 import {
-  canUploadPettyFile, folderIsFull, isPettyFolder, PETTY_MAX_BYTES, pettyFileProblem, roundUploadProblem,
+  canAddTransferSlip, canUploadPettyFile, folderIsFull, isPettyFolder, PETTY_MAX_BYTES, pettyFileProblem, roundUploadProblem,
 } from '@/lib/finance/petty-upload';
 
 const ROUND_ID = /^\d{1,9}$/;
@@ -21,6 +21,17 @@ export async function loadRound(roundId: string | null, employeeId?: string): Pr
   if (!roundId || !ROUND_ID.test(roundId)) return null;
   const round = await beJsonOrNull(beUrl(`/finance/petty/batches/${roundId}`, { employee_id: employeeId })) as RoundRow | null;
   return round && typeof round.batch_no === 'string' ? round : null;
+}
+
+type LoadedPetty = Awaited<ReturnType<typeof loadPettyClaimFor>>;
+
+/** เห็นใบเงินสดย่อย (และไฟล์แนบ) ได้ไหม — กติกาเดียวกับ GET /api/uploads3 */
+export async function canViewPettyFiles(user: UserInfo, formId: string, loaded: LoadedPetty): Promise<boolean> {
+  if (!loaded.claim) return false;
+  return canSeeClaim(user, loaded.claim as { created_by: string; fund_id: number; status: never }, loaded.fund ? [loaded.fund] : [])
+    || canUploadPettyFile({ user, claim: loaded.claim, fund: loaded.fund }) // ผู้ช่วยแนบไฟล์ของกอง เห็นไฟล์ที่ตัวเองแนบได้
+    || await isRoundHeadOf(user.employee_id, loaded.claim.batch_id)
+    || await isClaimHeadOf(user.employee_id, formId); // หัวหน้าของผู้ขอเบิกดูไฟล์แนบก่อนอนุมัติ (flow v3)
 }
 
 export type UploadTarget = { formId: string; folder: string; name: string; size: number; roundId: string | null };
@@ -55,7 +66,10 @@ export async function authorizeUpload(user: UserInfo, t: UploadTarget, opts: { s
   // petty: แนบได้เฉพาะเจ้าหน้าที่ผู้เปิดใบ ผู้ถือกองทุนของใบนั้น ผู้ช่วยแนบไฟล์ของกอง และแอดมิน — ไม่ใช่ทุกคนที่ล็อกอิน
   if (pettyTarget) {
     const loaded = await loadPettyClaimFor(formId, user.employee_id);
-    if (!canUploadPettyFile({ user, claim: loaded.claim, fund: loaded.fund })) {
+    const allowed = canUploadPettyFile({ user, claim: loaded.claim, fund: loaded.fund })
+      // หลักฐานโอนเงิน: ใครเห็นใบก็แนบได้ (16/12/2026)
+      || canAddTransferSlip(folder, loaded.claim, await canViewPettyFiles(user, formId, loaded));
+    if (!allowed) {
       return { error: 'ไม่มีสิทธิ์แนบไฟล์ในรายการนี้', status: 403 };
     }
     // หลักฐานมีแค่รูปกับ PDF และไม่เกิน 10 MB — บอกเหตุผลเป็นภาษาคน
