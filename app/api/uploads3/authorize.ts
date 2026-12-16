@@ -54,7 +54,7 @@ export async function authorizeUpload(user: UserInfo, t: UploadTarget, opts: { s
 
   // petty: แนบได้เฉพาะเจ้าหน้าที่ผู้เปิดใบ ผู้ถือกองทุนของใบนั้น ผู้ช่วยแนบไฟล์ของกอง และแอดมิน — ไม่ใช่ทุกคนที่ล็อกอิน
   if (pettyTarget) {
-    const loaded = await loadPettyClaimFor(formId);
+    const loaded = await loadPettyClaimFor(formId, user.employee_id);
     if (!canUploadPettyFile({ user, claim: loaded.claim, fund: loaded.fund })) {
       return { error: 'ไม่มีสิทธิ์แนบไฟล์ในรายการนี้', status: 403 };
     }

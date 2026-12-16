@@ -366,8 +366,8 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
         </Panel>
       )}
 
-      {/* ผู้เปิดใบ: แก้แล้วส่งอีกครั้ง */}
-      {isClerk && (claim.status === 'RETURNED' || claim.status === 'SENT_BACK') && (
+      {/* ผู้เปิดใบ หรือคนแผนกเดียวกัน (ผู้ใช้สั่ง 16/12/2026): แก้แล้วส่งอีกครั้ง */}
+      {(isClerk || claim.can_dept_fix === true) && (claim.status === 'RETURNED' || claim.status === 'SENT_BACK') && (
         <Panel title="ส่งอีกครั้ง">
           {/* ใบที่ถูกตีกลับ แก้รายการ/ยอดได้ (ผู้ใช้สั่ง 17/11/2026) · ใบที่บัญชีส่งกลับ แนบเอกสารที่ขาดแล้วส่งตรงกลับบัญชี */}
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -377,7 +377,7 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
                 แก้ไขใบ
               </Link>
             )}
-            {/* บัญชีส่งกลับ: ผู้เปิดใบแก้เลข DD เองได้ (ผู้ใช้สั่ง 16/12/2026) · BE ยอมเฉพาะผู้เปิดใบ + SENT_BACK */}
+            {/* บัญชีส่งกลับ: ผู้เปิดใบหรือคนแผนกเดียวกันแก้เลข DD ได้ (ผู้ใช้สั่ง 16/12/2026) · BE ตรวจซ้ำ */}
             {claim.status === 'SENT_BACK' && usesDd && (
               <Button type="button" variant="outline" onClick={() => void act('dd')} disabled={busy !== null}
                 className={`${OUTLINE_BTN} flex-1`}>
@@ -388,7 +388,7 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
               {busy === 'resubmit' ? 'กำลังส่ง...' : claim.status === 'SENT_BACK' ? 'ส่งกลับให้บัญชี' : 'ส่งอีกครั้งโดยไม่แก้รายการ'}
             </Button>
           </div>
-          {claim.status === 'RETURNED' && (
+          {claim.status === 'RETURNED' && isClerk && (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด "แก้ไขใบ" · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกดส่งอีกครั้ง</p>
               {/* ไม่เบิกแล้ว: ยกเลิกได้เฉพาะตอนใบอยู่กับผู้เปิด (ผู้ใช้สั่ง 4/12/2026) */}

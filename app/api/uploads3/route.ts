@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     if (problem) return NextResponse.json({ error: problem.error }, { status: problem.status });
   } else if (isPettyFormId(form_id)) {
     // ไฟล์แนบของใบเงินสดย่อยเห็นได้เท่าที่เห็นตัวใบ — ไม่ใช่ทุกคนที่ล็อกอิน
-    const loaded = await loadPettyClaimFor(form_id);
+    const loaded = await loadPettyClaimFor(form_id, guard.user.employee_id);
     const allowed = !!loaded.claim && (canSeeClaim(
       guard.user,
       loaded.claim as { created_by: string; fund_id: number; status: never },
@@ -157,7 +157,7 @@ export async function DELETE(req: NextRequest) {
   if (!pettyKeyBelongsTo(key, form_id, BASE_PATH)) {
     return NextResponse.json({ error: 'ไฟล์ไม่ได้อยู่ในใบนี้' }, { status: 400 });
   }
-  const loaded = await loadPettyClaimFor(form_id);
+  const loaded = await loadPettyClaimFor(form_id, guard.user.employee_id);
   if (!canUploadPettyFile({ user: guard.user, claim: loaded.claim, fund: loaded.fund })) {
     return NextResponse.json({ error: 'ไม่มีสิทธิ์ลบไฟล์ในรายการนี้' }, { status: 403 });
   }

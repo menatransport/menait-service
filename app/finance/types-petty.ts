@@ -83,6 +83,8 @@ export type PettyClaim = {
   path_exec_approved_by?: string | null; path_exec_approved_by_name?: string | null; path_exec_approved_at?: string | null;
   /** คนที่เปิดดูกดอนุมัติขั้นหัวหน้าได้ไหม (BE คิดจากสายงาน) — มีเฉพาะใบที่รอหัวหน้า */
   can_head_approve?: boolean;
+  /** ใบตีกลับ/บัญชีส่งกลับของคนแผนกเดียวกัน — คนดูแก้และส่งแทนได้ (BE ตอบเมื่อส่ง employee_id, 16/12/2026) */
+  can_dept_fix?: boolean;
   /** TOA ให้เจ้าของเงินสดอนุมัติเอง ไม่มีขั้นหัวหน้า (7/11/2026) — อนุมัติแล้วชื่อหัวหน้าผู้อนุมัติ = เจ้าของเงินสด */
   head_skipped?: boolean;
   /** คิวหัวหน้า: true = รอฉันอนุมัติ (ได้อีเมล) · false = อนุมัติแทนได้ */

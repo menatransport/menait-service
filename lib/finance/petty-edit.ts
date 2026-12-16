@@ -8,9 +8,11 @@ import { claimItemRows, headerWithoutItemKeys, isLegacyHeaderClaim } from './pet
  */
 export const EDITABLE_STATUS = 'RETURNED';
 
-export function canEditReturned(claim: Pick<PettyClaim, 'status' | 'created_by'> | null | undefined,
+export function canEditReturned(claim: Pick<PettyClaim, 'status' | 'created_by' | 'can_dept_fix'> | null | undefined,
   employeeId: string | null | undefined): boolean {
-  return !!claim && !!employeeId && claim.status === EDITABLE_STATUS && String(claim.created_by) === String(employeeId);
+  // คนแผนกเดียวกับผู้เปิดใบแก้แทนได้ (ผู้ใช้สั่ง 16/12/2026) — can_dept_fix มาจาก BE ที่รู้แผนก
+  return !!claim && !!employeeId && claim.status === EDITABLE_STATUS
+    && (String(claim.created_by) === String(employeeId) || claim.can_dept_fix === true);
 }
 
 /** แถวรายการของใบ → แถวแบนที่ฟอร์มแก้ได้ (ชุดช่องเดียวกับตอนเปิดใบ + ช่องใน extra) — ส่ง BE ผ่าน packItem */

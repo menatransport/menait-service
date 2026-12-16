@@ -153,7 +153,7 @@ function PettyClaimForm() {
         const c = await getClaim(editId);
         if (!alive) return;
         if (!canEditReturned(c, user?.employee_id)) {
-          setEditError(c.status !== 'RETURNED' ? `ใบ ${c.form_id} ไม่ได้อยู่ในสถานะตีกลับ แก้ไม่ได้แล้ว` : 'แก้ได้เฉพาะใบที่คุณเปิดเอง');
+          setEditError(c.status !== 'RETURNED' ? `ใบ ${c.form_id} ไม่ได้อยู่ในสถานะตีกลับ แก้ไม่ได้แล้ว` : 'แก้ได้เฉพาะใบที่คุณเปิดเอง หรือใบตีกลับของคนแผนกเดียวกัน');
           return;
         }
         try {

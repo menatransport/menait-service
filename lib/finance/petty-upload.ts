@@ -52,7 +52,7 @@ export function isPettyUploadHelper(
  */
 export function canUploadPettyFile(opts: {
   user: { employee_id?: string | null; is_finance?: boolean | null; role?: string | null };
-  claim: { created_by: string; fund_id: number; status: PettyStatus } | null;
+  claim: { created_by: string; fund_id: number; status: PettyStatus; can_dept_fix?: boolean } | null;
   fund: FundRef | null;
   helpers?: HelperMap;
 }): boolean {
@@ -61,6 +61,7 @@ export function canUploadPettyFile(opts: {
   if (!OPEN_FOR_FILES.includes(claim.status)) return false;
   if (user.role === 'a') return true;
   if (claim.created_by === user.employee_id) return true;
+  if (claim.can_dept_fix === true) return true; // ใบตีกลับของคนแผนกเดียวกัน (16/12/2026) · ต้องโหลดใบพร้อม employee_id
   if (!!fund && fund.id === claim.fund_id && isFundHolder(user.employee_id, fund)) return true;
   return isPettyUploadHelper(user.employee_id, claim, fund, opts.helpers);
 }

@@ -19,6 +19,9 @@ describe('แก้ใบที่ถูกตีกลับ', () => {
     expect(canEditReturned({ ...claim, status: 'PENDING_APPROVAL' } as PettyClaim, '680001')).toBe(false);
     expect(canEditReturned({ ...claim, status: 'SENT_BACK' } as PettyClaim, '680001')).toBe(false);
     expect(canEditReturned(null, '680001')).toBe(false);
+    // คนแผนกเดียวกันแก้แทนได้ (16/12/2026) แต่ไม่ใช่ใบที่ยังอยู่กับผู้อนุมัติ
+    expect(canEditReturned({ ...claim, can_dept_fix: true } as PettyClaim, '680002')).toBe(true);
+    expect(canEditReturned({ ...claim, status: 'PENDING_APPROVAL', can_dept_fix: true } as PettyClaim, '680002')).toBe(false);
   });
 
   test('ค่าตั้งต้นจากใบเดิมครบ: ประเภท วงเงิน ศูนย์ หัวใบ แถว DD WHT รหัส', () => {
