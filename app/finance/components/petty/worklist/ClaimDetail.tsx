@@ -377,6 +377,13 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
                 แก้ไขใบ
               </Link>
             )}
+            {/* บัญชีส่งกลับ: ผู้เปิดใบแก้เลข DD เองได้ (ผู้ใช้สั่ง 16/12/2026) · BE ยอมเฉพาะผู้เปิดใบ + SENT_BACK */}
+            {claim.status === 'SENT_BACK' && usesDd && (
+              <Button type="button" variant="outline" onClick={() => void act('dd')} disabled={busy !== null}
+                className={`${OUTLINE_BTN} flex-1`}>
+                {busy === 'dd' ? 'กำลังบันทึก...' : claim.dd_no ? 'แก้เลข DD' : 'ใส่เลข DD'}
+              </Button>
+            )}
             <Button type="button" onClick={() => void resubmit()} disabled={busy !== null} className={`${PRIMARY_BTN} flex-1`}>
               {busy === 'resubmit' ? 'กำลังส่ง...' : claim.status === 'SENT_BACK' ? 'ส่งกลับให้บัญชี' : 'ส่งอีกครั้งโดยไม่แก้รายการ'}
             </Button>
