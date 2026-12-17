@@ -157,7 +157,7 @@ export function AdvanceSummary({ item, detail }: { item: AdvanceItem & { approva
                 <thead className="bg-gray-50 text-xs text-gray-600">
                   <tr>
                     <th className="px-2 py-2 text-left">วันที่</th>
-                    <th className="px-2 py-2 text-left">ทะเบียนรถและประเภท</th>
+                    <th className="px-2 py-2 text-left">ทะเบียนรถ/ฟลีทรถ</th>
                     <th className="px-2 py-2 text-center">ใบกำกับ</th>
                     <th className="px-2 py-2 text-left">รายละเอียด</th>
                     <th className="px-2 py-2 text-right">ยอดเงิน</th>

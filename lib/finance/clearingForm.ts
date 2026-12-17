@@ -17,7 +17,7 @@ export const CLAIM_MIN_ROWS = 12;
 /** Column headers, verbatim: [main, second line]; the printed text is "main second". */
 export const CLAIM_COLUMNS: [string, string][] = [
   ['วันที่', ''],
-  ['ทะเบียนรถและประเภท', ''],
+  ['ทะเบียนรถ/ฟลีทรถ', ''],
   ['ใบกำกับภาษี/ใบเสร็จรับเงิน', 'Y/N*'],
   ['รายละเอียด', ''],
   ['ยอดเงิน', ''],
@@ -162,7 +162,7 @@ export function formatClaimDiff(diff: number): string {
 
 /** Printed width of a string in base glyphs (Thai above/below marks take no width). */
 const glyphs = (v: string) => v.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length;
-/** Conservative glyphs per line of the wrapping columns (รายละเอียด, ทะเบียนรถและประเภท) at the printed widths. */
+/** Conservative glyphs per line of the wrapping columns (รายละเอียด, ทะเบียนรถ/ฟลีทรถ) at the printed widths. */
 const DESC_PER_LINE = 44;
 const VEHICLE_PER_LINE = 14;
 

@@ -83,7 +83,7 @@ describe('expense claim form (Part 2)', () => {
     expect(t).not.toContain('CL-2609-0012'); // เลขที่เคลียร์เงินไม่ลงในใบแล้ว
     expect(t).not.toContain('โดยแผนกบัญชี'); // ป้ายเหลือแค่ REF No. (29/10/2026)
     const headers = CLAIM_COLUMNS.map(([m, sub]) => (sub ? `${m} ${sub}` : m));
-    expect(headers).toEqual(['วันที่', 'ทะเบียนรถและประเภท', 'ใบกำกับภาษี/ใบเสร็จรับเงิน Y/N*', 'รายละเอียด', 'ยอดเงิน', 'หัก ณ ที่จ่าย', 'สุทธิ']);
+    expect(headers).toEqual(['วันที่', 'ทะเบียนรถ/ฟลีทรถ', 'ใบกำกับภาษี/ใบเสร็จรับเงิน Y/N*', 'รายละเอียด', 'ยอดเงิน', 'หัก ณ ที่จ่าย', 'สุทธิ']);
     expect(headers.length).toBe(7);
     expect(headerTexts(html)).toEqual(headers);
     expect(CLAIM_CLAUSES).toEqual([

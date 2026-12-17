@@ -83,7 +83,10 @@ export function ClearItemDialog({ initial, index, isNew, canAddNext, onSave, onC
           )}
 
           <Field label="วันที่" required><DateField value={r.expense_date} onChange={v => patch({ expense_date: v })} /></Field>
-          {/* ทะเบียนรถ / ใบกำกับ Y/N are not entered here any more (user, 2026-10-05); stored values are kept as-is */}
+          {/* ทะเบียนรถ/ฟลีทรถ back as optional input (user, 2026-12-17); ใบกำกับ Y/N still not entered here */}
+          <Field label="ทะเบียนรถ/ฟลีทรถ">
+            <Input maxLength={100} value={r.vehicle} onChange={e => patch({ vehicle: e.target.value })} />
+          </Field>
           <Field label="รายละเอียด" required>
             <Input ref={descRef} maxLength={255} value={r.description} onChange={e => patch({ description: e.target.value })} />
           </Field>
