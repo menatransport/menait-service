@@ -1,5 +1,5 @@
 import {
-    EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, SENSITIVE_CHOICES, TOOLS, WANTS,
+    EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, SENSITIVE_CHOICES, TOOLS, USED_DATA_CHOICES, USED_NONE, WANTS,
     type Choice, type SurveyAnswer,
 } from './questions';
 
@@ -80,6 +80,13 @@ export function validateAnswer(input: unknown): ValidationResult {
     const picks = pickSensitive(body.sensitive_picks);
     if ('error' in picks) return picks.error;
 
+    const usedData = pickMany(body.used_data, USED_DATA_CHOICES);
+    if (!usedData) return fail('used_data', 'ตัวเลือกข้อมูลที่เคยใช้กับ AI ไม่ถูกต้อง');
+    if (!usedData.length) return fail('used_data', 'กรุณาเลือกข้อมูลที่เคยใช้กับ AI อย่างน้อยหนึ่งข้อ');
+    if (usedData.includes(USED_NONE) && usedData.length > 1) {
+        return fail('used_data', 'ถ้าเลือก "ไม่เคยใช้ข้อมูลเหล่านี้" เลือกข้ออื่นพร้อมกันไม่ได้');
+    }
+
     return {
         ok: true,
         value: {
@@ -92,6 +99,7 @@ export function validateAnswer(input: unknown): ValidationResult {
             frequency,
             monthly_cost: monthlyCost,
             sensitive_picks: picks.value,
+            used_data: usedData,
         },
     };
 }

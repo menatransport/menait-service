@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
 import { ContentLoading } from '@/components/ui/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import {
-    FREQUENCIES, KNOWLEDGE_LEVELS, MONTHLY_COSTS, PURPOSES, QUESTION_TITLES, SENSITIVE_CHOICES, TOOLS, WANTS,
-    knowledgeLevel, knowledgeScore, labelOf, labelsOf,
+    FREQUENCIES, KNOWLEDGE_LEVELS, MONTHLY_COSTS, PURPOSES, QUESTION_TITLES, SENSITIVE_CHOICES, TOOLS, USED_DATA_CHOICES, WANTS,
+    knowledgeLevel, knowledgeScore, labelOf, labelsOf, usedSensitive,
 } from '@/lib/survey-ai/questions';
 import type { AnswerRow, ChoiceCount, SurveySummary } from '@/lib/survey-ai/summary';
 
@@ -50,8 +50,8 @@ function BarList({ title, rows, base, note, single }: {
     title: string; rows: ChoiceCount[]; base: number; note: string; single?: boolean;
 }) {
     const max = Math.max(1, ...rows.map(r => r.count));
-    // pick-one questions should add up to `base`; the gap is people who answered before the question was added
-    const missing = single ? base - rows.reduce((n, r) => n + r.count, 0) : 0;
+    // pick-one questions: % of the people who answered this question (anyone who answered before it existed is left blank)
+    const pctBase = single ? rows.reduce((n, r) => n + r.count, 0) : base;
     return (
         <section className="rounded-xl border border-gray-200 p-4">
             <h3 className="font-semibold text-gray-900">{title}</h3>
@@ -64,14 +64,11 @@ function BarList({ title, rows, base, note, single }: {
                             <span className="block h-3 rounded-full bg-brand-600" style={{ width: `${(r.count / max) * 100}%` }} />
                         </span>
                         <span className="text-right tabular-nums text-gray-900">
-                            {r.count} คน <span className="text-gray-500">({pct(r.count, base)}%)</span>
+                            {r.count} คน <span className="text-gray-500">({pct(r.count, pctBase)}%)</span>
                         </span>
                     </li>
                 ))}
             </ul>
-            {missing > 0 && (
-                <p className="mt-2 text-xs text-amber-700">ยังไม่ได้ตอบข้อนี้ {missing} คน (ตอบไว้ก่อนเพิ่มคำถามนี้)</p>
-            )}
         </section>
     );
 }
@@ -159,6 +156,8 @@ export function ResultsContent() {
             [QUESTION_TITLES.sensitive_picks]: labelsOf(SENSITIVE_CHOICES, a.sensitive_picks, null),
             'คะแนนข้อ 6 (เต็ม 6)': a.sensitive_picks.length ? knowledgeScore(a.sensitive_picks) : '',
             [QUESTION_TITLES.knowledge_level]: labelOf(KNOWLEDGE_LEVELS, knowledgeLevel(a.sensitive_picks)),
+            [QUESTION_TITLES.used_data]: labelsOf(USED_DATA_CHOICES, a.used_data, null),
+            'เคยใช้ข้อมูล sensitive กับ AI': a.used_data.length ? (usedSensitive(a.used_data) ? 'เคย' : 'ไม่เคย') : '',
             'ตอบล่าสุด': a.updated_at ? new Date(a.updated_at).toLocaleString('th-TH') : '',
         }));
         const pendingRows = data.summary.pending.map(p => ({
@@ -199,6 +198,9 @@ export function ResultsContent() {
     // answer key on the chart: ✓ = fine to use with AI (should be ticked), ✗ = sensitive (should be left)
     const knowledgeRows = s.sensitive_picks.map(r => ({
         ...r, label: `${SENSITIVE_CHOICES.find(c => c.key === r.key)?.sensitive ? '✗' : '✓'} ${r.label}`,
+    }));
+    const usedRows = s.used_data.map(r => ({
+        ...r, label: `${USED_DATA_CHOICES.find(c => c.key === r.key)?.sensitive ? '✗ ' : ''}${r.label}`,
     }));
     const link = typeof window !== 'undefined' ? `${window.location.origin}/survey-ai` : '/survey-ai';
     const pending = s.pending.filter(p => !dept || p.department === dept);
@@ -279,9 +281,17 @@ export function ResultsContent() {
                         <BarList title={QUESTION_TITLES.tools} rows={s.tools} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายตัว · % ของคนที่ใช้ AI" />
                         <BarList title={QUESTION_TITLES.purposes} rows={s.purposes} base={s.uses_ai} note="นับคน หนึ่งคนเลือกได้หลายเรื่อง · % ของคนที่ใช้ AI" />
                         <BarList title={QUESTION_TITLES.frequency} rows={s.frequency} single base={s.uses_ai} note="% ของคนที่ใช้ AI" />
-                        <BarList title={QUESTION_TITLES.monthly_cost} rows={s.monthly_cost} single base={s.uses_ai} note="รวม AI ทุกตัวที่ใช้ · % ของคนที่ใช้ AI" />
-                        <BarList title={QUESTION_TITLES.knowledge_level} rows={s.knowledge_levels} single base={s.answers_total} note="ถามทุกคน · ตอบถูกได้ข้อละ 1 คะแนน เต็ม 6 · % ของคนที่ตอบ" />
-                        <BarList title={QUESTION_TITLES.sensitive_picks} rows={knowledgeRows} base={s.answers_total} note="นับคนที่ติ๊ก · ✓ = ใช้กับ AI ได้ · ✗ = ข้อมูล sensitive ไม่ควรติ๊ก · % ของคนที่ตอบ" />
+                        <BarList title={QUESTION_TITLES.monthly_cost} rows={s.monthly_cost} single base={s.uses_ai} note="รวม AI ทุกตัวที่ใช้ · % ของคนที่ตอบข้อนี้" />
+                        <BarList title={QUESTION_TITLES.knowledge_level} rows={s.knowledge_levels} single base={s.answers_total} note="ถามทุกคน · ตอบถูกได้ข้อละ 1 คะแนน เต็ม 6 · % ของคนที่ตอบข้อนี้" />
+                        <BarList title={QUESTION_TITLES.sensitive_picks} rows={knowledgeRows} base={s.knowledge_levels.reduce((n, c) => n + c.count, 0)} note="นับคนที่ติ๊ก · ✓ = ใช้กับ AI ได้ · ✗ = ข้อมูล sensitive ไม่ควรติ๊ก · % ของคนที่ตอบข้อนี้" />
+                        <section className="rounded-xl border border-gray-200 p-4">
+                            <h3 className="font-semibold text-gray-900">คนที่เคยใช้ข้อมูล sensitive กับ AI</h3>
+                            <p className="text-xs text-gray-500">จากข้อ &quot;{QUESTION_TITLES.used_data}&quot; · ติ๊กข้อ ✗ อย่างน้อย 1 ข้อ</p>
+                            <p className="mt-3 text-3xl font-bold tabular-nums text-gray-900">
+                                {s.used_sensitive} <span className="text-base font-normal text-gray-500">จาก {s.used_data_answered} คนที่ตอบข้อนี้ ({pct(s.used_sensitive, s.used_data_answered)}%)</span>
+                            </p>
+                        </section>
+                        <BarList title={QUESTION_TITLES.used_data} rows={usedRows} base={s.used_data_answered} note="ถามเฉพาะคนที่ใช้ AI · ✗ = ข้อมูล sensitive · % ของคนที่ตอบข้อนี้" />
                         <BarList title={`คนที่ไม่ใช้: ${QUESTION_TITLES.wants_ai}`} rows={s.wants_ai} single base={s.not_uses_ai} note="% ของคนที่ตอบว่าไม่ใช้" />
                     </div>
                     <section className="rounded-xl border border-gray-200 p-4">
@@ -353,7 +363,7 @@ export function ResultsContent() {
                     <p className="text-sm text-gray-500">ยังไม่มีคำตอบ</p>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[72rem] text-sm">
+                        <table className="w-full min-w-[84rem] text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200 text-left text-gray-500">
                                     <th className="py-2 pr-3 font-medium">ชื่อ-นามสกุล</th>
@@ -364,7 +374,8 @@ export function ResultsContent() {
                                     <th className="py-2 px-3 font-medium">ใช้ทำอะไร</th>
                                     <th className="py-2 px-3 font-medium">ความถี่</th>
                                     <th className="py-2 px-3 font-medium">ค่าใช้จ่าย/เดือน</th>
-                                    <th className="py-2 pl-3 font-medium">ความรู้ข้อมูล sensitive</th>
+                                    <th className="py-2 px-3 font-medium">ความรู้ข้อมูล sensitive</th>
+                                    <th className="py-2 pl-3 font-medium">ข้อมูลที่เคยใช้กับ AI</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -381,8 +392,12 @@ export function ResultsContent() {
                                         <td className="py-2 px-3 text-gray-700">{labelsOf(PURPOSES, a.purposes, a.purposes_other)}</td>
                                         <td className="py-2 px-3 text-gray-700">{labelOf(FREQUENCIES, a.frequency)}</td>
                                         <td className="py-2 px-3 text-gray-700">{labelOf(MONTHLY_COSTS, a.monthly_cost)}</td>
-                                        <td className="py-2 pl-3 text-gray-700">
+                                        <td className="py-2 px-3 text-gray-700">
                                             {a.sensitive_picks.length ? `${knowledgeScore(a.sensitive_picks)}/6 · ${labelOf(KNOWLEDGE_LEVELS, knowledgeLevel(a.sensitive_picks)).replace(/ \(.*\)$/, '')}` : ''}
+                                        </td>
+                                        <td className="py-2 pl-3 text-gray-700">
+                                            {labelsOf(USED_DATA_CHOICES, a.used_data, null)}
+                                            {usedSensitive(a.used_data) && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">sensitive</span>}
                                         </td>
                                     </tr>
                                 ))}

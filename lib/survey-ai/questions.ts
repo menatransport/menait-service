@@ -73,6 +73,20 @@ export const SENSITIVE_CHOICES: KnowledgeChoice[] = [
     { key: 'password', label: 'รหัสผ่านหรือลิงก์เข้าระบบบริษัท', sensitive: true },
 ];
 
+/**
+ * Q7 — asked only of people who use AI: "which of these have you actually used with AI?"
+ * Same six items as Q6, plus "none of these" so someone who has used none can still answer.
+ */
+export const USED_NONE = 'none';
+export const USED_DATA_CHOICES: KnowledgeChoice[] = [
+    ...SENSITIVE_CHOICES,
+    { key: USED_NONE, label: 'ไม่เคยใช้ข้อมูลเหล่านี้', sensitive: false },
+];
+
+/** Q7: did the person say they put at least one sensitive item into AI */
+export const usedSensitive = (used: string[]) =>
+    SENSITIVE_CHOICES.some(c => c.sensitive && used.includes(c.key));
+
 /** Score bands for Q6 (out of 6) */
 export const KNOWLEDGE_LEVELS: Choice[] = [
     { key: 'good', label: 'รู้ว่าข้อมูลแบบไหน sensitive (6/6)' },
@@ -98,7 +112,8 @@ export const QUESTION_TITLES = {
     frequency: 'ใช้บ่อยแค่ไหน',
     wants_ai: 'อยากใช้ AI ช่วยงานไหม',
     monthly_cost: 'เสียค่าใช้จ่ายเดือนละเท่าไหร่',
-    sensitive_picks: 'ข้อมูลที่ใช้กับ AI ได้',
+    sensitive_picks: 'ข้อมูลที่ใช้กับ AI ได้ มีอะไรบ้าง',
+    used_data: 'ที่ผ่านมาคุณใช้ข้อมูลใดกับ AI บ้าง',
     knowledge_level: 'ระดับความรู้เรื่องข้อมูล sensitive',
 } as const;
 
@@ -115,6 +130,8 @@ export interface SurveyAnswer {
     monthly_cost: string | null;
     /** Q6 knowledge check — asked of everyone */
     sensitive_picks: string[];
+    /** Q7 what they actually used — only when uses_ai is true */
+    used_data: string[];
 }
 
 export const EMPTY_ANSWER: SurveyAnswer = {
@@ -127,6 +144,7 @@ export const EMPTY_ANSWER: SurveyAnswer = {
     frequency: null,
     monthly_cost: null,
     sensitive_picks: [],
+    used_data: [],
 };
 
 export const labelOf = (choices: Choice[], key: string | null | undefined) =>

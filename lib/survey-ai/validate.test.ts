@@ -9,6 +9,7 @@ const full = {
     frequency: 'weekly',
     monthly_cost: 'lt500',
     sensitive_picks: ['password', 'cost'],
+    used_data: ['formula', 'cost'],
 };
 
 const notUsing = { uses_ai: false, wants_ai: 'yes', sensitive_picks: ['cost', 'formula'] };
@@ -33,6 +34,7 @@ describe('validateAnswer', () => {
                 frequency: 'weekly',
                 monthly_cost: 'lt500',
                 sensitive_picks: ['cost', 'password'],
+                used_data: ['cost', 'formula'],
             },
         });
     });
@@ -100,6 +102,23 @@ describe('validateAnswer', () => {
     test('duplicates collapse', () => {
         const r = validateAnswer({ ...full, tools: ['gemini', 'gemini', 'chatgpt'] });
         expect(r.ok && r.value.tools).toEqual(['chatgpt', 'gemini']);
+    });
+
+    test('Q7 "what data have you used with AI" is required for AI users', () => {
+        expect(errorOf({ ...full, used_data: [] })).toBe('used_data');
+        expect(errorOf({ ...full, used_data: undefined })).toBe('used_data');
+        expect(errorOf({ ...full, used_data: ['cost', 'stolen'] })).toBe('used_data');
+    });
+
+    test('Q7 "ไม่เคยใช้ข้อมูลเหล่านี้" stands alone', () => {
+        expect(errorOf({ ...full, used_data: ['none', 'cost'] })).toBe('used_data');
+        const r = validateAnswer({ ...full, used_data: ['none'] });
+        expect(r.ok && r.value.used_data).toEqual(['none']);
+    });
+
+    test('Q7 is not stored for someone who does not use AI', () => {
+        const r = validateAnswer({ ...notUsing, used_data: ['cost'] });
+        expect(r.ok && r.value.used_data).toEqual([]);
     });
 
     test('knowledge check picks follow the question order', () => {

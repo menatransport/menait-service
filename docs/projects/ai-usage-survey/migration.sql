@@ -41,6 +41,9 @@ ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS awareness    text;   -- ask
 -- the awareness question is dropped. data_types, data_other and awareness stay but are no longer used.
 ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS sensitive_picks text[] NOT NULL DEFAULT '{}';
 
+-- 17/12/2026 — Q7 "ที่ผ่านมาคุณใช้ข้อมูลใดกับ AI บ้าง" (only when uses_ai = true), same items as Q6 + "none".
+ALTER TABLE survey_ai_usage ADD COLUMN IF NOT EXISTS used_data text[] NOT NULL DEFAULT '{}';
+
 COMMIT;
 
 -- Undo (only if the feature is dropped; this deletes every answer):

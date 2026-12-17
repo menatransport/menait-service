@@ -21,7 +21,7 @@ const answer = (employee_id: string, over: Partial<AnswerRow> = {}): AnswerRow =
 });
 
 const using = (employee_id: string, over: Partial<AnswerRow> = {}) => answer(employee_id, {
-    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', monthly_cost: 'free', sensitive_picks: ['public_news', 'formula'], ...over,
+    uses_ai: true, tools: ['chatgpt'], purposes: ['writing'], frequency: 'daily', monthly_cost: 'free', sensitive_picks: ['public_news', 'formula'], used_data: ['none'], ...over,
 });
 
 const count = (list: { key: string; count: number }[], key: string) => list.find(c => c.key === key)?.count;
@@ -39,7 +39,7 @@ describe('isInTarget', () => {
 
 describe('summarize', () => {
     const answers = [
-        using('1', { tools: ['chatgpt', 'gemini'], purposes: ['writing', 'data'], frequency: 'weekly', sensitive_picks: ['formula'] }),
+        using('1', { tools: ['chatgpt', 'gemini'], purposes: ['writing', 'data'], frequency: 'weekly', sensitive_picks: ['formula'], used_data: ['cost', 'formula'] }),
         answer('2', { wants_ai: 'yes', sensitive_picks: ['cost', 'employee', 'contract', 'password'] }), // ไม่ใช้
         using('4', { monthly_cost: '500_1000' }),
         using('5', { tools: ['claude'] }),              // executive: counted in totals, not in target
@@ -97,6 +97,16 @@ describe('summarize', () => {
         expect(count(s.knowledge_levels, 'mid')).toBe(1);
         expect(count(s.knowledge_levels, 'risk')).toBe(1);
         expect(s.knowledge_levels.reduce((n, c) => n + c.count, 0)).toBe(s.answers_total);
+    });
+
+    test('Q7 counts AI users only; one sensitive tick marks the person', () => {
+        // users 1, 4, 5, 99 — only 1 ticked a sensitive item (cost)
+        expect(s.used_data_answered).toBe(4);
+        expect(s.used_sensitive).toBe(1);
+        expect(count(s.used_data, 'cost')).toBe(1);
+        expect(count(s.used_data, 'none')).toBe(3);
+        const old = summarize(people, [answer('1', { uses_ai: true, used_data: [] })]);
+        expect(old.used_data_answered).toBe(0);
     });
 
     test('an answer saved before the knowledge check existed is in no band', () => {

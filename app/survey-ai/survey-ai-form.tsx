@@ -9,7 +9,7 @@ import { SubmitSuccess } from '@/components/ui/submit-success';
 import { ContentLoading } from '@/components/ui/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import {
-    EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, QUESTION_TITLES, SENSITIVE_CHOICES, TOOLS, WANTS,
+    EMPTY_ANSWER, FREQUENCIES, MONTHLY_COSTS, OTHER, OTHER_MAX_LENGTH, PURPOSES, QUESTION_TITLES, SENSITIVE_CHOICES, TOOLS, USED_DATA_CHOICES, USED_NONE, WANTS,
     type Choice, type SurveyAnswer,
 } from '@/lib/survey-ai/questions';
 import { validateAnswer, type AnswerField } from '@/lib/survey-ai/validate';
@@ -110,6 +110,17 @@ export function SurveyAiForm() {
     // updates read the latest state, so two quick taps never lose one
     const toggleMany = (field: 'tools' | 'purposes' | 'sensitive_picks', key: string) => {
         setForm(f => ({ ...f, [field]: f[field].includes(key) ? f[field].filter(k => k !== key) : [...f[field], key] }));
+        setError(null);
+    };
+
+    // Q7: "ไม่เคยใช้ข้อมูลเหล่านี้" and the other items switch each other off
+    const toggleUsed = (key: string) => {
+        setForm(f => {
+            const list = f.used_data;
+            if (list.includes(key)) return { ...f, used_data: list.filter(k => k !== key) };
+            if (key === USED_NONE) return { ...f, used_data: [USED_NONE] };
+            return { ...f, used_data: [...list.filter(k => k !== USED_NONE), key] };
+        });
         setError(null);
     };
 
@@ -281,6 +292,12 @@ export function SurveyAiForm() {
                                 {answered && (
                                     <Question no={form.uses_ai ? 6 : 3} title={QUESTION_TITLES.sensitive_picks} hint="เลือกได้หลายข้อ" error={errorFor('sensitive_picks')}>
                                         <Chips choices={SENSITIVE_CHOICES} selected={form.sensitive_picks} multi disabled={locked} onToggle={k => toggleMany('sensitive_picks', k)} />
+                                    </Question>
+                                )}
+
+                                {answered && form.uses_ai && (
+                                    <Question no={7} title={QUESTION_TITLES.used_data} hint="เลือกได้หลายข้อ" error={errorFor('used_data')}>
+                                        <Chips choices={USED_DATA_CHOICES} selected={form.used_data} multi disabled={locked} onToggle={toggleUsed} />
                                     </Question>
                                 )}
 
