@@ -19,6 +19,7 @@ import { RoundClearPanel } from './RoundClearPanel';
 import { RoundDocNumbersButton } from './RoundDocNumbersButton';
 import { RoundFiles } from './RoundFiles';
 import { RoundPayForm } from './RoundPayForm';
+import { RoundPayView } from './RoundPayView';
 import { RoundReviewVoucherPanel } from './RoundReviewVoucherPanel';
 import { ClaimBadge, RoundBadge } from './StatusBadges';
 import { useFinancePermissions } from '../../../usePermissions';
@@ -154,6 +155,7 @@ export function RoundDetail({ roundId, onChanged, onOpenClaim, onLoaded }: {
         <RoundReviewVoucherPanel key={`rv-${refreshKey}`} round={round} perms={perms} onSaved={onSaved} onOpenClaim={onOpenClaim} />
       )}
       {round.status === 'VOUCHERED' && perms.pay && <RoundPayForm key={`pay-${refreshKey}`} round={round} onSaved={onSaved} />}
+      {round.status === 'VOUCHERED' && !perms.pay && (perms.review || perms.voucher) && <RoundPayView round={round} />}
       {round.status === 'CLEAR_PENDING' && round.can_clear && <RoundClearPanel key={`ca-${refreshKey}`} round={round} onSaved={onSaved} />}
       {round.status === 'CLEAR_PENDING' && !round.can_clear && (
         <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
