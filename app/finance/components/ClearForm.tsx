@@ -158,6 +158,7 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
                     className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-left">
                     <span className="w-6 text-gray-500">{i + 1}</span>
                     <span className="whitespace-nowrap text-gray-600">{formatDateThaiShort(r.expense_date)}</span>
+                    {r.vehicle && r.vehicle !== '-' && <span className="max-w-[12rem] truncate rounded bg-gray-100 px-1.5 text-xs text-gray-700">{r.vehicle}</span>}
                     <span className="min-w-0 flex-1 truncate basis-40">{r.description}</span>
                     <span className="ml-auto w-full text-right font-semibold tabular-nums sm:w-28">{formatBaht(rowTotals(itemRows[i]).net)}</span>
                   </button>
