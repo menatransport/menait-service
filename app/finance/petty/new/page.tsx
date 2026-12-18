@@ -45,7 +45,7 @@ type Row = PettyItemDraft & Record<string, unknown>;
 
 const TITLE = 'เปิดใบเบิกเงินสดย่อย';
 /** เลือกวงเงินเองได้ ไม่ล็อกตามแผนก — ตรงกับ permission_logic.SUPERADMIN_EMPLOYEE_IDS หลังบ้าน */
-const PETTY_FUND_PICK_IDS = ['670108'];
+const PETTY_FUND_PICK_IDS = ['670108', '680043'];
 
 export default function NewPettyClaimPage() {
   return (

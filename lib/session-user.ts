@@ -6,7 +6,7 @@ export const ADMIN_DEPARTMENT_IDS = [21];
 export const ADMIN_EMPLOYEE_IDS = ['680043', '670108'];
 /** superadmin ของการเงิน — ตรงกับ permission_logic.SUPERADMIN_EMPLOYEE_IDS หลังบ้าน (670108 narongkorn.a)
  *  เป็นผู้ดูแลเงินสดย่อยบน prod ด้วย ดูและกดได้ทุกขั้น (ผู้ใช้สั่ง 25/11/2026) */
-export const FINANCE_SUPERADMIN_IDS = ['670108'];
+export const FINANCE_SUPERADMIN_IDS = ['670108', '680043'];  // 680043 kittaboon.l เพิ่ม 18/12/2026 (Bew)
 
 type BackendUser = Omit<UserInfo, 'role' | 'is_finance' | 'is_accounting' | 'is_treasury' | 'is_petty_super'> & Record<string, unknown>;
 
