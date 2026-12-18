@@ -63,7 +63,7 @@ export function RoundVoucherForm({ round, onSaved }: { round: PettyRound; onSave
       <div className="mb-4"><HolderChip name={round.holder_name} /></div>
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="space-y-1 text-sm">เลขที่ตั้งเบิก
-          <Input value={voucherNo} onChange={e => setVoucherNo(e.target.value)} placeholder="เช่น PV2610-014" maxLength={50} disabled={saving} />
+          <Input value={voucherNo} onChange={e => setVoucherNo(e.target.value)} maxLength={50} disabled={saving} />
         </label>
         <label className="space-y-1 text-sm">วันที่ตั้งเบิก *
           <DateField value={voucherDate} onChange={setVoucherDate} disabled={saving} />
