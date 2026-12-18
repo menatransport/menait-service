@@ -1,21 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { FileText, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { displayFileName } from '@/lib/finance/status';
 import { FOLDER_LABELS } from '../labels';
-import { confirmReview, showAlert, uploadFiles } from '../api';
+import { confirmReview, showAlert, showConfirm, showSuccess, uploadFiles } from '../api';
 import type { AttachmentFile, AttachmentFolder } from '../types';
 import { FilePicker } from './FilePicker';
 
-export function AttachmentPanel({ formId, folder, canUpload = false, refreshKey = 0 }: {
+export function AttachmentPanel({ formId, folder, canUpload = false, canDelete = false, refreshKey = 0, onFilesChanged }: {
   formId: string; folder: AttachmentFolder; canUpload?: boolean; refreshKey?: number;
+  /** แสดงปุ่มลบ (แนบผิด) — หลังบ้าน DELETE /api/uploads3 ตรวจสิทธิ์ซ้ำเสมอ */
+  canDelete?: boolean;
+  onFilesChanged?: () => void;
 }) {
   const [files, setFiles] = useState<AttachmentFile[]>([]);
   const [pending, setPending] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -48,6 +52,32 @@ export function AttachmentPanel({ formId, folder, canUpload = false, refreshKey 
       setUploading(false);
     }
     load();
+    onFilesChanged?.();
+  };
+
+  const remove = async (f: AttachmentFile) => {
+    const ok = (await showConfirm({
+      icon: 'warning', title: 'ลบไฟล์นี้?', text: `${displayFileName(f.fileName)} — ลบแล้วกู้คืนไม่ได้`,
+      confirmButtonText: 'ลบไฟล์', cancelButtonText: 'ยกเลิก',
+    })) as { isConfirmed?: boolean } | undefined;
+    if (!ok?.isConfirmed) return;
+    setDeleting(f.key);
+    try {
+      const res = await fetch('/api/uploads3', {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ form_id: formId, key: f.key }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        showAlert({ icon: 'error', title: 'ลบไม่สำเร็จ', text: data.error ?? '' });
+      } else {
+        showSuccess('ลบไฟล์แล้ว');
+      }
+    } finally {
+      setDeleting(null);
+    }
+    load();
+    onFilesChanged?.();
   };
 
   return (
@@ -59,10 +89,17 @@ export function AttachmentPanel({ formId, folder, canUpload = false, refreshKey 
       ) : (
         <ul className="space-y-1">
           {files.map(f => (
-            <li key={f.key}>
-              <a href={f.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-brand-600 hover:underline">
-                <FileText className="h-4 w-4" /> {displayFileName(f.fileName)}
+            <li key={f.key} className="flex items-start gap-2">
+              <a href={f.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1.5 break-all text-sm text-brand-600 hover:underline">
+                <FileText className="h-4 w-4 shrink-0" /> {displayFileName(f.fileName)}
               </a>
+              {canDelete && (
+                <button type="button" onClick={() => remove(f)} disabled={deleting !== null}
+                  aria-label={`ลบ ${displayFileName(f.fileName)}`} title="ลบไฟล์"
+                  className="shrink-0 rounded-md p-1 text-gray-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40">
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
             </li>
           ))}
         </ul>

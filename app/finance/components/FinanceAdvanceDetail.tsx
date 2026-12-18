@@ -22,11 +22,14 @@ import { PERM, can, canCancelAdvance, canEditDocNumbers, canEditUseDate, canSend
 import { EditDocNumbersButton } from './EditDocNumbersButton';
 import { EditUseDateButton } from './EditUseDateButton';
 import { useFinancePermissions } from '../usePermissions';
+import { canDeleteAdvFile, isAdvRequester } from '@/lib/finance/adv-access';
+import { useSessionContext } from '@/app/context/SessionContext';
 
 export function FinanceAdvanceDetail({ formId, onChanged }: { formId: string; onChanged?: () => void }) {
   const [detail, setDetail] = useState<AdvanceDetail | null>(null);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const { user } = useSessionContext();
 
   const load = useCallback(() => {
     fetchJson<AdvanceDetail>(`/api/finance/advances/${encodeURIComponent(formId)}`)
@@ -147,17 +150,23 @@ export function FinanceAdvanceDetail({ formId, onChanged }: { formId: string; on
   const canEditDocs = canEditDocNumbers(detail.status, perms);
   const canUseDate = canEditUseDate(detail.status, perms);
 
+  const delOk = (folder: string) => canDeleteAdvFile({
+    folder, status: detail.status,
+    isOwner: isAdvRequester(detail, user?.employee_id ?? ''),
+    isStaff: user?.is_finance === true || user?.role === 'a',
+  });
+
   return (
     <>
       <PrintDocumentButton detail={detail} />
       <AdvanceSummary item={detail} detail={detail} />
       <Panel title="ไฟล์แนบทุกขั้นตอน">
         <div className="grid gap-5 sm:grid-cols-2">
-          <AttachmentPanel formId={formId} folder="request" refreshKey={refreshKey} />
-          <AttachmentPanel formId={formId} folder="pay" canUpload={canPay} refreshKey={refreshKey} />
-          <AttachmentPanel formId={formId} folder="clear" refreshKey={refreshKey} />
-          <AttachmentPanel formId={formId} folder="related" refreshKey={refreshKey} />
-          <AttachmentPanel formId={formId} folder="check" canUpload={(detail.status === 'AWAITING_REVIEW' && can(perms, PERM.close))
+          <AttachmentPanel formId={formId} folder="request" canDelete={delOk('request')} refreshKey={refreshKey} />
+          <AttachmentPanel formId={formId} folder="pay" canDelete={delOk('pay')} canUpload={canPay} refreshKey={refreshKey} />
+          <AttachmentPanel formId={formId} folder="clear" canDelete={delOk('clear')} refreshKey={refreshKey} />
+          <AttachmentPanel formId={formId} folder="related" canDelete={delOk('related')} refreshKey={refreshKey} />
+          <AttachmentPanel formId={formId} folder="check" canDelete={delOk('check')} canUpload={(detail.status === 'AWAITING_REVIEW' && can(perms, PERM.close))
             || (detail.status === 'CLOSED_PENDING_PROOF' && canAttachExtraProof(perms))} refreshKey={refreshKey} />
         </div>
       </Panel>

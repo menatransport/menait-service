@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { advDetailGrantsView, advUploadRole, isAdvRequester, isAdvStepApprover, isAdvUploadFolder, listHasForm } from './adv-access';
+import { advDetailGrantsView, advUploadRole, isAdvRequester, isAdvStepApprover, isAdvUploadFolder, listHasForm, canDeleteAdvFile, advFolderOfKey } from './adv-access';
 
 const detail = {
   form_id: 'ADV-2610-001',
@@ -85,5 +85,53 @@ describe('isAdvUploadFolder', () => {
   });
   test('anything else is refused', () => {
     for (const f of ['voucher', 'request', 'x', '../clear', 'clear/x', 'RELATED']) expect(isAdvUploadFolder(f)).toBe(false);
+  });
+});
+
+describe('canDeleteAdvFile', () => {
+  const del = (folder: string, status: string, isOwner: boolean, isStaff = false) => canDeleteAdvFile({ folder, status, isOwner, isStaff });
+  test('owner deletes clear/related only while clearing is editable', () => {
+    expect(del('clear', 'SENT_BACK', true)).toBe(true);
+    expect(del('related', 'AWAITING_CLEARING', true)).toBe(true);
+    expect(del('clear', 'AWAITING_REVIEW', true)).toBe(false);
+    expect(del('clear', 'CLEARING_APPROVAL', true)).toBe(false);
+  });
+  test('owner deletes request files while pending or returned, never finance folders', () => {
+    expect(del('request', 'PENDING_APPROVAL', true)).toBe(true);
+    expect(del('request', 'RETURNED', true)).toBe(true);
+    expect(del('request', 'AWAITING_PAYMENT', true)).toBe(false);
+    expect(del('pay', 'SENT_BACK', true)).toBe(false);
+    expect(del('check', 'AWAITING_REVIEW', true)).toBe(false);
+  });
+  test('non-owner non-staff never deletes', () => {
+    expect(del('clear', 'SENT_BACK', false)).toBe(false);
+  });
+  test('finance/admin delete any folder until closed/cancelled', () => {
+    expect(del('clear', 'AWAITING_REVIEW', false, true)).toBe(true);
+    expect(del('related', 'AWAITING_REVIEW', false, true)).toBe(true);
+    expect(del('pay', 'AWAITING_CLEARING', false, true)).toBe(true);
+    expect(del('clear', 'CLOSED', false, true)).toBe(false);
+    expect(del('clear', 'CANCELLED', false, true)).toBe(false);
+  });
+  test('bad status fails closed', () => {
+    expect(canDeleteAdvFile({ folder: 'clear', status: undefined, isOwner: true, isStaff: true })).toBe(false);
+  });
+});
+
+describe('advFolderOfKey', () => {
+  const B = 'uploads';
+  test('maps keys inside the form to their folder', () => {
+    expect(advFolderOfKey(`${B}/ADV-2611-029/a.pdf`, 'ADV-2611-029', B)).toBe('request');
+    expect(advFolderOfKey(`${B}/ADV-2611-029/clear/a.jpg`, 'ADV-2611-029', B)).toBe('clear');
+    expect(advFolderOfKey(`${B}/ADV-2611-029/related/a.pdf`, 'ADV-2611-029', B)).toBe('related');
+  });
+  test('rejects keys outside the form or odd shapes', () => {
+    expect(advFolderOfKey(`${B}/ADV-2611-030/a.pdf`, 'ADV-2611-029', B)).toBeNull();
+    expect(advFolderOfKey(`${B}/ADV-2611-0290/a.pdf`, 'ADV-2611-029', B)).toBeNull();
+    expect(advFolderOfKey(`${B}/ADV-2611-029/../x/a.pdf`, 'ADV-2611-029', B)).toBeNull();
+    expect(advFolderOfKey(`${B}/ADV-2611-029/other/a.pdf`, 'ADV-2611-029', B)).toBeNull();
+    expect(advFolderOfKey(`${B}/ADV-2611-029/clear/x/a.pdf`, 'ADV-2611-029', B)).toBeNull();
+    expect(advFolderOfKey(`${B}/ADV-2611-029/`, 'ADV-2611-029', B)).toBeNull();
+    expect(advFolderOfKey(42, 'ADV-2611-029', B)).toBeNull();
   });
 });

@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { DeleteObjectCommand, PutObjectCommand, ListObjectsV2Command, GetObjectCommand } from '@aws-sdk/client-s3';
 import { BASE_PATH, BUCKET_NAME, FORM_ID_PATTERN, s3 } from '@/lib/s3';
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { denyUnlessAdvViewer, loadPettyClaimFor, requireUser } from '@/lib/finance/server';
+import { beJsonOrNull, beUrl, denyUnlessAdvViewer, loadPettyClaimFor, requireUser } from '@/lib/finance/server';
+import { advFolderOfKey, canDeleteAdvFile, isAdvRequester } from '@/lib/finance/adv-access';
+import { isAdvTarget } from '@/lib/finance/formsubmit-guard';
 import { isPettyFormId, isPettyRoundNo } from '@/lib/finance/petty-access';
 import { canUploadPettyFile, pettyKeyBelongsTo, roundListProblem } from '@/lib/finance/petty-upload';
 import { authorizeUpload, canViewPettyFiles, loadRound } from './authorize';
@@ -138,15 +140,16 @@ export async function GET(req: NextRequest) {
 }
 
 // DELETE: ลบไฟล์แนบของใบเงินสดย่อย (แนบผิดใบ/ผิดหมวด) — คนที่แนบได้คือคนที่ลบได้ และเฉพาะขณะใบยังไม่ปิดรอบ
-// ใบ Advance ไม่มีลบ (หลักฐานการเงินแตะไม่ได้) — คงไว้ตามเดิม
+// ใบ Advance ลบได้ตาม canDeleteAdvFile (ผู้เบิกตอนใบยังแก้ได้ · การเงิน/แอดมินจนกว่าจะปิด) — 18/12/2026
 export async function DELETE(req: NextRequest) {
   const guard = await requireUser(req);
   if ('error' in guard) return guard.error;
   const body = await req.json().catch(() => null) as { form_id?: unknown; key?: unknown } | null;
   const form_id = typeof body?.form_id === 'string' ? body.form_id : '';
   const key = typeof body?.key === 'string' ? body.key : '';
+  if (isAdvTarget({ formId: form_id }) && FORM_ID_PATTERN.test(form_id)) return deleteAdvFile(guard.user, form_id, key);
   if (!isPettyFormId(form_id)) {
-    return NextResponse.json({ error: 'ลบได้เฉพาะไฟล์ของใบเงินสดย่อย' }, { status: 400 });
+    return NextResponse.json({ error: 'ลบได้เฉพาะไฟล์ของใบเงินสดย่อยหรือใบ Advance' }, { status: 400 });
   }
   if (!pettyKeyBelongsTo(key, form_id, BASE_PATH)) {
     return NextResponse.json({ error: 'ไฟล์ไม่ได้อยู่ในใบนี้' }, { status: 400 });
@@ -157,6 +160,27 @@ export async function DELETE(req: NextRequest) {
   }
   try {
     await s3.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error('S3 Delete Error:', err);
+    return NextResponse.json({ error: 'ลบไฟล์ไม่สำเร็จ' }, { status: 500 });
+  }
+}
+
+async function deleteAdvFile(user: { employee_id: string; role?: string; is_finance?: boolean }, formId: string, key: string) {
+  const folder = advFolderOfKey(key, formId, BASE_PATH);
+  if (!folder) return NextResponse.json({ error: 'ไฟล์ไม่ได้อยู่ในใบนี้' }, { status: 400 });
+  const detail = await beJsonOrNull(beUrl(`/finance/advances/${encodeURIComponent(formId)}`)) as { status?: unknown } | null;
+  if (!detail) return NextResponse.json({ error: 'ไม่พบใบ Advance' }, { status: 404 });
+  const allowed = canDeleteAdvFile({
+    folder, status: detail.status,
+    isOwner: isAdvRequester(detail, user.employee_id),
+    isStaff: user.is_finance === true || user.role === 'a',
+  });
+  if (!allowed) return NextResponse.json({ error: 'ลบไฟล์นี้ไม่ได้ในสถานะปัจจุบัน หรือไม่มีสิทธิ์' }, { status: 403 });
+  try {
+    await s3.send(new DeleteObjectCommand({ Bucket: BUCKET_NAME, Key: key }));
+    console.info('ADV file deleted', { formId, key, by: user.employee_id, status: detail.status });
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('S3 Delete Error:', err);

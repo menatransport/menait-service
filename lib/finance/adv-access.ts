@@ -45,3 +45,31 @@ export const ADV_UPLOAD_FOLDERS = ['pay', 'clear', 'related', 'check'] as const;
 export function isAdvUploadFolder(folder: string): boolean {
   return folder === '' || (ADV_UPLOAD_FOLDERS as readonly string[]).includes(folder);
 }
+
+/**
+ * ลบไฟล์แนบของใบ Advance ได้ไหม (แนบผิด เช่น ADV-2611-029, 18/12/2026)
+ * · ผู้เบิก: เฉพาะหมวดของตัวเอง และเฉพาะตอนที่ใบยังแก้ได้ — request ตอนรออนุมัติ/บัญชีตีกลับ, clear/related ตอนรอเคลียร์/ส่งกลับแก้ไข
+ * · การเงิน/แอดมิน: ทุกหมวด จนกว่าใบจะปิดหรือยกเลิก (ช่วยลบไฟล์ผิดตอนตรวจ)
+ */
+const OWNER_DELETE_STATUSES: Record<string, readonly string[]> = {
+  request: ['PENDING_APPROVAL', 'RETURNED'],
+  clear: ['AWAITING_CLEARING', 'SENT_BACK'],
+  related: ['AWAITING_CLEARING', 'SENT_BACK'],
+};
+const STAFF_LOCKED_STATUSES = ['CLOSED', 'CANCELLED', 'REJECTED'];
+export function canDeleteAdvFile(a: { folder: string; status: unknown; isOwner: boolean; isStaff: boolean }): boolean {
+  if (typeof a.status !== 'string' || a.status === '') return false;
+  if (a.isStaff && !STAFF_LOCKED_STATUSES.includes(a.status)) return true;
+  return a.isOwner && (OWNER_DELETE_STATUSES[a.folder] ?? []).includes(a.status);
+}
+
+/** โฟลเดอร์ของ key ในใบนี้ ('request' = ไฟล์ที่ไม่มีโฟลเดอร์ย่อย) · key นอกใบ/แปลก = null */
+export function advFolderOfKey(key: unknown, formId: string, basePath: string): string | null {
+  const prefix = `${basePath}/${formId}/`;
+  if (typeof key !== 'string' || !key.startsWith(prefix) || key.includes('..')) return null;
+  const rel = key.slice(prefix.length);
+  if (rel === '' || rel.endsWith('/')) return null;
+  const parts = rel.split('/');
+  if (parts.length === 1) return 'request';
+  return parts.length === 2 && isAdvUploadFolder(parts[0]) ? parts[0] : null;
+}

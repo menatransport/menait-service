@@ -363,7 +363,11 @@ function NewAdvance() {
               )}
               {isEdit && editId && (
                 <div className="mb-2 rounded-xl bg-gray-50 p-3">
-                  <AttachmentPanel formId={editId} folder="request" />
+                  <AttachmentPanel formId={editId} folder="request" canDelete onFilesChanged={() => {
+                    fetchJson<{ files?: AttachmentFile[] }>(`/api/uploads3?form_id=${encodeURIComponent(editId)}`)
+                      .then(u => setExistingCount((u.files ?? []).filter(f => f.folder === 'request').length))
+                      .catch(() => setListWarning(true));
+                  }} />
                 </div>
               )}
               <FilePicker files={files} onChange={setFiles} disabled={submitting} />

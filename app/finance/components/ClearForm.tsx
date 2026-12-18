@@ -22,7 +22,11 @@ const nextId = () => ++rowSeq;
 const newRow = (d: { expense_date: string; vehicle: string }): DraftRow => ({ id: nextId(), ...d, has_receipt: true, description: '', a: '', d: '' });
 const numStr = (n: number) => (n === 0 ? '' : String(n));
 
-export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved: (d: AdvanceDetail) => void }) {
+export function ClearForm({ detail, onSaved, filesKey = 0 }: {
+  detail: AdvanceDetail; onSaved: (d: AdvanceDetail) => void;
+  /** เปลี่ยนเมื่อไฟล์แนบถูกลบ/เพิ่มจากแผงไฟล์แนบ → นับไฟล์เดิมใหม่ */
+  filesKey?: number;
+}) {
   const fin = detail.fin!;
   const [clearDate, setClearDate] = useState(fin.clear_date ?? '');
   const [rows, setRows] = useState<DraftRow[]>(() =>
@@ -78,7 +82,7 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
         setExistingRelated(list.filter(f => f.folder === 'related').length);
       })
       .catch(() => { setExistingClear(0); setExistingRelated(0); });
-  }, [detail.form_id]);
+  }, [detail.form_id, filesKey]);
 
   /** popup state: a NEW item (appended on save) or an existing one being edited */
   const [editor, setEditor] = useState<{ key: number; index: number; isNew: boolean; row: DraftRow } | null>(null);
