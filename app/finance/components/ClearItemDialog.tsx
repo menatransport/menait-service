@@ -73,7 +73,7 @@ export function ClearItemDialog({ initial, index, isNew, canAddNext, onSave, onC
         >
           <DialogHeader className="text-left">
             <DialogTitle className="text-lg font-semibold text-brand-800">{title}</DialogTitle>
-            <DialogDescription className="text-xs text-gray-500">กรอกทีละใบเสร็จ แล้วกดบันทึก</DialogDescription>
+            <DialogDescription className="text-xs text-gray-500">กรอกทีละใบเสร็จ แล้วกดบันทึก — ส่งถึงบัญชีเมื่อกด ส่งเคลียร์เงิน ท้ายฟอร์ม</DialogDescription>
           </DialogHeader>
 
           {errors.length > 0 && (

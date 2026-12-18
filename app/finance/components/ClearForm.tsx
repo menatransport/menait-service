@@ -9,6 +9,7 @@ import { MAX_CLEAR_ITEMS, carryOverDefaults, invalidNumberErrors, rowTotals, sav
 import { formatDateThaiShort } from '@/lib/finance/dates';
 import { clearNeedsSlip, clearSlipMissing, computeSettle, formatBaht, parseAmount, settleLabel } from '@/lib/finance/status';
 import { fetchJson, putAction, showAlert, showConfirm, uploadFiles, showSuccess } from '../api';
+import { browserStore, clearClearDraft, loadClearDraft, saveClearDraft } from '@/lib/finance/clearDraft';
 import { CLEAR_ATTACHMENT_REQUIRED } from '../labels';
 import type { AdvanceDetail, AttachmentFile } from '../types';
 import { ClearItemDialog, toRow, type DraftRow } from './ClearItemDialog';
@@ -35,6 +36,34 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
       : []);
   const [settleDate, setSettleDate] = useState(fin.settle_date ?? '');
   const [remark, setRemark] = useState(fin.remark ?? '');
+  // ร่างที่ยังไม่ส่งเก็บในเบราว์เซอร์นี้ — กดบันทึกในป๊อปอัปแล้วรีเฟรชข้อมูลไม่หาย (ADV-2611-076, 18/12/2026)
+  const draftBase = fin.clear_submitted_at ?? '';
+  const [touched, setTouched] = useState(false);
+  const [draftAt, setDraftAt] = useState<string | null>(null);
+  useEffect(() => {
+    const d = loadClearDraft(browserStore(), detail.form_id, draftBase);
+    if (!d) return;
+    setRows(d.rows.map(r => ({ id: nextId(), ...r })));
+    setClearDate(d.clearDate);
+    setSettleDate(d.settleDate);
+    setRemark(d.remark);
+    setDraftAt(d.savedAt);
+  }, [detail.form_id, draftBase]);
+  useEffect(() => {
+    if (!touched) return;
+    const savedAt = new Date().toISOString();
+    saveClearDraft(browserStore(), detail.form_id, {
+      base: draftBase, clearDate, settleDate, remark, savedAt,
+      rows: rows.map(r => ({ expense_date: r.expense_date, vehicle: r.vehicle, has_receipt: r.has_receipt, description: r.description, a: r.a, d: r.d })),
+    });
+    setDraftAt(savedAt);
+  }, [touched, rows, clearDate, settleDate, remark, detail.form_id, draftBase]);
+  const discardDraft = async () => {
+    const ok = (await showConfirm({ icon: 'warning', title: 'ล้างร่างที่ยังไม่ส่ง?', text: 'รายการจะกลับเป็นข้อมูลที่ส่งเคลียร์ไว้ล่าสุด', confirmButtonText: 'ล้างร่าง' })) as { isConfirmed?: boolean } | undefined;
+    if (!ok?.isConfirmed) return;
+    clearClearDraft(browserStore(), detail.form_id);
+    window.location.reload();
+  };
   const [files, setFiles] = useState<File[]>([]);
   const [relatedFiles, setRelatedFiles] = useState<File[]>([]);
   const [existingRelated, setExistingRelated] = useState(0);
@@ -58,6 +87,7 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
   const saveItem = (row: DraftRow, addNext: boolean) => {
     const next = editor?.isNew ? [...rows, row] : rows.map(r => (r.id === row.id ? row : r));
     setRows(next);
+    setTouched(true);
     if (addNext && next.length < MAX_CLEAR_ITEMS) openNew(next);
     else setEditor(null);
   };
@@ -119,6 +149,7 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
         remark,
       });
       await showSuccess(clearSubmittedTitle(saved?.status));
+      clearClearDraft(browserStore(), detail.form_id);
       onSaved(saved);
     } catch (err) {
       showAlert({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: (err as Error).message });
@@ -134,8 +165,14 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
           canAddNext={rows.length + 1 < MAX_CLEAR_ITEMS} onSave={saveItem} onCancel={() => setEditor(null)} />
       )}
       <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {draftAt && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 sm:col-span-2">
+            <span>ร่างที่ยังไม่ส่ง เก็บไว้ในเครื่องนี้แล้ว — ข้อมูลจะถึงบัญชีเมื่อกด <b>ส่งเคลียร์เงิน</b></span>
+            <button type="button" className="underline disabled:opacity-50" disabled={saving} onClick={discardDraft}>ล้างร่าง</button>
+          </div>
+        )}
         <label className="space-y-1 text-sm">วันที่ส่งเอกสารเคลียร์ *
-          <DateField value={clearDate} onChange={setClearDate} disabled={saving} />
+          <DateField value={clearDate} onChange={v => { setClearDate(v); setTouched(true); }} disabled={saving} />
         </label>
         <div className="space-y-1 text-sm">
           <p>ยอดใช้จริง (บาท) — รวมสุทธิจากรายการ</p>
@@ -166,7 +203,7 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
                     <Pencil className="h-4 w-4" />
                   </Button>
                   <Button type="button" variant="ghost" size="icon" aria-label={`ลบรายการที่ ${i + 1}`} disabled={saving}
-                    onClick={() => setRows(rs => rs.filter(x => x.id !== r.id))}>
+                    onClick={() => { setRows(rs => rs.filter(x => x.id !== r.id)); setTouched(true); }}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </li>
@@ -186,14 +223,14 @@ export function ClearForm({ detail, onSaved }: { detail: AdvanceDetail; onSaved:
         </div>
         {settle !== null && settle > 0 && (
           <label className="space-y-1 text-sm">วันที่โอนเงินคืนบริษัท *
-            <DateField value={settleDate} onChange={setSettleDate} disabled={saving} />
+            <DateField value={settleDate} onChange={v => { setSettleDate(v); setTouched(true); }} disabled={saving} />
           </label>
         )}
         {settle !== null && settle < 0 && (
           <p className="text-xs text-orange-700 sm:col-span-2">ใช้เกินยอดที่เบิก การเงินจะโอนส่วนต่างให้และบันทึกวันที่โอนตอนตรวจ</p>
         )}
         <label className="space-y-1 text-sm sm:col-span-2">หมายเหตุ
-          <Textarea value={remark} onChange={e => setRemark(e.target.value)} disabled={saving} />
+          <Textarea value={remark} onChange={e => { setRemark(e.target.value); setTouched(true); }} disabled={saving} />
         </label>
         <div className="sm:col-span-2">
           <p className="mb-1 text-sm">แนบสลิปโอนเงิน {needsSlip ? '*' : <span className="text-gray-500">(ไม่บังคับ ต้องแนบเฉพาะกรณีคืนเงินบริษัท)</span>}</p>
