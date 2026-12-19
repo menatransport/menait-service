@@ -102,6 +102,7 @@ export function AdvanceListView({
   onSummary,
   onScopeChange,
   mineScope = 'mine',
+  filters,
 }: {
   mode: 'finance' | 'mine';
   tabs: AdvanceListTab[];
@@ -115,8 +116,10 @@ export function AdvanceListView({
   onSummary?: (summary: AdvanceSummary) => void;
   /** current scope (search/month/cost center) so the parent can build matching bulk queries */
   onScopeChange?: (scope: ScopeFilter) => void;
-  /** mode mine: ใบของฉัน หรือใบของคนแผนกเดียวกัน (ดูอย่างเดียว ผู้ใช้สั่ง 19/12/2026) */
-  mineScope?: 'mine' | 'dept';
+  /** mode mine: ใบของฉัน หรือใบของคนฝ่ายเดียวกัน (ดูอย่างเดียว ผู้ใช้สั่ง 19/12/2026) */
+  mineScope?: 'mine' | 'division';
+  /** ตัวเลือกข้างตัวกรองเดือน แถวเดียวกับแท็บสถานะ (แบบหน้าเงินสดย่อย) */
+  filters?: ReactNode;
 }) {
   // Default range = last 12 months up to the current month (finance must not lose older open advances)
   const [startMonth, setStartMonth] = useState<string>(() => shiftMonths(11));
@@ -196,7 +199,7 @@ export function AdvanceListView({
   const setCurrentPage = useCallback((page: number) => setPageState({ key: filterKey, page }), [filterKey]);
 
   const listUrl = useCallback(
-    (query: string) => `/api/finance/advances?${mode === 'mine' ? `mine=1&${mineScope === 'dept' ? 'scope=dept&' : ''}` : ''}${query}`,
+    (query: string) => `/api/finance/advances?${mode === 'mine' ? `mine=1&${mineScope === 'division' ? 'scope=division&' : ''}` : ''}${query}`,
     [mode, mineScope],
   );
 
@@ -377,7 +380,10 @@ export function AdvanceListView({
           )))}
         </TabsList>
 
-        <MonthRangeFilter startMonth={startMonth} endMonth={endMonth} onChange={handleMonthRangeChange} compact />
+        <div className="flex flex-wrap items-center gap-2">
+          {filters}
+          <MonthRangeFilter startMonth={startMonth} endMonth={endMonth} onChange={handleMonthRangeChange} compact />
+        </div>
       </div>
 
       <section className="bg-white rounded-2xl shadow-xl border border-white/30 overflow-hidden relative">

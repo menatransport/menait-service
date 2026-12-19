@@ -20,10 +20,10 @@ const TABS: AdvanceListTab[] = [
   { key: 'closed', label: 'ปิดแล้ว', status: ['CLOSED_PENDING_PROOF', 'CLOSED', 'REJECTED', 'CANCELLED'] },
 ];
 
-type Scope = 'mine' | 'dept';
+type Scope = 'mine' | 'division';
 
 export default function MyAdvancesPage() {
-  // ทั้งแผนก = ใบของคนแผนกเดียวกัน ดูอย่างเดียว เหมือนเงินสดย่อย (ผู้ใช้สั่ง 19/12/2026) · BE คัดแผนกจากรหัสใน session
+  // ทั้งฝ่าย = ใบของคนฝ่ายเดียวกัน ดูอย่างเดียว วางแบบเงินสดย่อย (ผู้ใช้สั่ง 19/12/2026) · BE คัดฝ่ายจากรหัสใน session
   const [scope, setScope] = useState<Scope>('mine');
   const [summary, setSummary] = useState<AdvanceSummary | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -48,17 +48,14 @@ export default function MyAdvancesPage() {
     <FinanceCanvas title="ติดตามคำขอ Advance">
       <FinanceHeading
         icon={ClipboardCheck}
-        title={scope === 'dept' ? 'คำขอเบิกเงิน Advance ของแผนก' : 'คำขอเบิกเงิน Advance ของฉัน'}
-        caption={scope === 'dept'
-          ? 'ใบของทุกคนในแผนกเดียวกับคุณ — เปิดดูได้อย่างเดียว'
+        title={scope === 'division' ? 'คำขอเบิกเงิน Advance ของฝ่าย' : 'คำขอเบิกเงิน Advance ของฉัน'}
+        caption={scope === 'division'
+          ? 'ใบของทุกคนในฝ่ายเดียวกับคุณ — เปิดดูได้อย่างเดียว'
           : 'ติดตามสถานะ รับเงิน และส่งเคลียร์เงินทดรองจ่าย'}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <ScopeSwitch value={scope} onChange={s => { setScope(s); setTab('all'); setSummary(null); }} />
-            <Link href="/finance/advance/new" className="v2-btn text-sm">
-              <Plus className="h-4 w-4" /> ขอเบิกเงิน
-            </Link>
-          </div>
+          <Link href="/finance/advance/new" className="v2-btn text-sm">
+            <Plus className="h-4 w-4" /> ขอเบิกเงิน
+          </Link>
         }
       />
       <SummaryTiles items={stats} />
@@ -66,6 +63,7 @@ export default function MyAdvancesPage() {
         key={scope}
         mode="mine"
         mineScope={scope}
+        filters={<ScopeSwitch value={scope} onChange={s => { setScope(s); setTab('all'); setSummary(null); }} />}
         tabs={TABS}
         activeTab={tab}
         onTabChange={setTab}
@@ -80,7 +78,7 @@ export default function MyAdvancesPage() {
 }
 
 function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (s: Scope) => void }) {
-  const opts: [Scope, string][] = [['mine', 'ของฉัน'], ['dept', 'ทั้งแผนก']];
+  const opts: [Scope, string][] = [['mine', 'ของฉัน'], ['division', 'ทั้งฝ่าย']];
   return (
     <div role="radiogroup" aria-label="ใบของใคร" className="inline-flex rounded-lg border border-white/40 bg-white/10 p-0.5">
       {opts.map(([key, label]) => (

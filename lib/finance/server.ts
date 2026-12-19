@@ -120,7 +120,7 @@ function cachedList(url: string): Promise<unknown | null> {
  * round (approval.step_approvals); anyone whose ADV approval queue or clearing-approval queue holds it now; and anyone who approved or
  * rejected it before (the detail's approval_logs carry only actor_name, so past actors are matched by id
  * through /forms/approval-history instead); anyone who approved/rejected its clearing; and, read-only, anyone in
- * the requester's department (the /finance/advance ทั้งแผนก view). Fails closed on any BE error.
+ * the requester's division (the /finance/advance ทั้งฝ่าย view). Fails closed on any BE error.
  */
 export async function canViewAdv(user: AdvUser, formId: string): Promise<boolean> {
   if (!user?.employee_id || typeof formId !== 'string' || !FORM_ID_PATTERN.test(formId)) return false;
@@ -138,9 +138,9 @@ export async function canViewAdv(user: AdvUser, formId: string): Promise<boolean
   // คนที่อนุมัติ/ไม่อนุมัติการเคลียร์ไปแล้ว (แท็บเคลียร์ที่อนุมัติแล้ว 19/12/2026)
   const clearHistory = await cachedList(beUrl('/finance/clear-approvals/history', { employee_id: user.employee_id }));
   if (listHasForm(clearHistory, formId)) return true;
-  // คนแผนกเดียวกับผู้เบิก ดูอย่างเดียว (ทั้งแผนก 19/12/2026) — BE คัดแผนกจาก department_id
+  // คนฝ่ายเดียวกับผู้เบิก ดูอย่างเดียว (ทั้งฝ่าย 19/12/2026) — BE คัดฝ่ายจาก departments.division_id
   const deptPage = await beJsonOrNull(beUrl('/finance/advances', {
-    page: '1', page_size: '20', same_department_as: user.employee_id, q: formId,
+    page: '1', page_size: '20', same_division_as: user.employee_id, q: formId,
   }));
   const deptItems = (deptPage as { items?: unknown } | null)?.items;
   return listHasForm(deptItems, formId);
