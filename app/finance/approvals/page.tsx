@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BadgeCheck, Check, CheckCircle2, Clock, FileText, Info, X, XCircle } from 'lucide-react';
+import { BadgeCheck, Check, CheckCircle2, Clock, FileText, Info, Search, X, XCircle } from 'lucide-react';
 import { MascotLoader } from '@/components/loading';
 import { PaginationControls } from '@/components/pagination-controls';
 import { Mascot } from '@/components/mascot';
@@ -20,6 +20,8 @@ import { ClearHistoryList } from '../components/ClearHistoryList';
 import { useClearPendingItems } from '../useClearApprovals';
 import { Field, FinanceHeading, FinanceShell, Panel } from '../components/FinanceShell';
 
+type HistoryOutcome = 'all' | 'approved' | 'rejected';
+const HISTORY_OUTCOMES: readonly [HistoryOutcome, string][] = [['all', 'ทั้งหมด'], ['approved', 'อนุมัติ'], ['rejected', 'ไม่อนุมัติ']];
 type ApvView = 'pending' | 'clear' | 'history' | 'clearHistory';
 const HISTORY_PAGE_SIZE = 20;
 
@@ -284,6 +286,14 @@ function FinanceApprovals() {
   const [viewId, setViewId] = useState<string | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyTotal, setHistoryTotal] = useState(0);
+  // แท็บย่อยตามผลของเคส (ไม่อนุมัติ = ไม่อนุมัติขั้นใดก็ได้ หรือบัญชียกเลิก) + ค้นหา กรองที่ BE ก่อนแบ่งหน้า (ผู้ใช้สั่ง 19/12/2026)
+  const [historyOutcome, setHistoryOutcome] = useState<HistoryOutcome>('all');
+  const [historyQInput, setHistoryQInput] = useState('');
+  const [historyQ, setHistoryQ] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => { setHistoryQ(historyQInput.trim()); setHistoryPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [historyQInput]);
   const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
@@ -298,7 +308,9 @@ function FinanceApprovals() {
         if (seq === loadSeq.current) setPending(list);
         return;
       }
-      const viewQS = apvView === 'history' ? `&view=history&page=${historyPage}&page_size=${HISTORY_PAGE_SIZE}` : '';
+      const viewQS = apvView === 'history'
+        ? `&view=history&page=${historyPage}&page_size=${HISTORY_PAGE_SIZE}&outcome=${historyOutcome}${historyQ ? `&q=${encodeURIComponent(historyQ)}` : ''}`
+        : '';
       const res = await fetch(
         `/api/tickets?employee_id=${encodeURIComponent(user.employee_id)}&tab=apv&role=${encodeURIComponent(user.role ?? '')}&scope=advance${viewQS}`,
         { cache: 'no-store' },
@@ -337,7 +349,7 @@ function FinanceApprovals() {
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
-  }, [user?.employee_id, user?.role, apvView, historyPage]);
+  }, [user?.employee_id, user?.role, apvView, historyPage, historyOutcome, historyQ]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -470,7 +482,37 @@ function FinanceApprovals() {
           <ClearApprovalQueue items={clearItems} doc={tabParam === 'clear' ? doc : null} onChanged={refreshClear} onNotice={setNotice} />
         ) : apvView === 'clearHistory' ? (
           <ClearHistoryList />
-        ) : loading ? (
+        ) : null}
+        {apvView === 'history' && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div role="tablist" aria-label="ผลของเคส" className="inline-flex rounded-full border border-gray-200 bg-white p-0.5">
+                {HISTORY_OUTCOMES.map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="tab"
+                    aria-selected={historyOutcome === value}
+                    onClick={() => { setHistoryOutcome(value); setHistoryPage(1); }}
+                    className={`rounded-full px-3 py-1 text-[13px] font-medium transition-colors cursor-pointer ${historyOutcome === value ? 'bg-brand-600 text-white' : 'text-ink-700 hover:text-brand-600'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <label className="relative w-full max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="search" value={historyQInput} onChange={e => setHistoryQInput(e.target.value)}
+                  placeholder="ค้นหาเลขใบ ชื่อ รหัส รายละเอียด" aria-label="ค้นหารายการ"
+                  className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+                />
+              </label>
+            </div>
+            {!loading && !error && <p className="text-xs text-gray-500">ทั้งหมด {historyTotal} ใบ</p>}
+          </div>
+        )}
+        {apvView === 'clear' || apvView === 'clearHistory' ? null : loading ? (
           <div className="py-8"><MascotLoader text="กำลังโหลดรายการ" size={80} /></div>
         ) : error ? (
           <p className="text-sm text-rose-600">{error}</p>
@@ -513,7 +555,7 @@ function FinanceApprovals() {
             );
           })()
         ) : items.length === 0 ? (
-          <EmptyState text="ไม่มีรายการอนุมัติ/ไม่อนุมัติแล้ว" />
+          <EmptyState text={historyQ || historyOutcome !== 'all' ? 'ไม่พบรายการที่ค้นหา' : 'ไม่มีรายการอนุมัติ/ไม่อนุมัติแล้ว'} />
         ) : (
           <div className="space-y-4">
             {items.map(item => (

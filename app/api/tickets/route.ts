@@ -58,6 +58,9 @@ export async function GET(request: NextRequest) {
             page_size: sp.get('page_size') || '',
             // advance scope is applied by the BE before paging so pages are full; IT callers send none
             scope: sp.get('page') && sp.get('scope') === 'advance' ? 'advance' : '',
+            // advance history sub-tab (approved | rejected) + search; the BE ignores both outside scope=advance
+            outcome: sp.get('page') && sp.get('scope') === 'advance' ? sp.get('outcome') || '' : '',
+            q: sp.get('page') && sp.get('scope') === 'advance' ? sp.get('q') || '' : '',
         })}`;
     } else {
         endpoint = `${process.env.URL_API}/forms/pending-approvals${buildQS({
