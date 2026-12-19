@@ -189,3 +189,21 @@ export interface ClearPendingItem {
   requester_department?: string | null;
   clear_submitted_at?: string | null;
 }
+
+/** แท็บเคลียร์ที่อนุมัติแล้ว: การกดล่าสุดของเราต่อใบ + สถานะใบตอนนี้ (GET /finance/clear-approvals/history) */
+export interface ClearHistoryItem {
+  form_id: string;
+  action: 'APPROVED' | 'REJECTED';
+  step: number;
+  clause: string | null;
+  remark: string | null;
+  acted_at: string | null;
+  amount_actual: number | string | null;
+  amount_paid: number | string | null;
+  settle_amount: number | string | null;
+  status: string | null;
+  overdue?: boolean;
+  requester_employee_id: string;
+  requester_name?: string | null;
+  requester_department?: string | null;
+}

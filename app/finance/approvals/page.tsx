@@ -15,10 +15,11 @@ import type { PendingApprovalItem } from '../types';
 import { AdvanceSheet } from '../components/AdvanceSheet';
 import { AttachmentPanel } from '../components/AttachmentPanel';
 import { ClearApprovalQueue } from '../components/ClearApprovalQueue';
+import { ClearHistoryList } from '../components/ClearHistoryList';
 import { useClearPendingItems } from '../useClearApprovals';
 import { Field, FinanceHeading, FinanceShell, Panel } from '../components/FinanceShell';
 
-type ApvView = 'pending' | 'clear' | 'history';
+type ApvView = 'pending' | 'clear' | 'history' | 'clearHistory';
 const HISTORY_PAGE_SIZE = 20;
 
 type ApprovalListItem = {
@@ -247,7 +248,7 @@ function FinanceApprovals() {
     };
   }, [doc]);
   // ลิงก์จากอีเมลรอท่านอนุมัติการเคลียร์มาพร้อม ?tab=clear
-  const [apvView, setApvView] = useState<ApvView>(tabParam === 'clear' ? 'clear' : 'pending');
+  const [apvView, setApvView] = useState<ApvView>(tabParam === 'clear' ? 'clear' : tabParam === 'clear-history' ? 'clearHistory' : 'pending');
   const [clearKey, setClearKey] = useState(0);
   const clearItems = useClearPendingItems(clearKey);
   const refreshClear = useCallback(() => setClearKey(k => k + 1), []);
@@ -265,7 +266,7 @@ function FinanceApprovals() {
   const load = useCallback(async () => {
     if (!user?.employee_id) return;
     const seq = ++loadSeq.current; // a slow older page must not overwrite a newer one
-    if (apvView === 'clear') { setLoading(false); return; } // แท็บเคลียร์โหลดเอง (useClearPendingItems)
+    if (apvView === 'clear' || apvView === 'clearHistory') { setLoading(false); return; } // แท็บเคลียร์โหลดเอง (useClearPendingItems)
     setLoading(true);
     setError('');
     try {
@@ -418,7 +419,7 @@ function FinanceApprovals() {
         caption="อนุมัติตามวงเงินในตารางอำนาจอนุมัติ ข้อ 6"
         actions={
           <div role="tablist" aria-label="มุมมองรายการ" className="v2-glass inline-flex max-w-full overflow-x-auto rounded-full p-1">
-            {([['pending', 'รออนุมัติเบิก'], ['clear', `รออนุมัติเคลียร์${clearItems?.length ? ` (${clearItems.length})` : ''}`], ['history', 'อนุมัติ/ไม่อนุมัติแล้ว']] as const).map(([value, label]) => (
+            {([['pending', 'รออนุมัติเบิก'], ['clear', `รออนุมัติเคลียร์${clearItems?.length ? ` (${clearItems.length})` : ''}`], ['history', 'อนุมัติ/ไม่อนุมัติแล้ว'], ['clearHistory', 'เคลียร์ที่อนุมัติแล้ว']] as const).map(([value, label]) => (
               <button
                 key={value}
                 type="button"
@@ -441,9 +442,11 @@ function FinanceApprovals() {
           </button>
         </div>
       )}
-      <Panel title={apvView === 'pending' ? 'รายการรออนุมัติ' : apvView === 'clear' ? 'ใบเคลียร์รออนุมัติ' : 'รายการอนุมัติ/ไม่อนุมัติแล้ว'}>
+      <Panel title={apvView === 'pending' ? 'รายการรออนุมัติ' : apvView === 'clear' ? 'ใบเคลียร์รออนุมัติ' : apvView === 'clearHistory' ? 'ใบเคลียร์ที่อนุมัติ/ไม่อนุมัติแล้ว' : 'รายการอนุมัติ/ไม่อนุมัติแล้ว'}>
         {apvView === 'clear' ? (
           <ClearApprovalQueue items={clearItems} doc={tabParam === 'clear' ? doc : null} onChanged={refreshClear} onNotice={setNotice} />
+        ) : apvView === 'clearHistory' ? (
+          <ClearHistoryList />
         ) : loading ? (
           <div className="py-8"><MascotLoader text="กำลังโหลดรายการ" size={80} /></div>
         ) : error ? (
