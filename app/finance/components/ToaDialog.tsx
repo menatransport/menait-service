@@ -42,7 +42,9 @@ export function ToaDialog({ open, onOpenChange, clause, requiredLevel }: {
         {!tiers && !error && <p className="py-6 text-center text-sm text-gray-500">กำลังโหลด...</p>}
 
         <p className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-xs text-gray-600">
-          อนุมัติขั้นเดียวตามตารางนี้ ผู้อนุมัติต้องมีระดับถึงตามวงเงิน และสูงกว่าผู้เบิกอย่างน้อย 1 ระดับ อีเมลแจ้งเฉพาะคนระดับที่ตารางกำหนด ส่วนคนระดับสูงกว่าเปิดลิงก์ใบแล้วอนุมัติแทนได้
+          อนุมัติทีละขั้น เริ่มจากหัวหน้าที่สูงกว่าผู้เบิก ไล่ขึ้นไปจนถึงระดับที่ตารางกำหนดตามวงเงิน อีเมลแจ้งคนระดับของขั้นนั้น
+          คนระดับสูงกว่าเปิดลิงก์ใบแล้วอนุมัติแทนได้ และกดครั้งเดียวผ่านขั้นที่ต่ำกว่าไปพร้อมกัน
+          ตอนเคลียร์ ถ้าใช้เกินยอดขอจนข้ามชั้น ต้องอนุมัติตามชั้นของยอดที่ใช้จริง
         </p>
 
         {tiers && (
@@ -52,7 +54,7 @@ export function ToaDialog({ open, onOpenChange, clause, requiredLevel }: {
                 <tr>
                   <th className="px-3 py-2 text-left font-semibold">ข้อ</th>
                   <th className="px-3 py-2 text-right font-semibold">วงเงิน (บาท)</th>
-                  <th className="px-3 py-2 text-left font-semibold">ผู้อนุมัติขั้นต่ำ</th>
+                  <th className="px-3 py-2 text-left font-semibold">ผู้อนุมัติขั้นสุดท้าย</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -76,7 +78,7 @@ export function ToaDialog({ open, onOpenChange, clause, requiredLevel }: {
         )}
 
         <ul className="list-disc space-y-1 pl-5 text-xs text-gray-600">
-          <li>ผู้อนุมัติต้องมีระดับ<strong>ไม่ต่ำกว่าขั้นในตาราง</strong> และ<strong>สูงกว่าผู้ขอเบิก</strong></li>
+          <li>ผู้อนุมัติขั้นสุดท้ายต้องมีระดับ<strong>ไม่ต่ำกว่าในตาราง</strong> และ<strong>สูงกว่าผู้ขอเบิก</strong></li>
           <li>ระดับ 9 ขึ้นไป (นโยบายระดับ 9/10/11) อนุมัติได้ทุกแผนก</li>
           {current && requiredLevel !== undefined && requiredLevel > current.min_level && (
             <li className="font-medium text-brand-800">
