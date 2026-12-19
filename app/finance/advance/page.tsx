@@ -20,7 +20,11 @@ const TABS: AdvanceListTab[] = [
   { key: 'closed', label: 'ปิดแล้ว', status: ['CLOSED_PENDING_PROOF', 'CLOSED', 'REJECTED', 'CANCELLED'] },
 ];
 
+type Scope = 'mine' | 'dept';
+
 export default function MyAdvancesPage() {
+  // ทั้งแผนก = ใบของคนแผนกเดียวกัน ดูอย่างเดียว เหมือนเงินสดย่อย (ผู้ใช้สั่ง 19/12/2026) · BE คัดแผนกจากรหัสใน session
+  const [scope, setScope] = useState<Scope>('mine');
   const [summary, setSummary] = useState<AdvanceSummary | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [tab, setTab] = useState('all');
@@ -44,17 +48,24 @@ export default function MyAdvancesPage() {
     <FinanceCanvas title="ติดตามคำขอ Advance">
       <FinanceHeading
         icon={ClipboardCheck}
-        title="คำขอเบิกเงิน Advance ของฉัน"
-        caption="ติดตามสถานะ รับเงิน และส่งเคลียร์เงินทดรองจ่าย"
+        title={scope === 'dept' ? 'คำขอเบิกเงิน Advance ของแผนก' : 'คำขอเบิกเงิน Advance ของฉัน'}
+        caption={scope === 'dept'
+          ? 'ใบของทุกคนในแผนกเดียวกับคุณ — เปิดดูได้อย่างเดียว'
+          : 'ติดตามสถานะ รับเงิน และส่งเคลียร์เงินทดรองจ่าย'}
         actions={
-          <Link href="/finance/advance/new" className="v2-btn text-sm">
-            <Plus className="h-4 w-4" /> ขอเบิกเงิน
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <ScopeSwitch value={scope} onChange={s => { setScope(s); setTab('all'); setSummary(null); }} />
+            <Link href="/finance/advance/new" className="v2-btn text-sm">
+              <Plus className="h-4 w-4" /> ขอเบิกเงิน
+            </Link>
+          </div>
         }
       />
       <SummaryTiles items={stats} />
       <AdvanceListView
+        key={scope}
         mode="mine"
+        mineScope={scope}
         tabs={TABS}
         activeTab={tab}
         onTabChange={setTab}
@@ -65,5 +76,19 @@ export default function MyAdvancesPage() {
 
       <AdvanceSheet mode="mine" formId={openFormId} isOpen={sheetOpen} onClose={handleClose} onChanged={handleChanged} />
     </FinanceCanvas>
+  );
+}
+
+function ScopeSwitch({ value, onChange }: { value: Scope; onChange: (s: Scope) => void }) {
+  const opts: [Scope, string][] = [['mine', 'ของฉัน'], ['dept', 'ทั้งแผนก']];
+  return (
+    <div role="radiogroup" aria-label="ใบของใคร" className="inline-flex rounded-lg border border-white/40 bg-white/10 p-0.5">
+      {opts.map(([key, label]) => (
+        <button key={key} type="button" role="radio" aria-checked={value === key} onClick={() => onChange(key)}
+          className={`rounded-md px-3 py-1 text-sm transition-colors ${value === key ? 'bg-white font-medium text-brand-700' : 'text-white hover:bg-white/15'}`}>
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }

@@ -10,6 +10,10 @@ export async function GET(req: NextRequest) {
     const guard = await requireUser(req);
     if ('error' in guard) return guard.error;
     // employee_id always comes from the session, never the browser
+    // ทั้งแผนก (ผู้ใช้สั่ง 19/12/2026): BE คัดผู้เบิกที่อยู่แผนกเดียวกับรหัสใน session
+    if (sp.get('scope') === 'dept') {
+      return proxy(beUrl('/finance/advances', { ...listQuery(sp), same_department_as: guard.user.employee_id }));
+    }
     return proxy(beUrl('/finance/advances', { ...listQuery(sp), employee_id: guard.user.employee_id }));
   }
   const guard = await requireFinance(req);

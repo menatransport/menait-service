@@ -101,6 +101,7 @@ export function AdvanceListView({
   refreshKey = 0,
   onSummary,
   onScopeChange,
+  mineScope = 'mine',
 }: {
   mode: 'finance' | 'mine';
   tabs: AdvanceListTab[];
@@ -114,6 +115,8 @@ export function AdvanceListView({
   onSummary?: (summary: AdvanceSummary) => void;
   /** current scope (search/month/cost center) so the parent can build matching bulk queries */
   onScopeChange?: (scope: ScopeFilter) => void;
+  /** mode mine: ใบของฉัน หรือใบของคนแผนกเดียวกัน (ดูอย่างเดียว ผู้ใช้สั่ง 19/12/2026) */
+  mineScope?: 'mine' | 'dept';
 }) {
   // Default range = last 12 months up to the current month (finance must not lose older open advances)
   const [startMonth, setStartMonth] = useState<string>(() => shiftMonths(11));
@@ -193,8 +196,8 @@ export function AdvanceListView({
   const setCurrentPage = useCallback((page: number) => setPageState({ key: filterKey, page }), [filterKey]);
 
   const listUrl = useCallback(
-    (query: string) => `/api/finance/advances?${mode === 'mine' ? 'mine=1&' : ''}${query}`,
-    [mode],
+    (query: string) => `/api/finance/advances?${mode === 'mine' ? `mine=1&${mineScope === 'dept' ? 'scope=dept&' : ''}` : ''}${query}`,
+    [mode, mineScope],
   );
 
   useEffect(() => {
