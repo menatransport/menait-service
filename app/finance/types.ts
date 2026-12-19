@@ -88,6 +88,8 @@ export interface ClearApprovalInfo {
   step: number;
   total_steps: number;
   clause?: string | null;
+  /** ข้อ TOA ตามยอดขอ — ต่างจาก clause เมื่อใช้เกินจนข้ามชั้น (19/12/2026) */
+  request_clause?: string | null;
   required_level?: number | null;
   can_approve?: boolean;
 }

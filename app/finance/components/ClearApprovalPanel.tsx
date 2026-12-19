@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Panel } from './FinanceShell';
 import { putAction, showAlert, showConfirm, showSuccess } from '../api';
 import { formatBaht } from '@/lib/finance/status';
+import { clearTierNote } from '@/lib/finance/clearTier';
 import type { AdvanceDetail } from '../types';
 
 /** ด่านอนุมัติการเคลียร์ — ผู้เบิกส่งเคลียร์แล้วต้องผ่านหัวหน้าก่อนถึงบัญชี (19/10/2026) */
@@ -18,6 +19,7 @@ export function ClearApprovalPanel({ detail, onSaved }: {
   const actual = detail.fin?.amount_actual ?? null;
   const step = detail.clear_approval?.step ?? 1;
   const total = detail.clear_approval?.total_steps ?? 1;
+  const tierNote = clearTierNote(detail.clear_approval);
 
   const act = async (action: 'clear-approve' | 'clear-reject') => {
     if (action === 'clear-reject' && !remark.trim()) {
@@ -52,6 +54,11 @@ export function ClearApprovalPanel({ detail, onSaved }: {
           {detail.clear_approval?.clause ? ` · เข้าข้อ ${detail.clear_approval.clause}` : ''}
           {' '}— อนุมัติแล้วจึงส่งต่อให้บัญชีตรวจ
         </p>
+        {tierNote && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+            {tierNote}
+          </p>
+        )}
         <label className="block space-y-1 text-sm">หมายเหตุ (บังคับเมื่อไม่อนุมัติ)
           <Textarea value={remark} onChange={e => setRemark(e.target.value)} disabled={busy}
             placeholder="เช่น ใบเสร็จค่าที่พักไม่ตรงกับวันเดินทาง" />
