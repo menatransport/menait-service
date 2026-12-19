@@ -8,12 +8,13 @@ import { PaginationControls } from '@/components/pagination-controls';
 import { Mascot } from '@/components/mascot';
 import { useSessionContext } from '@/app/context/SessionContext';
 import type { FormValue } from '@/app/mytickets/[id]/types';
-import { formatBaht, formatDate } from '@/lib/finance/status';
+import { STATUS_LABELS, formatBaht, formatDate, type AdvanceStatus } from '@/lib/finance/status';
 import { stepBadge } from '@/lib/finance/approvalSteps';
 import { fetchJson, showAlert, showConfirm } from '../api';
 import type { PendingApprovalItem } from '../types';
 import { AdvanceSheet } from '../components/AdvanceSheet';
 import { AttachmentPanel } from '../components/AttachmentPanel';
+import { StatusBadge } from '../components/StatusBadge';
 import { ClearApprovalQueue } from '../components/ClearApprovalQueue';
 import { ClearHistoryList } from '../components/ClearHistoryList';
 import { useClearPendingItems } from '../useClearApprovals';
@@ -33,6 +34,10 @@ type ApprovalListItem = {
   action?: string | null; // history: 'APPROVED' | 'REJECTED'
   action_at?: string | null;
   remark?: string | null;
+  // history (ADV): the case's own status, so a step-1 approval doesn't read as "approved" once a later step rejected
+  case_status?: AdvanceStatus | null;
+  case_overdue?: boolean;
+  case_rejection?: { level_no?: number | null; by_name?: string | null; remark?: string | null; action_at?: string | null } | null;
 };
 
 type ApprovalItem = ApprovalListItem & { values?: FormValue[] };
@@ -93,6 +98,9 @@ function ApprovalStatusBadge({ apvView, item }: { apvView: ApvView; item: Approv
       </span>
     );
   }
+  if (item.case_status && item.case_status in STATUS_LABELS) {
+    return <StatusBadge status={item.case_status} overdue={item.case_overdue} />;
+  }
   const approved = item.action === 'APPROVED' || item.status_approve === 'Approved';
   return approved ? (
     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-mint-700">
@@ -129,11 +137,26 @@ function ApprovalCard({
         <div className="col-span-2 sm:col-span-3"><Field label={PURPOSE_LABEL} value={getPurpose(item.values)} /></div>
         {apvView === 'history' && (
           <>
-            <Field label="วันที่ดำเนินการ" value={formatDate(item.action_at)} />
+            <Field
+              label="การตัดสินของคุณ"
+              value={`${item.action === 'APPROVED' || item.status_approve === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ'} · ${formatDate(item.action_at)}`}
+            />
             <div className="col-span-2 sm:col-span-2"><Field label="หมายเหตุ" value={item.remark} /></div>
           </>
         )}
       </div>
+
+      {apvView === 'history' && item.action === 'APPROVED' && item.case_rejection && (
+        <div role="note" className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            ไม่อนุมัติ{item.case_rejection.level_no ? `ที่ขั้น ${item.case_rejection.level_no}` : ''}
+            {item.case_rejection.by_name ? ` โดย ${item.case_rejection.by_name}` : ''}
+            {item.case_rejection.action_at ? ` · ${formatDate(item.case_rejection.action_at)}` : ''}
+            {item.case_rejection.remark ? <><br />เหตุผล: {item.case_rejection.remark}</> : null}
+          </p>
+        </div>
+      )}
 
       <div className="mt-4">
         <AttachmentPanel formId={item.form_id} folder="request" />
