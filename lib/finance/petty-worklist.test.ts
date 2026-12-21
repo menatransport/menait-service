@@ -316,7 +316,7 @@ describe('history', () => {
   test('every claim log code the BE writes has a Thai label (23/11/2026)', () => {
     const codes = ['CREATE', 'UPDATE', 'RESUBMIT', 'RESUBMIT_ACC', 'APPROVE', 'RETURN', 'HEAD_APPROVE', 'HEAD_RETURN',
       'HEAD_SKIP_TOA', 'SET_DD', 'SET_DEBT_DOC', 'SUBMIT_ROUND', 'CLEAR_APPROVE', 'CLEAR_REJECT', 'ACC_PASS',
-      'SEND_BACK', 'VOUCHER', 'PAY_CLOSE', 'EDIT_DOC_NUMBERS'];
+      'SEND_BACK', 'VOUCHER', 'PAY_CLOSE', 'EDIT_DOC_NUMBERS', 'RESUBMIT_REAPPROVE', 'BACK_TO_ROUND'];
     expect(codes.filter(c => !CLAIM_LOG_LABELS[c])).toEqual([]);
   });
   test('claimHistory from BE logs names who returned the claim', () => {

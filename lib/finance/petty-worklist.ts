@@ -415,6 +415,7 @@ export const CLAIM_LOG_LABELS: Record<string, string> = {
   SEND_BACK: 'ส่งกลับแก้ไข', PAY_CLOSE: 'จ่ายเงิน ปิดใบ', EDIT_DOC_NUMBERS: 'แก้ไขเลขที่เอกสารของรอบ',
   HEAD_APPROVE: 'หัวหน้าอนุมัติ', HEAD_RETURN: 'หัวหน้าตีกลับผู้เบิก', SET_DEBT_DOC: 'ใส่เลขรับสภาพหนี้', VOUCHER: 'ตั้งเบิกทำจ่าย',
   CANCEL: 'ผู้เปิดใบยกเลิก',
+  RESUBMIT_REAPPROVE: 'แก้ยอดหลังบัญชีส่งกลับ ส่งอนุมัติใหม่', BACK_TO_ROUND: 'อนุมัติยอดใหม่ กลับเข้ารอบเดิม',
 };
 
 export const roundLogLabel = (action: string) => ROUND_LOG_LABELS[action] ?? action;

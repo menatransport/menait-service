@@ -6,14 +6,26 @@ import { claimItemRows, headerWithoutItemKeys, isLegacyHeaderClaim } from './pet
  * แก้ใบที่ถูกตีกลับ (ผู้ใช้สั่ง 17/11/2026): ผู้เปิดใบแก้รายการ/ยอด/หัวใบได้ แล้วส่งขออนุมัติใหม่
  * BE (PUT /claims/{id}) รับอยู่แล้ว — ประเภทกับวงเงินเปลี่ยนไม่ได้ (BE ไม่รับสองช่องนี้ตอนแก้)
  */
-export const EDITABLE_STATUS = 'RETURNED';
+export const EDITABLE_STATUSES: readonly string[] = ['RETURNED', 'SENT_BACK'];
 
 export function canEditReturned(claim: Pick<PettyClaim, 'status' | 'created_by' | 'can_dept_fix'> | null | undefined,
   employeeId: string | null | undefined): boolean {
   // คนแผนกเดียวกับผู้เปิดใบแก้แทนได้ (ผู้ใช้สั่ง 16/12/2026) — can_dept_fix มาจาก BE ที่รู้แผนก
-  return !!claim && !!employeeId && claim.status === EDITABLE_STATUS
+  // ใบที่บัญชีส่งกลับแก้รายการได้ด้วย (ผู้ใช้สั่ง 21/12/2026) — ยอดเปลี่ยนต้องอนุมัติใหม่ ดู sentBackRoute
+  return !!claim && !!employeeId && EDITABLE_STATUSES.includes(claim.status)
     && (String(claim.created_by) === String(employeeId) || claim.can_dept_fix === true);
 }
+
+/** ใบที่บัญชีส่งกลับ แก้แล้วไปไหน (ตรงกับ BE update_claim): ยอดเท่าเดิม → ตรงกลับบัญชี
+ *  · ยอดเปลี่ยน → อนุมัติใหม่ตาม TOA เพราะเงินที่โอนไปแล้วไม่ตรงยอดใหม่ แล้วกลับเข้ารอบเดิม · ใบอื่น = null */
+export function sentBackRoute(claim: Pick<PettyClaim, 'status' | 'amount'> | null | undefined,
+  total: number): 'accounting' | 'reapprove' | null {
+  if (claim?.status !== 'SENT_BACK') return null;
+  return Math.round(total * 100) === Math.round(Number(claim.amount) * 100) ? 'accounting' : 'reapprove';
+}
+
+/** เจ้าของเงินสดจ่ายเงินไปแล้ว (เคยอนุมัติจ่าย) — ยกเลิกใบไม่ได้ ต้องเคลียร์ตามรอบ (BE cancel ตรวจซ้ำ) */
+export const wasPaid = (claim: Pick<PettyClaim, 'approved_at'> | null | undefined) => !!claim?.approved_at;
 
 /** แถวรายการของใบ → แถวแบนที่ฟอร์มแก้ได้ (ชุดช่องเดียวกับตอนเปิดใบ + ช่องใน extra) — ส่ง BE ผ่าน packItem */
 export function itemDraftsFrom(claim: Pick<PettyClaim, 'items' | 'detail' | 'expense_type'>): (PettyItemDraft & Record<string, unknown>)[] {

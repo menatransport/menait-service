@@ -19,7 +19,7 @@ import { transferCalc } from '@/lib/finance/petty-transfer';
 import { canAddTransferSlip, canUploadPettyFile } from '@/lib/finance/petty-upload';
 import { PETTY_EXEC_STATUSES, isPreHolder } from '@/lib/finance/petty-status';
 import { claimHistory } from '@/lib/finance/petty-worklist';
-import { canEditReturned } from '@/lib/finance/petty-edit';
+import { canEditReturned, wasPaid } from '@/lib/finance/petty-edit';
 import { formatBaht, formatDate } from '@/lib/finance/status';
 import { showAlert, showSuccess } from '../../../api';
 import { checkDuplicate, getClaim, getExpenseTypes, getFunds, resubmitClaim, type PettyAction } from '../../../petty-api';
@@ -284,6 +284,12 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
           ส่งกลับแก้ไข — รอผู้เปิดใบแก้แล้วส่งกลับมาที่บัญชี: {claim.review_remark || '-'}
         </p>
       )}
+      {/* บัญชีส่งกลับแล้วแก้ยอด (21/12/2026): เงินออกไปแล้ว อนุมัติใหม่แล้วใบกลับเข้ารอบเดิม */}
+      {wasPaid(claim) && (isPreHolder(claim.status) || claim.status === 'PENDING_APPROVAL' || claim.status === 'RETURNED') && (
+        <p className="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
+          ใบนี้จ่ายเงินไปแล้ว แก้ยอดหลังบัญชีส่งกลับ (ยอดเดิมดูในประวัติ) — อนุมัติยอดใหม่แล้วใบกลับเข้ารอบเดิมที่บัญชี · ส่วนต่างโอนเพิ่มหรือเรียกคืนตามจริง ยกเลิกใบไม่ได้
+        </p>
+      )}
       {claim.dup_override_reason && (
         <p className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-ink-700">เจ้าของเงินสดยืนยันทับเรื่องรายการซ้ำ: {claim.dup_override_reason}</p>
       )}
@@ -373,7 +379,7 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
       {/* ผู้เปิดใบ หรือคนแผนกเดียวกัน (ผู้ใช้สั่ง 16/12/2026): แก้แล้วส่งอีกครั้ง */}
       {(isClerk || claim.can_dept_fix === true) && (claim.status === 'RETURNED' || claim.status === 'SENT_BACK') && (
         <Panel title="ส่งอีกครั้ง">
-          {/* ใบที่ถูกตีกลับ แก้รายการ/ยอดได้ (ผู้ใช้สั่ง 17/11/2026) · ใบที่บัญชีส่งกลับ แนบเอกสารที่ขาดแล้วส่งตรงกลับบัญชี */}
+          {/* ใบที่ถูกตีกลับ แก้รายการ/ยอดได้ (ผู้ใช้สั่ง 17/11/2026) · ใบที่บัญชีส่งกลับก็แก้ได้ (21/12/2026): ยอดเท่าเดิมตรงกลับบัญชี ยอดเปลี่ยนอนุมัติใหม่ */}
           <div className="flex flex-col gap-2 sm:flex-row">
             {canEditReturned(claim, user?.employee_id) && (
               <Link href={`/finance/petty/new?edit=${encodeURIComponent(claim.form_id)}`}
@@ -392,14 +398,17 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
               {busy === 'resubmit' ? 'กำลังส่ง...' : claim.status === 'SENT_BACK' ? 'ส่งกลับให้บัญชี' : 'ส่งอีกครั้งโดยไม่แก้รายการ'}
             </Button>
           </div>
+          {claim.status === 'SENT_BACK' && canEditReturned(claim, user?.employee_id) && (
+            <p className="mt-2 text-xs text-ink-500">ต้องแก้รายการหรือยอด กด “แก้ไขใบ” — ยอดเท่าเดิมส่งตรงกลับบัญชี ยอดเปลี่ยนต้องให้เจ้าของเงินสดอนุมัติใหม่ก่อน · แค่แนบเอกสาร/แก้ DD กด “ส่งกลับให้บัญชี”</p>
+          )}
           {claim.status === 'RETURNED' && isClerk && (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด "แก้ไขใบ" · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกดส่งอีกครั้ง</p>
-              {/* ไม่เบิกแล้ว: ยกเลิกได้เฉพาะตอนใบอยู่กับผู้เปิด (ผู้ใช้สั่ง 4/12/2026) */}
-              <button type="button" onClick={() => void act('cancel')} disabled={busy !== null}
+              {/* ไม่เบิกแล้ว: ยกเลิกได้เฉพาะตอนใบอยู่กับผู้เปิด (ผู้ใช้สั่ง 4/12/2026) · จ่ายเงินไปแล้วยกเลิกไม่ได้ (21/12/2026) */}
+              {!wasPaid(claim) && <button type="button" onClick={() => void act('cancel')} disabled={busy !== null}
                 className="shrink-0 text-sm font-medium text-rose-700 hover:underline disabled:opacity-50">
                 {busy === 'cancel' ? 'กำลังยกเลิก...' : 'ไม่เบิกแล้ว ยกเลิกใบนี้'}
-              </button>
+              </button>}
             </div>
           )}
         </Panel>

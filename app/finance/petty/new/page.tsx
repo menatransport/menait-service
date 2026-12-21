@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { PettyClaim } from '@/app/finance/types-petty';
-import { canEditReturned, editPrefill, fileCounts, withoutOwnClaim } from '@/lib/finance/petty-edit';
+import { canEditReturned, editPrefill, fileCounts, sentBackRoute, withoutOwnClaim } from '@/lib/finance/petty-edit';
 import { MascotLoader } from '@/components/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
 import type { PettyExpenseType, PettyFund } from '@/app/finance/types-petty';
@@ -153,7 +153,7 @@ function PettyClaimForm() {
         const c = await getClaim(editId);
         if (!alive) return;
         if (!canEditReturned(c, user?.employee_id)) {
-          setEditError(c.status !== 'RETURNED' ? `ใบ ${c.form_id} ไม่ได้อยู่ในสถานะตีกลับ แก้ไม่ได้แล้ว` : 'แก้ได้เฉพาะใบที่คุณเปิดเอง หรือใบตีกลับของคนแผนกเดียวกัน');
+          setEditError(c.status !== 'RETURNED' && c.status !== 'SENT_BACK' ? `ใบ ${c.form_id} ไม่ได้อยู่ในสถานะตีกลับ แก้ไม่ได้แล้ว` : 'แก้ได้เฉพาะใบที่คุณเปิดเอง หรือใบตีกลับของคนแผนกเดียวกัน');
           return;
         }
         try {
@@ -335,6 +335,12 @@ function PettyClaimForm() {
     return null;
   })();
 
+  // บัญชีส่งกลับ (21/12/2026): ยอดเท่าเดิม → ตรงกลับบัญชี · ยอดเปลี่ยน → อนุมัติใหม่ตาม TOA แล้วกลับเข้ารอบเดิม
+  const sentBack = sentBackRoute(editClaim, total);
+  const sendTo = sentBack === 'accounting' ? 'บัญชีโดยตรง (ยอดเท่าเดิม ไม่ต้องอนุมัติใหม่)'
+    : sentBack === 'reapprove' ? `อนุมัติใหม่ก่อน — ${routeHint(route)} · อนุมัติแล้วกลับเข้ารอบเดิมที่บัญชี`
+    : routeHint(route);
+
   // ทบทวนก่อนส่ง (ปุ่ม action ทุกปุ่มต้องมีป๊อปอัปยืนยัน — Bew 30/10/2026)
   async function confirmSubmit() {
     if (!type || requiredMissing) return;
@@ -344,7 +350,7 @@ function PettyClaimForm() {
     const fileCount = Object.values(files).reduce((s, list) => s + list.length, 0);
     const soft = dups.filter(d => d.level === 'soft');
     const ok = await pettyReview({
-      title: editing ? `ส่งใบ ${editId} ที่แก้แล้วขออนุมัติใหม่` : 'ส่งใบเบิกให้ผู้อนุมัติ',
+      title: sentBack === 'accounting' ? `ส่งใบ ${editId} ที่แก้แล้วกลับให้บัญชี` : editing ? `ส่งใบ ${editId} ที่แก้แล้วขออนุมัติใหม่` : 'ส่งใบเบิกให้ผู้อนุมัติ',
       rows: [
         ['ประเภท', type.name_th],
         ['ศูนย์และแผนก', costCenterLabel(costCenter)],
@@ -357,15 +363,16 @@ function PettyClaimForm() {
         ...(whtAmount > 0 ? [['หัก ณ ที่จ่าย', `${baht2(whtAmount)} บาท · โอนจริง ${baht2(netAmount(total, whtAmount))} บาท`] as [string, string]] : []),
         ['ไฟล์แนบ', editing ? `ไฟล์เดิม ${Object.values(existingFiles).reduce((a, b) => a + b, 0)} · ใหม่ ${fileCount} ไฟล์` : `${fileCount} ไฟล์`],
         ['เลข DD', ddNo.trim() || 'กรอกทีหลัง'],
-        ['ส่งไปที่', routeHint(route)],
+        ['ส่งไปที่', sendTo],
       ],
       // หัก ณ ที่จ่ายไม่บังคับเสมอ (1/12/2026) — ไม่เตือนเรื่องเจ้าที่จ่ายเกิน 1,000 ในกล่องยืนยัน
       warning: [
         isOtherFund ? `ใช้วงเงินที่เลือกเอง ไม่ใช่วงที่ระบบล็อก (${locked.fund ? fundLabelWithHolder(locked.fund) : '-'}) — ตรวจกับเจ้าของวงเงินก่อนส่ง` : '',
         isOtherCenter ? `เบิกให้ศูนย์อื่น ไม่ใช่แผนกของคุณ (${costCenterLabel(ownCostCenter)}) — ตรวจว่าถูกศูนย์ก่อนส่ง` : '',
         soft.length ? `มี ${soft.length} แถวที่อาจซ้ำ — ผู้อนุมัติจะเห็นคำเตือนนี้` : '',
+        sentBack === 'reapprove' ? `ยอดเปลี่ยนจาก ${baht2(Number(editClaim?.amount ?? 0))} เป็น ${baht2(total)} บาท ไม่ตรงกับเงินที่โอนไปแล้ว — ใบต้องอนุมัติใหม่ ส่วนต่างให้ตกลงกับเจ้าของเงินสด` : '',
       ].filter(Boolean).join(' · ') || null,
-      confirmButtonText: 'ส่งให้ผู้อนุมัติ',
+      confirmButtonText: sentBack === 'accounting' ? 'ส่งกลับให้บัญชี' : 'ส่งให้ผู้อนุมัติ',
       cancelButtonText: 'กลับไปแก้ไข',
     });
     if (ok) await submit();
@@ -407,7 +414,8 @@ function PettyClaimForm() {
           text: `ไฟล์ที่ไม่ขึ้น: ${failed.join(', ')} — เปิดใบแล้วแนบเพิ่มได้` });
       } else {
         showSuccess(editId ? `ส่งใบ ${claim.form_id} ที่แก้แล้ว` : `เปิดใบ ${claim.form_id} แล้ว`,
-          claim.status === 'PENDING_APPROVAL' ? 'ยอดอยู่ในอำนาจเจ้าของเงินสด ใบไปรอเจ้าของเงินสดอนุมัติจ่ายเลย' : 'ใบไปรอหัวหน้าอนุมัติก่อน');
+          claim.status === 'AWAITING_REVIEW' ? 'ยอดเท่าเดิม ใบกลับไปรอบัญชีตรวจ'
+            : claim.status === 'PENDING_APPROVAL' ? 'ยอดอยู่ในอำนาจเจ้าของเงินสด ใบไปรอเจ้าของเงินสดอนุมัติจ่ายเลย' : 'ใบไปรอหัวหน้าอนุมัติก่อน');
       }
       router.push(editId ? `/finance/petty/${encodeURIComponent(claim.form_id)}` : '/finance/petty');
     } catch (err) {
@@ -461,7 +469,7 @@ function PettyClaimForm() {
           <p className="truncate text-xs text-ink-500" aria-live="polite">{requiredMissing ?? 'กรอกครบแล้ว พร้อมส่ง'}</p>
         </div>
         <Button tone="primary" size="lg" disabled={saving || !!requiredMissing} onClick={() => void confirmSubmit()} className="shrink-0">
-          {saving ? 'กำลังส่ง…' : editing ? 'ส่งขออนุมัติอีกครั้ง' : 'ส่งให้ผู้อนุมัติ'}
+          {saving ? 'กำลังส่ง…' : sentBack === 'accounting' ? 'ส่งกลับให้บัญชี' : editing ? 'ส่งขออนุมัติอีกครั้ง' : 'ส่งให้ผู้อนุมัติ'}
         </Button>
       </div>
     </StickyBar>
@@ -483,7 +491,13 @@ function PettyClaimForm() {
 
   return (
     <PettyPage title={title} footer={footer}>
-      {editClaim?.return_reason && (
+      {editClaim?.status === 'SENT_BACK' && (
+        <div className="mb-4 rounded-[12px] border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800" role="note">
+          <p><span className="font-medium">บัญชีส่งกลับ:</span> {editClaim.review_remark || '-'}</p>
+          <p className="mt-1 text-xs">ใบนี้จ่ายเงินไปแล้ว {baht2(Number(editClaim.amount))} บาท · ยอดเท่าเดิมส่งตรงกลับบัญชี · ยอดเปลี่ยนต้องอนุมัติใหม่ก่อน แล้วกลับเข้ารอบเดิม</p>
+        </div>
+      )}
+      {editClaim?.status !== 'SENT_BACK' && editClaim?.return_reason && (
         <div className="mb-4 rounded-[12px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="note">
           <span className="font-medium">เหตุที่ถูกตีกลับ:</span> {editClaim.return_reason}
         </div>
@@ -515,7 +529,7 @@ function PettyClaimForm() {
       {type && acked && (<>
         {/* วันที่ ศูนย์ และวงเงินอยู่ส่วนเดียวกัน (ผู้ใช้สั่ง 2/12/2026) — วงเงินขึ้นกับศูนย์ที่เลือก */}
         <StepSection index={next()} label="วันที่ ศูนย์ และวงเงินสดย่อย" done={!!header.expense_date && !!costCenter && !!fundId}
-          hint={total > 0 && !!fundId ? routeHint(route) : editing ? 'แก้ใบเดิม ศูนย์และวงเงินคงเดิม' : canPickFund ? 'คุณเป็น superadmin เลือกวงเงินเองได้ ไม่ล็อกตามแผนก' : isOtherFund ? 'เลือกวงเงินเอง ไม่ใช้วงที่ระบบเลือก' : 'ระบบเลือกวงเงินตั้งต้นให้ตามแผนกและสาขา เปลี่ยนได้'}>
+          hint={total > 0 && !!fundId ? sendTo : editing ? 'แก้ใบเดิม ศูนย์และวงเงินคงเดิม' : canPickFund ? 'คุณเป็น superadmin เลือกวงเงินเองได้ ไม่ล็อกตามแผนก' : isOtherFund ? 'เลือกวงเงินเอง ไม่ใช้วงที่ระบบเลือก' : 'ระบบเลือกวงเงินตั้งต้นให้ตามแผนกและสาขา เปลี่ยนได้'}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block">
               <span className={LABEL}>วันที่ขอเบิก<Req /></span>
@@ -697,7 +711,7 @@ function PettyClaimForm() {
                 <dt className="text-ink-500">หัก ณ ที่จ่าย</dt><dd className="tabular-nums">{baht2(whtAmount)} บาท</dd>
                 <dt className="text-ink-500">โอนจริง</dt><dd className="font-semibold tabular-nums">{baht2(netAmount(total, whtAmount))} บาท</dd>
               </>)}
-              {total > 0 && !!fundId && (<><dt className="text-ink-500">ผู้อนุมัติ</dt><dd>{routeHint(route)}</dd></>)}
+              {total > 0 && !!fundId && (<><dt className="text-ink-500">ผู้อนุมัติ</dt><dd>{sendTo}</dd></>)}
               <dt className="text-ink-500">สถานะ</dt>
               <dd className={requiredMissing ? 'text-sun-700' : 'text-brand-800'}>{requiredMissing ?? 'กรอกครบแล้ว พร้อมส่ง'}</dd>
             </dl>

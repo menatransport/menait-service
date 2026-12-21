@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { PettyClaim } from '@/app/finance/types-petty';
-import { canEditReturned, editPrefill, fileCounts, itemDraftsFrom, withoutOwnClaim } from './petty-edit';
+import { canEditReturned, editPrefill, fileCounts, itemDraftsFrom, sentBackRoute, wasPaid, withoutOwnClaim } from './petty-edit';
 
 const claim = {
   id: 1, form_id: 'LB-B02-2611-500', fund_id: 7, expense_type: 'WEIGH', expense_date: '2026-11-15',
@@ -17,11 +17,23 @@ describe('แก้ใบที่ถูกตีกลับ', () => {
     expect(canEditReturned(claim, '680001')).toBe(true);
     expect(canEditReturned(claim, '680002')).toBe(false);
     expect(canEditReturned({ ...claim, status: 'PENDING_APPROVAL' } as PettyClaim, '680001')).toBe(false);
-    expect(canEditReturned({ ...claim, status: 'SENT_BACK' } as PettyClaim, '680001')).toBe(false);
+    expect(canEditReturned({ ...claim, status: 'SENT_BACK' } as PettyClaim, '680001')).toBe(true);
+    expect(canEditReturned({ ...claim, status: 'SENT_BACK', can_dept_fix: true } as PettyClaim, '680002')).toBe(true);
+    expect(canEditReturned({ ...claim, status: 'AWAITING_REVIEW' } as PettyClaim, '680001')).toBe(false);
     expect(canEditReturned(null, '680001')).toBe(false);
     // คนแผนกเดียวกันแก้แทนได้ (16/12/2026) แต่ไม่ใช่ใบที่ยังอยู่กับผู้อนุมัติ
     expect(canEditReturned({ ...claim, can_dept_fix: true } as PettyClaim, '680002')).toBe(true);
     expect(canEditReturned({ ...claim, status: 'PENDING_APPROVAL', can_dept_fix: true } as PettyClaim, '680002')).toBe(false);
+  });
+
+  test('บัญชีส่งกลับ: ยอดเท่าเดิมตรงกลับบัญชี · ยอดเปลี่ยนอนุมัติใหม่ · ใบอื่นไม่เกี่ยว (21/12/2026)', () => {
+    const sb = { ...claim, status: 'SENT_BACK' } as PettyClaim;
+    expect(sentBackRoute(sb, 600)).toBe('accounting');
+    expect(sentBackRoute(sb, 600.004)).toBe('accounting');
+    expect(sentBackRoute(sb, 450)).toBe('reapprove');
+    expect(sentBackRoute(claim, 450)).toBeNull();
+    expect(wasPaid({ approved_at: '2026-11-20T03:00:00Z' })).toBe(true);
+    expect(wasPaid({ approved_at: null })).toBe(false);
   });
 
   test('ค่าตั้งต้นจากใบเดิมครบ: ประเภท วงเงิน ศูนย์ หัวใบ แถว DD WHT รหัส', () => {
