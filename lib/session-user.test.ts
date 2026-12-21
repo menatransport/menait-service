@@ -120,11 +120,11 @@ describe('diffSessionUser', () => {
 // แผนกการเงินจ่าย 37 ปิดจบงานเงินสดย่อยฝั่งการเงินได้ (ใส่ PV + แนบ payin) แม้ prod ไม่ตั้ง TREASURY_* (ผู้ใช้สั่ง 21/12/2026)
 describe('buildSessionUser — การเงินจ่าย 37 ทำจ่ายเงินสดย่อย', () => {
   const perms = (employee_id: string) => worklistPerms(buildSessionUser(be({ employee_id, department_id: 37 }), ENV), null);
-  test('แพรวนภา 610197 / มุทิตา 690254: ทุกขั้น', () => {
-    for (const id of ['610197', '690254']) expect(perms(id)).toEqual({ review: true, voucher: true, pay: true });
+  test('แพรวนภา 610197 / มุทิตา 690254 / นวรัตน์ 680179: ทุกขั้น รวมใส่ PV + แนบ payin', () => {
+    for (const id of ['610197', '690254', '680179']) expect(perms(id)).toEqual({ review: true, voucher: true, pay: true });
   });
-  test('นวรัตน์ 680179 หัวหน้าการเงินจ่าย: ทำจ่ายอย่างเดียว', () =>
-    expect(perms('680179')).toEqual({ review: false, voucher: false, pay: true }));
+  test('คนอื่นในแผนก 37: ทำจ่ายอย่างเดียว', () =>
+    expect(perms('699999')).toEqual({ review: false, voucher: false, pay: true }));
   test('แนบสลิป/payin ได้หลังตั้งเบิก', () => {
     const u = buildSessionUser(be({ employee_id: '690254', department_id: 37 }), ENV);
     expect(canUploadRoundSlip(u, { status: 'VOUCHERED' })).toBe(true);
