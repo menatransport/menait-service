@@ -22,8 +22,12 @@ describe('role', () => {
   test('การเงินเงินสดย่อย: env แผนก 4 รวม 36/37 · env ไม่มี 4 ไม่เพิ่ม · ไม่ตั้ง = ไม่มีใคร', () => {
     expect(isTreasuryUser({ department_id: 37 }, accountingConfig({ TREASURY_DEPARTMENT_IDS: '4' }))).toBe(true);
     expect(isTreasuryUser({ department_id: 36 }, accountingConfig({ TREASURY_DEPARTMENT_IDS: '4' }))).toBe(true);
-    expect(isTreasuryUser({ department_id: 37 }, accountingConfig({ TREASURY_DEPARTMENT_IDS: '6' }))).toBe(false);
-    expect(isTreasuryUser({ department_id: 37 }, accountingConfig({}))).toBe(false);
+    expect(isTreasuryUser({ department_id: 36 }, accountingConfig({ TREASURY_DEPARTMENT_IDS: '6' }))).toBe(false);
+    expect(isTreasuryUser({ department_id: 36 }, accountingConfig({}))).toBe(false);
+  });
+  test('แผนกการเงินจ่าย 37 ทำจ่ายเงินสดย่อยได้เสมอ ไม่ต้องตั้ง env (21/12/2026)', () => {
+    for (const env of [{}, { TREASURY_DEPARTMENT_IDS: '6' }, { TREASURY_DEPARTMENT_IDS: '4' }])
+      expect(isTreasuryUser({ department_id: 37 }, accountingConfig(env))).toBe(true);
   });
 });
 

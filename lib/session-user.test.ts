@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { UserInfo } from '@/app/context/SessionContext';
 import { buildSessionUser, diffSessionUser } from './session-user';
+import { canUploadRoundSlip, worklistPerms } from '@/lib/finance/petty-access';
 
 const ENV = { FINANCE_DEPARTMENT_IDS: '4,6', FINANCE_EMPLOYEE_IDS: '' };
 
@@ -113,5 +114,19 @@ describe('diffSessionUser', () => {
     const d = diffSessionUser(old as unknown as UserInfo,
       session({ path: null, division: null, department: '', department_th: null }));
     expect([d.firstTime, d.changes.length, d.resign]).toEqual([true, 0, true]);
+  });
+});
+
+// แผนกการเงินจ่าย 37 ปิดจบงานเงินสดย่อยฝั่งการเงินได้ (ใส่ PV + แนบ payin) แม้ prod ไม่ตั้ง TREASURY_* (ผู้ใช้สั่ง 21/12/2026)
+describe('buildSessionUser — การเงินจ่าย 37 ทำจ่ายเงินสดย่อย', () => {
+  const perms = (employee_id: string) => worklistPerms(buildSessionUser(be({ employee_id, department_id: 37 }), ENV), null);
+  test('แพรวนภา 610197 / มุทิตา 690254: ทุกขั้น', () => {
+    for (const id of ['610197', '690254']) expect(perms(id)).toEqual({ review: true, voucher: true, pay: true });
+  });
+  test('นวรัตน์ 680179 หัวหน้าการเงินจ่าย: ทำจ่ายอย่างเดียว', () =>
+    expect(perms('680179')).toEqual({ review: false, voucher: false, pay: true }));
+  test('แนบสลิป/payin ได้หลังตั้งเบิก', () => {
+    const u = buildSessionUser(be({ employee_id: '690254', department_id: 37 }), ENV);
+    expect(canUploadRoundSlip(u, { status: 'VOUCHERED' })).toBe(true);
   });
 });

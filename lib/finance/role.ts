@@ -37,6 +37,10 @@ export function financeConfig(env: Record<string, string | undefined> = process.
  * 610197 แพรวนภา เพ็งคง (โบว์) · 690254 มุทิตา บุญครอบ (นุ๊ก) — ผู้ใช้สั่ง 29/11/2026 จาก UAT "ได้ทุกขั้น" */
 const ALWAYS_ACCOUNTING_IDS = ['610197', '690254'];
 
+/** แผนกที่ทำจ่ายเงินสดย่อยได้เสมอ (ใส่เลข PV + แนบ payin) ไม่ขึ้นกับ env · 37 = แผนกการเงินจ่าย (ผู้ใช้สั่ง 21/12/2026)
+ *  ตรงกับ BE ที่ให้สิทธิ์ pay แผนก 37 อยู่แล้ว · คนที่ไม่อยู่ใน ALWAYS_ACCOUNTING_IDS ได้เฉพาะทำจ่าย ไม่ได้ตรวจเอกสาร/ตั้งเบิก */
+const ALWAYS_TREASURY_DEPT_IDS = ['37'];
+
 export type AccountingConfig = {
   accDepts: string[]; accEmployees: string[];
   treDepts: string[]; treEmployees: string[];
@@ -51,7 +55,7 @@ export function accountingConfig(env: Record<string, string | undefined> = proce
   return {
     accDepts: parseIdList(env.ACCOUNTING_DEPARTMENT_IDS),
     accEmployees: [...new Set([...ALWAYS_ACCOUNTING_IDS, ...parseIdList(env.ACCOUNTING_EMPLOYEE_IDS)])],
-    treDepts: withFinanceSubDepts(parseIdList(env.TREASURY_DEPARTMENT_IDS)),
+    treDepts: [...new Set([...ALWAYS_TREASURY_DEPT_IDS, ...withFinanceSubDepts(parseIdList(env.TREASURY_DEPARTMENT_IDS))])],
     treEmployees: parseIdList(env.TREASURY_EMPLOYEE_IDS),
   };
 }
