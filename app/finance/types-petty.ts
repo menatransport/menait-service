@@ -92,6 +92,8 @@ export type PettyClaim = {
   transfer_date: string | null; review_remark: string | null; return_reason: string | null;
   reviewed_by: string | null; reviewed_at: string | null; submitted_to_acc_at: string | null;
   dup_override_reason: string | null; batch_id: number | null;
+  /** เลขรอบเคลียร์ — มาเฉพาะ GET ใบเดียว (ใช้พิมพ์ใบสำคัญจ่าย) */
+  batch_no?: string | null;
   /** เลขที่ใบรับสภาพหนี้ (มีเมื่อใบมี พจร.) — เจ้าของเงินสดใส่หลังโอนเงิน ต้องมีก่อนส่งเคลียร์ */
   debt_doc_no?: string | null;
   /** ใบนี้ต้องมีเลขรับสภาพหนี้ไหม (BE คิดให้) — BE เก่าไม่ส่ง หน้าจอคิดจาก พจร. เอง */

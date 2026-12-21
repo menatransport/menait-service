@@ -28,6 +28,10 @@ describe('pettyVoucherHtml', () => {
   const html = pettyVoucherHtml({ claim, fund, typeName: 'ค่าชั่งน้ำหนัก', payeePosition: 'เจ้าหน้าที่รับแจ้งซ่อม' });
 
   test('uses the system document number', () => expect(html).toContain('LB-B02-2610-001'));
+  test('prints the clearing round number, dash before the claim joins a round (ผู้ใช้สั่ง 21/12/2026)', () => {
+    expect(html).toContain('เลขรอบเคลียร์');
+    expect(pettyVoucherHtml({ claim: { ...claim, batch_no: 'SB-A04-2612-B4' }, fund, typeName: 'x' })).toContain('SB-A04-2612-B4');
+  });
   test('no printer book/number fields any more', () => {
     expect(html).not.toContain('เล่มที่');
   });

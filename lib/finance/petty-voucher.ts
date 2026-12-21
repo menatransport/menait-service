@@ -158,7 +158,8 @@ export function pettyVoucherPart(opts: VoucherOpts): PettyDocPart {
 
   const body = `<section class="doc-part">
 ${docHead({ title: 'ใบสำคัญจ่ายเงินสดย่อย', english: '(Petty Cash Voucher)', logoUrl: opts.logoUrl,
-    meta: [['เลขที่', claim.form_id], ['วันที่', voucherDate(claim)], ['วันที่ขอเบิก', requestedDate(claim)]] })}
+    meta: [['เลขที่', claim.form_id], ['วันที่', voucherDate(claim)], ['วันที่ขอเบิก', requestedDate(claim)],
+      ['เลขรอบเคลียร์', claim.batch_no || '-']] })}
 <p class="t2" style="margin-top:4px">${esc(COMPANY)}</p>
 
 ${sec(1, 'ข้อมูลการจ่าย', 'Payment')}
