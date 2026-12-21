@@ -105,10 +105,16 @@ export function canSeeRound(
   return round.can_clear === true;
 }
 
+/** ทำจ่ายรอบเงินสดย่อยได้เหมือนการเงินสายจ่าย แม้อยู่แผนกบัญชี (ผู้ใช้สั่ง 21/12/2026) · เฉพาะเงินสดย่อย ไม่ใช่ Advance
+ *  ต้องตรงกับ PAY_EMPLOYEE_IDS ใน ncacdb services/finance/petty_logic.py (BE ตัดสินซ้ำอีกชั้น) */
+export const PETTY_PAY_IDS = ['680103'];
+
+const isPettyPayer = (user: U) => !!user.employee_id && PETTY_PAY_IDS.includes(String(user.employee_id));
+
 /** ทำจ่ายทั้งรอบ = การเงิน (เดิมเรียกว่าปิดรอบคืนยอด) */
 export function canCloseBatch(user: U | null | undefined): boolean {
   if (!user) return false;
-  if (user.role === 'a' || user.is_treasury === true) return true;
+  if (user.role === 'a' || user.is_treasury === true || isPettyPayer(user)) return true;
   return user.is_accounting === true ? false : user.is_finance === true;
 }
 
@@ -123,7 +129,8 @@ export function canSeePettyWorklist(user: U | null | undefined): boolean {
  *  fin = สิทธิ์จาก /permissions/me (การเงิน 2 สาย 7/11/2026): ทำจ่ายรอบ = สิทธิ์ pay (สายจ่าย) · ยังโหลดไม่เสร็จ/ล่ม = ไม่ซ่อน BE กันเอง */
 export function worklistPerms(user: U | null | undefined, fin?: { permissions: string[]; unavailable?: boolean } | null):
   { review: boolean; voucher: boolean; pay: boolean } {
-  const payLine = !fin || fin.unavailable || user?.role === 'a' || user?.is_petty_super === true || fin.permissions.includes('pay');
+  const payLine = !fin || fin.unavailable || user?.role === 'a' || user?.is_petty_super === true
+    || (!!user && isPettyPayer(user)) || fin.permissions.includes('pay');
   return { review: canReview(user), voucher: canVoucher(user), pay: canCloseBatch(user) && payLine };
 }
 

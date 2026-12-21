@@ -209,6 +209,12 @@ describe('worklistPerms กับการเงิน 2 สาย (ผู้ใ
     expect(worklistPerms(fin, null).pay).toBe(true);
     expect(worklistPerms(fin, { permissions: [], unavailable: true }).pay).toBe(true);
   });
+  test('680103 แผนกบัญชี ทำจ่ายรอบเงินสดย่อยได้ (ผู้ใช้สั่ง 21/12/2026)', () => {
+    const acc = { employee_id: '680103', is_accounting: true };
+    expect(canCloseBatch(acc)).toBe(true);
+    expect(worklistPerms(acc, { permissions: ['voucher'] })).toEqual({ review: true, voucher: true, pay: true });
+    expect(worklistPerms({ employee_id: '9', is_accounting: true }, { permissions: ['voucher'] }).pay).toBe(false);
+  });
 });
 
 describe('ผู้ถือร่วม 02-A04 (690662 = พี่ปู 600181, ผู้ใช้สั่ง 14/12/2026)', () => {
