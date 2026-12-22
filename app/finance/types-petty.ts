@@ -157,9 +157,9 @@ export type PettyRoundLog = {
   actor: string | null; actor_name: string | null; at: string | null; remark: string | null;
 };
 
-/** ใบที่ยกเลิกหลังถึงบัญชี (Cancel Alert 22/12/2026) */
-export type PettyCancelAlert = {
-  form_id: string; amount: number; batch_no: string | null; reason: string | null;
-  cancelled_by: string | null; cancelled_by_name: string | null; cancelled_at: string | null;
+/** ความเคลื่อนไหวของใบที่เข้ารอบเคลียร์แล้ว (22/12/2026) · ทำพร้อมกันทั้งรอบ = แถวเดียว หลาย form_ids */
+export type PettyActivityItem = {
+  key: string; action: string; actor: string | null; actor_name: string | null; at: string | null;
+  batch_no: string | null; form_ids: string[]; count: number; amount: number; remark: string | null;
 };
-export type PettyCancelAlerts = { items: PettyCancelAlert[] };
+export type PettyActivity = { items: PettyActivityItem[] };

@@ -61,6 +61,11 @@ describe('canSeeClaim', () => {
     expect(canSeeClaim(acc, { ...claim, status: 'CANCELLED', cancel_alert_at: '2026-12-22T03:00:00Z' }, [])).toBe(true);
     expect(canSeeClaim(acc, { ...claim, status: 'CANCELLED', cancel_alert_at: null }, [])).toBe(false);
   });
+  test('accounting opens a claim once it is in a clearing round (activity feed), even before the head approves', () => {
+    const acc = { employee_id: '9', is_accounting: true };
+    expect(canSeeClaim(acc, { ...claim, status: 'CLEAR_PENDING', batch_id: 7 }, [])).toBe(true);
+    expect(canSeeClaim(acc, { ...claim, status: 'APPROVED', batch_id: null }, [])).toBe(false);
+  });
 });
 
 describe('canCloseBatch', () => {

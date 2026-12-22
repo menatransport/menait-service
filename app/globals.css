@@ -534,3 +534,13 @@
 }
 .theme-petty .v2-btn:hover { box-shadow: 0 12px 24px -8px rgba(27, 140, 75, .85); }
 .theme-petty .v2-canvas { background: linear-gradient(180deg, #d7f3e2 0%, #effaf3 45%, #f7fbf8 100%); }
+
+/* กระดิ่งความเคลื่อนไหวเงินสดย่อย: แกว่งเมื่อมีของใหม่ (ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว ผ่าน motion-safe:) */
+@keyframes bell-swing {
+  0%, 60%, 100% { transform: rotate(0); }
+  10% { transform: rotate(14deg); }
+  20% { transform: rotate(-12deg); }
+  30% { transform: rotate(8deg); }
+  40% { transform: rotate(-5deg); }
+  50% { transform: rotate(2deg); }
+}

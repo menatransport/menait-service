@@ -1,6 +1,6 @@
 import { itemDraftsFrom } from '@/lib/finance/petty-edit';
 import { expandTollRows, packItem } from '@/lib/finance/petty-item-extra';
-import type { PettyBalance, PettyCancelAlerts, PettyClaim, PettyExpenseType, PettyFund, PettyRound } from './types-petty';
+import type { PettyBalance, PettyActivity, PettyClaim, PettyExpenseType, PettyFund, PettyRound } from './types-petty';
 import { roundDuplicateText, type RoundDocField, type RoundDupField } from '@/lib/finance/petty-worklist';
 import { fetchAllClaimPages } from '@/lib/finance/petty-type-filter';
 import { uniqueFileName } from '@/lib/finance/status';
@@ -49,8 +49,8 @@ export const postAction = (formId: string, action: PettyAction, body: Record<str
   fetchJson<PettyClaim>(`/api/finance/petty/claims/${encodeURIComponent(formId)}/${action}`,
     { method: 'POST', body: JSON.stringify(body) });
 
-/** ใบที่ยกเลิกหลังถึงบัญชี 30 วันล่าสุด (ฝ่ายบัญชีเท่านั้น) · แจ้งอย่างเดียว ไม่มีรับทราบ */
-export const getCancelAlerts = () => fetchJson<PettyCancelAlerts>('/api/finance/petty/cancel-alerts');
+/** ความเคลื่อนไหวของใบที่เข้ารอบเคลียร์แล้ว 30 วันล่าสุด (ฝ่ายบัญชีเท่านั้น) · แจ้งอย่างเดียว */
+export const getPettyActivity = () => fetchJson<PettyActivity>('/api/finance/petty/activity');
 
 /** ส่งใบเดิมกลับเข้าคิวโดยไม่แก้รายการ — ใช้หลังแนบเอกสารที่ขาด (ตีกลับผู้เบิก → ผู้อนุมัติ · บัญชีตีกลับ → บัญชี) */
 export function resubmitClaim(claim: PettyClaim) {
