@@ -56,6 +56,11 @@ describe('canSeeClaim', () => {
       .toBe(true));
   test('admin sees everything', () =>
     expect(canSeeClaim({ employee_id: '9', role: 'a' }, claim, [])).toBe(true));
+  test('accounting opens a claim cancelled after it reached them (cancel alert), not one cancelled before', () => {
+    const acc = { employee_id: '9', is_accounting: true };
+    expect(canSeeClaim(acc, { ...claim, status: 'CANCELLED', cancel_alert_at: '2026-12-22T03:00:00Z' }, [])).toBe(true);
+    expect(canSeeClaim(acc, { ...claim, status: 'CANCELLED', cancel_alert_at: null }, [])).toBe(false);
+  });
 });
 
 describe('canCloseBatch', () => {

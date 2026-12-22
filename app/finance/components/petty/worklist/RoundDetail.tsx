@@ -123,6 +123,11 @@ export function RoundDetail({ roundId, onChanged, onOpenClaim, onLoaded }: {
           หัวหน้าไม่อนุมัติ: {round.clear_reject_reason ?? '-'} · ใบกลับไปรอส่งเคลียร์ เจ้าของเงินสดจัดรอบใหม่ได้
         </p>
       )}
+      {round.status === 'CANCELLED' && (
+        <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          {round.clear_reject_reason ?? 'ยกเลิกทุกใบในรอบ'} · รอบนี้ไม่มีใบเหลือ ไม่ต้องตั้งเบิก
+        </p>
+      )}
       <Panel title={`รอบส่งเคลียร์ ${round.batch_no}`} actions={<RoundBadge status={round.status} />}>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Field label="เจ้าของเงินสด" value={round.holder_name ?? round.holder_employee_id ?? '-'} />

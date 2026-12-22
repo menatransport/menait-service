@@ -40,7 +40,7 @@ export function submittedDay(round: Pick<PettyRound, 'submitted_at'>): string {
 /** รอบที่ส่งเคลียร์ในช่วงวันที่ (ปลายเปิดได้) · รอบที่หัวหน้าไม่อนุมัติไม่เอา ใบหลุดรอบไปแล้ว · เรียงเก่าไปใหม่ */
 export function roundsInRange<T extends Pick<PettyRound, 'id' | 'status' | 'submitted_at'>>(rounds: readonly T[], from?: string | null, to?: string | null): T[] {
   return rounds
-    .filter(r => r.status !== 'CLEAR_REJECTED')
+    .filter(r => r.status !== 'CLEAR_REJECTED' && r.status !== 'CANCELLED')
     .filter(r => {
       const day = submittedDay(r);
       if (!day) return !from && !to;

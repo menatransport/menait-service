@@ -78,7 +78,8 @@ export function canGo(from: PettyStatus, to: PettyStatus): boolean {
 
 /** รอบส่งเคลียร์ — ชุดใบของกองทุนเดียวพร้อมใบปะหน้า */
 export type PettyRoundStatus =
-  | 'CLEAR_PENDING' | 'CLEAR_REJECTED' | 'AWAITING_REVIEW' | 'REVIEWED' | 'VOUCHERED' | 'CLOSED';
+  | 'CLEAR_PENDING' | 'CLEAR_REJECTED' | 'AWAITING_REVIEW' | 'REVIEWED' | 'VOUCHERED' | 'CLOSED'
+  | 'CANCELLED'; // ทุกใบในรอบถูกยกเลิกระหว่างบัญชีตรวจ (22/12/2026)
 
 export const PETTY_ROUND_LABELS: Record<PettyRoundStatus, string> = {
   CLEAR_PENDING: 'รอหัวหน้าอนุมัติเคลียร์',
@@ -87,6 +88,7 @@ export const PETTY_ROUND_LABELS: Record<PettyRoundStatus, string> = {
   REVIEWED: 'ตรวจผ่าน รอตั้งเบิก',
   VOUCHERED: 'ตั้งเบิกแล้ว รอทำจ่าย',
   CLOSED: 'จ่ายแล้ว ปิดรอบ',
+  CANCELLED: 'ยกเลิกทุกใบ',
 };
 
 export const PETTY_ROUND_STYLES: Record<PettyRoundStatus, string> = {
@@ -96,4 +98,5 @@ export const PETTY_ROUND_STYLES: Record<PettyRoundStatus, string> = {
   REVIEWED: 'bg-teal-50 text-teal-700 border-teal-200',
   VOUCHERED: 'bg-brand-50 text-brand-700 border-brand-200',
   CLOSED: 'bg-emerald-50 text-mint-700 border-emerald-200',
+  CANCELLED: 'bg-gray-50 text-ink-500 border-gray-200',
 };

@@ -9,6 +9,7 @@ import { CLAIM_STATUS_LABELS, ROUND_STATUS_LABELS, ROUND_STATUS_STYLES } from '@
 const ROUND_ICONS: Record<PettyRoundStatus, LucideIcon> = {
   CLEAR_PENDING: ShieldCheck,
   CLEAR_REJECTED: CircleX,
+  CANCELLED: CircleX,
   AWAITING_REVIEW: SearchCheck,
   REVIEWED: FilePen,
   VOUCHERED: Banknote,

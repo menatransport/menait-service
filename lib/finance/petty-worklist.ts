@@ -86,6 +86,7 @@ export const ROUND_STATUS_LABELS: Record<PettyRoundStatus, string> = {
   REVIEWED: 'รอตั้งเบิกทำจ่าย',
   VOUCHERED: 'รอจ่าย',
   CLOSED: 'ปิดแล้ว',
+  CANCELLED: 'ยกเลิกทุกใบ',
 };
 
 // สีชุดเดียวกับ STATUS_STYLES ของ Advance ในขั้นที่ตรงกัน
@@ -96,6 +97,7 @@ export const ROUND_STATUS_STYLES: Record<PettyRoundStatus, string> = {
   REVIEWED: 'bg-aqua-50 text-aqua-700 border-aqua-200',
   VOUCHERED: 'bg-brand-50 text-brand-700 border-brand-200',
   CLOSED: 'bg-emerald-50 text-mint-700 border-emerald-200',
+  CANCELLED: 'bg-gray-50 text-ink-500 border-gray-200',
 };
 
 /** ป้ายใบในหน้างานและในรอบ — ขั้นที่เหมือน Advance ใช้คำของ Advance · สั้นพอให้ตารางในแผงรอบไม่ล้น */
@@ -403,7 +405,7 @@ export function roundActionBody(action: RoundActionName, body: unknown): Record<
 
 export const ROUND_LOG_LABELS: Record<string, string> = {
   SUBMIT_ROUND: 'ส่งเคลียร์', SUBMIT: 'ส่งเคลียร์', CREATE: 'ส่งเคลียร์',
-  CLEAR_APPROVE: 'อนุมัติเคลียร์', CLEAR_REJECT: 'ไม่อนุมัติรอบ',
+  CLEAR_APPROVE: 'อนุมัติเคลียร์', CLEAR_REJECT: 'ไม่อนุมัติรอบ', CANCEL_ROUND: 'ยกเลิกทุกใบในรอบ',
   VOUCHER: 'ตั้งเบิกทำจ่าย', PAY: 'จ่ายเงิน', PAY_CLOSE: 'จ่ายเงิน ปิดรอบ', CLOSE: 'ปิดรอบ',
   EDIT_DOC_NUMBERS: 'แก้ไขเลขที่เอกสาร',
 };

@@ -66,14 +66,15 @@ export function canSeeOrgClaims(user: U | null | undefined): boolean {
 
 export function canSeeClaim(
   user: U | null | undefined,
-  claim: { created_by: string; fund_id: number; status: PettyStatus },
+  claim: { created_by: string; fund_id: number; status: PettyStatus; cancel_alert_at?: string | null },
   myFunds: readonly F[],
 ): boolean {
   if (!user?.employee_id) return false;
   if (user.role === 'a' || canSeeOrgClaims(user)) return true;
   if (claim.created_by === user.employee_id) return true;
   if (myFunds.some(f => f.id === claim.fund_id && isFundHolder(user.employee_id, f))) return true;
-  if (isBackOffice(user)) return FINANCE_VISIBLE.includes(claim.status);
+  // ใบที่ยกเลิกหลังถึงบัญชีแล้ว บัญชีเปิดดูจากกระดิ่ง/ลิงก์แจ้งได้ (22/12/2026)
+  if (isBackOffice(user)) return FINANCE_VISIBLE.includes(claim.status) || (claim.status === 'CANCELLED' && !!claim.cancel_alert_at);
   return false;
 }
 

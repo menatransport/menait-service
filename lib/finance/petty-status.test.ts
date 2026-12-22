@@ -25,7 +25,7 @@ describe('labels — flow v2 (29/10/2026)', () => {
   });
   test('every round status has a label and a style', () => {
     expect(Object.keys(PETTY_ROUND_LABELS).sort()).toEqual(
-      ['AWAITING_REVIEW', 'CLEAR_PENDING', 'CLEAR_REJECTED', 'CLOSED', 'REVIEWED', 'VOUCHERED']);
+      ['AWAITING_REVIEW', 'CANCELLED', 'CLEAR_PENDING', 'CLEAR_REJECTED', 'CLOSED', 'REVIEWED', 'VOUCHERED']);
     expect(Object.keys(PETTY_ROUND_STYLES).sort()).toEqual(Object.keys(PETTY_ROUND_LABELS).sort());
     expect(PETTY_ROUND_LABELS.VOUCHERED).toBe('ตั้งเบิกแล้ว รอทำจ่าย');
   });
