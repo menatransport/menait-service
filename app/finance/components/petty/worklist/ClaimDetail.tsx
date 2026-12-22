@@ -24,6 +24,7 @@ import { formatBaht, formatDate } from '@/lib/finance/status';
 import { showAlert, showSuccess } from '../../../api';
 import { checkDuplicate, getClaim, getExpenseTypes, getFunds, resubmitClaim, type PettyAction } from '../../../petty-api';
 import { Field, NoAccess, Panel } from '../../FinanceShell';
+import { CancelAlertDialog } from '../CancelAlert';
 import { DdSheet } from '../DdSheet';
 import { DocumentPreset } from '../DocumentPreset';
 import { FlowSteps } from '../FlowSteps';
@@ -168,11 +169,13 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
     } finally { setBusy(null); }
   }
 
+  // ยกเลิกใบที่ถึงบัญชีแล้ว → BE ส่งข้อความแจ้งบัญชีกลับมา (22/12/2026)
+  const [alertText, setAlertText] = useState<string | null>(null);
   async function act(action: PettyAction) {
     if (!claim) return;
     setBusy(action);
     try {
-      if (await runPettyAction(claim, action, { spec })) {
+      if (await runPettyAction(claim, action, { spec, onDone: out => setAlertText(out?.alert_text ?? null) })) {
         showSuccess(actionDoneText(action), `ใบ ${claim.form_id}`);
         await changed();
       }
@@ -401,11 +404,12 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
           {claim.status === 'SENT_BACK' && canEditReturned(claim, user?.employee_id) && (
             <p className="mt-2 text-xs text-ink-500">ต้องแก้รายการหรือยอด กด “แก้ไขใบ” — ยอดเท่าเดิมส่งตรงกลับบัญชี ยอดเปลี่ยนต้องให้เจ้าของเงินสดอนุมัติใหม่ก่อน · แค่แนบเอกสาร/แก้ DD กด “ส่งกลับให้บัญชี”</p>
           )}
-          {claim.status === 'RETURNED' && isClerk && (
+          {(claim.status === 'RETURNED' || claim.status === 'SENT_BACK') && (isClerk || claim.can_cancel === true) && (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด "แก้ไขใบ" · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกดส่งอีกครั้ง</p>
-              {/* ไม่เบิกแล้ว: ยกเลิกได้เฉพาะตอนใบอยู่กับผู้เปิด (ผู้ใช้สั่ง 4/12/2026) · จ่ายเงินไปแล้วยกเลิกไม่ได้ (21/12/2026) */}
-              {!wasPaid(claim) && <button type="button" onClick={() => void act('cancel')} disabled={busy !== null}
+              {claim.status === 'RETURNED' ? <p className="text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด “แก้ไขใบ” · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกดส่งอีกครั้ง</p> : <span />}
+              {/* ไม่เบิกแล้ว: ยกเลิกได้เฉพาะตอนใบอยู่กับผู้เปิด (ผู้ใช้สั่ง 4/12/2026) · จ่ายเงินไปแล้วยกเลิกไม่ได้ (21/12/2026)
+                  · บัญชีตรวจไม่ผ่าน (SENT_BACK) ยกเลิกได้ ถือว่ายังไม่ได้ทำจ่าย · คนแผนกเดียวกันยกเลิกได้ (22/12/2026) — BE ส่ง can_cancel */}
+              {(claim.can_cancel ?? (claim.status === 'SENT_BACK' || !wasPaid(claim))) && <button type="button" onClick={() => void act('cancel')} disabled={busy !== null}
                 className="shrink-0 text-sm font-medium text-rose-700 hover:underline disabled:opacity-50">
                 {busy === 'cancel' ? 'กำลังยกเลิก...' : 'ไม่เบิกแล้ว ยกเลิกใบนี้'}
               </button>}
@@ -420,6 +424,7 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
       )}
 
       <HistoryPanel entries={claimHistory(claim)} />
+      {alertText && <CancelAlertDialog text={alertText} onClose={() => setAlertText(null)} />}
     </>
   );
 }

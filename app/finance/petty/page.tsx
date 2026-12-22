@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { ClipboardCheck, Plus } from 'lucide-react';
 import { MascotLoader } from '@/components/loading';
 import { useSessionContext } from '@/app/context/SessionContext';
-import { canSeeOrgClaims, PETTY_ORG_CANCELLABLE } from '@/lib/finance/petty-access';
+import { canSeeOrgClaims, PETTY_ORG_CANCELLABLE, PETTY_OWNER_CANCELLABLE } from '@/lib/finance/petty-access';
 import type { PettyClaim, PettyExpenseType, PettyFund } from '@/app/finance/types-petty';
 import type { PettyTab } from '@/lib/finance/petty-list';
 import { filterByType } from '@/lib/finance/petty-type-filter';
 import { formatBaht } from '@/lib/finance/status';
 import { showAlert, showSuccess } from '../api';
 import { getExpenseTypes, getFunds, listAllClaims } from '../petty-api';
+import { CancelAlertDialog } from '../components/petty/CancelAlert';
 import { PettyListView } from '../components/petty/PettyListView';
 import { actionDoneText, runPettyAction } from '../components/petty/petty-actions';
 import { PettySheet } from '../components/petty/PettySheet';
@@ -55,6 +56,7 @@ function MyPettyClaims() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [alertText, setAlertText] = useState<string | null>(null);
   // ทั้งองค์กร = เฉพาะผู้ดูแล 3 คน (ผู้ใช้สั่ง 9/12/2026) · BFF/BE ตรวจรหัสซ้ำ
   const { user } = useSessionContext();
   const orgAdmin = canSeeOrgClaims(user);
@@ -86,20 +88,20 @@ function MyPettyClaims() {
     { label: 'ยอดที่ยังไม่ปิด (บาท)', value: claims ? formatBaht(sum('PENDING_HEAD', 'PENDING_DIV_MGR', 'PENDING_PATH_EXEC', 'PENDING_APPROVAL', 'APPROVED', 'CLEAR_PENDING', 'TRANSFERRED', 'AWAITING_REVIEW', 'SENT_BACK', 'REVIEWED')) : '-' },
   ];
 
-  // ปุ่มยกเลิกท้ายแถวในแท็บต้องแก้ไข (ผู้ใช้สั่ง 7/12/2026) — BE ยอมเฉพาะผู้เปิดใบ + ใบตีกลับ (RETURNED) · SENT_BACK จ่ายเงินไปแล้ว ยกเลิกไม่ได้
+  // ปุ่มยกเลิกท้ายแถวในแท็บต้องแก้ไข (ผู้ใช้สั่ง 7/12/2026) — ผู้เปิดใบหรือคนแผนกเดียวกัน (22/12/2026) · ตีกลับ หรือบัญชีส่งกลับ
   async function cancelClaim(c: PettyClaim) {
     setCancelling(c.form_id);
     try {
-      if (await runPettyAction(c, 'cancel')) {
+      if (await runPettyAction(c, 'cancel', { onDone: out => setAlertText(out?.alert_text ?? null) })) {
         showSuccess(actionDoneText('cancel'), `ใบ ${c.form_id} ย้ายไปแท็บยกเลิก`);
         await load();
       }
     } finally { setCancelling(null); }
   }
   // ทั้งองค์กร: ผู้ดูแลยกเลิกใบของใครก็ได้ที่ยังไม่อนุมัติจ่าย ทุกแท็บ (ผู้ใช้สั่ง 9/12/2026)
-  const cancellable = scope === 'org' ? PETTY_ORG_CANCELLABLE : tab === 'fix' && scope === 'mine' ? ['RETURNED'] : [];
+  const cancellable = scope === 'org' ? PETTY_ORG_CANCELLABLE : tab === 'fix' ? PETTY_OWNER_CANCELLABLE : [];
   const cancelAction = cancellable.length
-    ? (c: PettyClaim) => !cancellable.includes(c.status) || wasPaid(c) ? null : (
+    ? (c: PettyClaim) => !cancellable.includes(c.status) || (c.status !== 'SENT_BACK' && wasPaid(c)) ? null : (
       <button type="button" disabled={cancelling !== null} onClick={() => void cancelClaim(c)}
         className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3 text-xs font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-50 sm:min-h-7">
         {cancelling === c.form_id ? 'กำลังยกเลิก...' : 'ยกเลิก'}
@@ -131,6 +133,7 @@ function MyPettyClaims() {
         exportFileBase={`${scope === 'org' ? 'เงินสดย่อยทั้งองค์กร' : scope === 'dept' ? 'เงินสดย่อยของแผนก' : 'เงินสดย่อยของฉัน'}${typeFilter.code ? `-${typeFilter.name}` : ''}`}
         hideColumns={scope === 'mine' ? ['creator'] : []} />
       <PettySheet formId={openId} isOpen={sheetOpen} onClose={() => setSheetOpen(false)} onChanged={() => void load()} />
+      {alertText && <CancelAlertDialog text={alertText} onClose={() => setAlertText(null)} />}
     </FinanceCanvas>
   );
 }

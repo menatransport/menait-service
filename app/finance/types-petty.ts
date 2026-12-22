@@ -85,6 +85,10 @@ export type PettyClaim = {
   can_head_approve?: boolean;
   /** ใบตีกลับ/บัญชีส่งกลับของคนแผนกเดียวกัน — คนดูแก้และส่งแทนได้ (BE ตอบเมื่อส่ง employee_id, 16/12/2026) */
   can_dept_fix?: boolean;
+  /** ปุ่มยกเลิก: ผู้เปิดใบ/คนแผนกเดียวกัน (ตีกลับ, บัญชีส่งกลับ) หรือผู้ดูแลองค์กร (22/12/2026) */
+  can_cancel?: boolean;
+  /** คำตอบของปุ่มยกเลิก: ข้อความแจ้งบัญชีทาง LINE เมื่อใบเคยถึงบัญชีแล้ว */
+  alert_text?: string | null;
   /** TOA ให้เจ้าของเงินสดอนุมัติเอง ไม่มีขั้นหัวหน้า (7/11/2026) — อนุมัติแล้วชื่อหัวหน้าผู้อนุมัติ = เจ้าของเงินสด */
   head_skipped?: boolean;
   /** คิวหัวหน้า: true = รอฉันอนุมัติ (ได้อีเมล) · false = อนุมัติแทนได้ */
@@ -150,3 +154,10 @@ export type PettyRoundLog = {
   action_label?: string | null;
   actor: string | null; actor_name: string | null; at: string | null; remark: string | null;
 };
+
+/** ใบที่ยกเลิกหลังถึงบัญชี (Cancel Alert 22/12/2026) */
+export type PettyCancelAlert = {
+  form_id: string; amount: number; batch_no: string | null; reason: string | null;
+  cancelled_by: string | null; cancelled_by_name: string | null; cancelled_at: string | null;
+};
+export type PettyCancelAlerts = { items: PettyCancelAlert[] };

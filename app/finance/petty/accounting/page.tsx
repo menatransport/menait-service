@@ -16,6 +16,7 @@ import { showAlert } from '../../api';
 import { useFinancePermissions } from '../../usePermissions';
 import { getExpenseTypes, getFunds, listAllClaims, listRounds } from '../../petty-api';
 import { FinanceCanvas, FinanceHeading, SummaryTiles } from '../../components/FinanceShell';
+import { CancelAlertBell } from '../../components/petty/CancelAlert';
 import { PettyReportButton } from '../../components/petty/PettyReportButton';
 import { PettySheet } from '../../components/petty/PettySheet';
 import { TypeFilter, usePettyTypeFilter } from '../../components/petty/TypeFilter';
@@ -146,6 +147,8 @@ function PettyWork() {
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             {/* รายงาน Excel: Summary ประเภท × ประเภทรถ + Detail รายใบ ยึดวันที่โอน (ข้อ 14 ผู้ใช้สั่ง 7/11/2026) */}
+            {/* ใบที่ถูกยกเลิกหลังถึงบัญชี ป้ายแดง = ยังไม่รับทราบ (ผู้ใช้สั่ง 22/12/2026) */}
+            <CancelAlertBell />
             <PettyReportButton types={types} funds={funds} />
             <Link href="/finance/petty/funds" className="v2-glass inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-ink-900 transition-shadow hover:shadow-md">
               <Wallet className="size-4" />

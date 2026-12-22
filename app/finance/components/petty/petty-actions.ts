@@ -45,6 +45,8 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
   spec?: PettySpec | null;
   /** review เท่านั้น: ผ่าน (true) หรือส่งกลับ (false) */
   pass?: boolean;
+  /** ได้ใบที่ BE ตอบกลับ — ยกเลิกใช้ alert_text เปิดกล่องแจ้งบัญชี (22/12/2026) */
+  onDone?: (claim: PettyClaim) => void;
 } = {}, deps: PettyActionDeps = LIVE): Promise<boolean> {
   const { confirm: showConfirm, alert: showAlert, post: postAction, countAttachments, getBalance } = deps;
   const body: Record<string, unknown> = {};
@@ -102,6 +104,7 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
   }
   if (action === 'cancel') {
     // ผู้เปิดใบยกเลิกใบที่ถูกตีกลับ (ผู้ใช้สั่ง 4/12/2026) — จบใบ แก้/ส่งใหม่ไม่ได้ ต้องเบิกให้เปิดใบใหม่
+    // 22/12/2026 คนแผนกเดียวกัน + ใบที่บัญชีส่งกลับก็ยกเลิกได้ (ใบที่ถึงบัญชีแล้ว BE ส่ง alert_text กลับมาให้แจ้งบัญชี)
     const res = await showConfirm({ title: 'ยกเลิกใบเบิกนี้?', text: `ฟอร์ม ${claim.form_id} · ${baht} บาท · ยกเลิกแล้วแก้หรือส่งใหม่ไม่ได้`,
       input: 'textarea', inputLabel: 'เหตุผลที่ยกเลิก', inputPlaceholder: 'เช่น เปิดใบซ้ำ ไม่ได้ใช้เงินแล้ว',
       inputValidator: (v: string) => (!v || !v.trim()) ? 'กรุณาระบุเหตุผล' : null,
@@ -143,7 +146,8 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
   }
 
   try {
-    await postAction(claim.form_id, action, body);
+    const out = await postAction(claim.form_id, action, body);
+    opts.onDone?.(out);
     return true;
   } catch (err) {
     // 403 = เอกสารไม่ครบ · 409 = ซ้ำเข้ม หรือสถานะเปลี่ยนไปแล้ว · 422 = ซ้ำอ่อน ต้องกรอกเหตุผล

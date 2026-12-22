@@ -180,3 +180,25 @@ describe('runPettyAction head-approve — หัวหน้าอนุมั�
     expect(posts).toHaveLength(0);
   });
 });
+
+describe('runPettyAction cancel — แจ้งบัญชีเมื่อใบถึงบัญชีแล้ว (22/12/2026)', () => {
+  test('posts the reason and hands the BE reply (alert_text) to onDone', async () => {
+    const { deps, posts } = fakeDeps([{ isConfirmed: true, value: 'เปิดใบซ้ำ' }]);
+    deps.post = async (formId, action, body = {}) => {
+      posts.push({ formId, action, body });
+      return { alert_text: 'แจ้งยกเลิกใบเงินสดย่อย' } as PettyClaim;
+    };
+    let got: string | null | undefined;
+    const ok = await runPettyAction(claim({ status: 'SENT_BACK' }), 'cancel', { onDone: c => { got = c.alert_text; } }, deps);
+    expect(ok).toBe(true);
+    expect(posts).toEqual([{ formId: 'LB-B02-2610-001', action: 'cancel', body: { reason: 'เปิดใบซ้ำ' } }]);
+    expect(got).toBe('แจ้งยกเลิกใบเงินสดย่อย');
+  });
+  test('no reason confirmed = nothing sent, onDone not called', async () => {
+    const { deps, posts } = fakeDeps([{ isConfirmed: false }]);
+    let called = false;
+    expect(await runPettyAction(claim({ status: 'SENT_BACK' }), 'cancel', { onDone: () => { called = true; } }, deps)).toBe(false);
+    expect(posts).toHaveLength(0);
+    expect(called).toBe(false);
+  });
+});
