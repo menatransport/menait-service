@@ -16,6 +16,7 @@ const TAB_OF: Record<string, Exclude<ActivityTab, 'all'>> = {
   ACC_PASS: 'review', SET_WHT: 'review', SET_DEBT_DOC: 'review',
   SEND_BACK: 'fix', CLEAR_REJECT: 'fix', RETURN: 'fix', HEAD_RETURN: 'fix', UPDATE: 'fix', SET_DD: 'fix',
   RESUBMIT: 'fix', RESUBMIT_ACC: 'fix', RESUBMIT_REAPPROVE: 'fix', BACK_TO_ROUND: 'fix',
+  CLEAR_RETURN: 'fix', RESUBMIT_HOLDER: 'fix',
   VOUCHER: 'pay', PAY_CLOSE: 'pay', EDIT_DOC_NUMBERS: 'pay',
   CANCEL: 'cancel', CANCEL_ROUND: 'cancel',
 };

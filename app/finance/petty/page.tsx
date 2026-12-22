@@ -18,7 +18,7 @@ import { actionDoneText, runPettyAction } from '../components/petty/petty-action
 import { PettySheet } from '../components/petty/PettySheet';
 import { TypeFilter, usePettyTypeFilter } from '../components/petty/TypeFilter';
 import { FinanceCanvas, FinanceHeading, SummaryTiles } from '../components/FinanceShell';
-import { wasPaid } from '@/lib/finance/petty-edit';
+import { paidBlocksCancel } from '@/lib/finance/petty-edit';
 
 const TITLE = 'ใบเบิกเงินสดย่อยของฉัน';
 const CAPTION = 'ใบที่คุณเปิด สถานะ และสิ่งที่ต้องแก้';
@@ -31,7 +31,7 @@ const TABS: PettyTab[] = [
   { key: 'all', label: 'ทั้งหมด' },
   { key: 'pending', label: 'รออนุมัติ', statuses: ['PENDING_HEAD', 'PENDING_DIV_MGR', 'PENDING_PATH_EXEC', 'PENDING_APPROVAL'] },
   { key: 'approved', label: 'อนุมัติจ่ายแล้ว', statuses: ['APPROVED', 'CLEAR_PENDING', 'TRANSFERRED'] },
-  { key: 'fix', label: 'ต้องแก้ไข', statuses: ['RETURNED', 'SENT_BACK'], tone: 'alert' },
+  { key: 'fix', label: 'ตีกลับ', statuses: ['RETURNED', 'SENT_BACK'], tone: 'alert' },
   { key: 'review', label: 'อยู่ที่บัญชี', statuses: ['AWAITING_REVIEW', 'REVIEWED'] },
   { key: 'closed', label: 'ปิดแล้ว', statuses: ['CLOSED'] },
   { key: 'cancelled', label: 'ยกเลิก', statuses: ['CANCELLED'] },
@@ -84,11 +84,12 @@ function MyPettyClaims() {
     { label: 'ใบทั้งหมด', value: claims ? list.length : '-' },
     { label: 'รออนุมัติ', value: count('PENDING_HEAD', 'PENDING_DIV_MGR', 'PENDING_PATH_EXEC', 'PENDING_APPROVAL') },
     { label: 'อนุมัติจ่ายแล้ว รอเคลียร์', value: count('APPROVED', 'CLEAR_PENDING', 'TRANSFERRED') },
-    { label: 'ต้องแก้ไข', value: count('RETURNED', 'SENT_BACK'), alert: claims !== null },
-    { label: 'ยอดที่ยังไม่ปิด (บาท)', value: claims ? formatBaht(sum('PENDING_HEAD', 'PENDING_DIV_MGR', 'PENDING_PATH_EXEC', 'PENDING_APPROVAL', 'APPROVED', 'CLEAR_PENDING', 'TRANSFERRED', 'AWAITING_REVIEW', 'SENT_BACK', 'REVIEWED')) : '-' },
+    { label: 'ตีกลับ', value: count('RETURNED', 'SENT_BACK'), alert: claims !== null },
+    { label: 'ยอดที่ยังไม่ปิด (บาท)', value: claims ? formatBaht(sum('PENDING_HEAD', 'PENDING_DIV_MGR', 'PENDING_PATH_EXEC', 'PENDING_APPROVAL', 'APPROVED', 'CLEAR_PENDING', 'TRANSFERRED', 'AWAITING_REVIEW', 'SENT_BACK', 'REVIEWED')
+      + list.filter(c => c.status === 'RETURNED' && c.approved_at).reduce((a, c) => a + c.amount, 0)) : '-' },
   ];
 
-  // ปุ่มยกเลิกท้ายแถวในแท็บต้องแก้ไข (ผู้ใช้สั่ง 7/12/2026) — ผู้เปิดใบหรือคนแผนกเดียวกัน (22/12/2026) · ตีกลับ หรือบัญชีส่งกลับ
+  // ปุ่มยกเลิกท้ายแถวในแท็บตีกลับ (ผู้ใช้สั่ง 7/12/2026) — ผู้เปิดใบหรือคนแผนกเดียวกัน (22/12/2026) · ตีกลับ หรือบัญชีส่งกลับ
   async function cancelClaim(c: PettyClaim) {
     setCancelling(c.form_id);
     try {
@@ -101,7 +102,7 @@ function MyPettyClaims() {
   // ทั้งองค์กร: ผู้ดูแลยกเลิกใบของใครก็ได้ที่ยังไม่อนุมัติจ่าย ทุกแท็บ (ผู้ใช้สั่ง 9/12/2026)
   const cancellable = scope === 'org' ? PETTY_ORG_CANCELLABLE : tab === 'fix' ? PETTY_OWNER_CANCELLABLE : [];
   const cancelAction = cancellable.length
-    ? (c: PettyClaim) => !cancellable.includes(c.status) || (c.status !== 'SENT_BACK' && wasPaid(c)) ? null : (
+    ? (c: PettyClaim) => !cancellable.includes(c.status) || paidBlocksCancel(c) ? null : (
       <button type="button" disabled={cancelling !== null} onClick={() => void cancelClaim(c)}
         className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3 text-xs font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-50 sm:min-h-7">
         {cancelling === c.form_id ? 'กำลังยกเลิก...' : 'ยกเลิก'}

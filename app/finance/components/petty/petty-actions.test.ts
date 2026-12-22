@@ -17,6 +17,15 @@ describe('approveDialogHtml — กล่องยืนยันอนุมั
     expect(html.indexOf('ฟอร์ม LB-B02-2610-001')).toBeGreaterThan(-1);
     expect(html.indexOf('ฟอร์ม LB-B02-2610-001')).toBeLessThan(html.indexOf('ยอดคงเหลือของคุณ'));
   });
+  test('a claim already paid shows only the difference and is not deducted twice', () => {
+    const c = claim({ amount: 1800, approved_at: '2026-12-01T03:00:00Z' });
+    const more = approveDialogHtml(c, { available: 5000 }, null, 1640);
+    expect(more).toContain('จ่ายเพิ่มเฉพาะส่วนต่าง 160.00 บาท');
+    expect(more).not.toContain('ยอดที่ต้องโอนจริง');
+    expect(more).not.toContain('3,200.00');
+    expect(approveDialogHtml(c, null, null, 2000)).toContain('รับเงินคืน 200.00 บาท');
+    expect(approveDialogHtml(c, null, null, 'unknown')).toContain('ห้ามโอนเต็มยอดซ้ำ');
+  });
   test('keeps balance, after-approval balance and the real transfer amount', () => {
     const html = approveDialogHtml(claim(), { available: 25660 });
     expect(html).toContain('ยอดคงเหลือของคุณ');
@@ -200,5 +209,22 @@ describe('runPettyAction cancel — แจ้งบัญชีเมื่อ�
     expect(await runPettyAction(claim({ status: 'SENT_BACK' }), 'cancel', { onDone: () => { called = true; } }, deps)).toBe(false);
     expect(posts).toHaveLength(0);
     expect(called).toBe(false);
+  });
+});
+
+describe('ใบที่จ่ายเงินแล้ว: ตีกลับผู้ขอเบิก / ยกเลิก (22/12/2026)', () => {
+  const paidAt = '2026-12-20T03:00:00Z';
+  test('return from รอส่งเคลียร์ says the money is already paid; a waiting claim does not', async () => {
+    const { deps, dialogs, posts } = fakeDeps([{ isConfirmed: true, value: 'บิลไม่ครบ' }, { isConfirmed: false }]);
+    expect(await runPettyAction(claim({ status: 'APPROVED', approved_at: paidAt }), 'return', {}, deps)).toBe(true);
+    expect(posts).toEqual([{ formId: 'LB-B02-2610-001', action: 'return', body: { reason: 'บิลไม่ครบ' } }]);
+    await runPettyAction(claim(), 'return', {}, deps);
+    expect(dialogs.map(d => String(d.text).includes('จ่ายเงินไปแล้ว'))).toEqual([true, false]);
+  });
+  test('cancel warns that the money must be handed back only when it was paid', async () => {
+    const { deps, dialogs } = fakeDeps([{ isConfirmed: false }, { isConfirmed: false }]);
+    await runPettyAction(claim({ status: 'RETURNED', approved_at: paidAt }), 'cancel', {}, deps);
+    await runPettyAction(claim({ status: 'RETURNED' }), 'cancel', {}, deps);
+    expect(dialogs.map(d => String(d.text).includes('ต้องคืนเงินให้เจ้าของเงินสด'))).toEqual([true, false]);
   });
 });

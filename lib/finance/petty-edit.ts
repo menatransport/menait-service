@@ -16,16 +16,22 @@ export function canEditReturned(claim: Pick<PettyClaim, 'status' | 'created_by' 
     && (String(claim.created_by) === String(employeeId) || claim.can_dept_fix === true);
 }
 
-/** ใบที่บัญชีส่งกลับ แก้แล้วไปไหน (ตรงกับ BE update_claim): ยอดเท่าเดิม → ตรงกลับบัญชี
+/** ใบที่จ่ายเงินแล้วถูกส่งกลับ แก้แล้วไปไหน (ตรงกับ BE update_claim): บัญชีส่งกลับ ยอดเท่าเดิม → ตรงกลับบัญชี
+ *  · เจ้าของเงินสดตีกลับหลังหัวหน้าไม่อนุมัติเคลียร์ ยอดเท่าเดิม → เจ้าของเงินสด รอส่งเคลียร์ (22/12/2026)
  *  · ยอดเปลี่ยน → อนุมัติใหม่ตาม TOA เพราะเงินที่โอนไปแล้วไม่ตรงยอดใหม่ แล้วกลับเข้ารอบเดิม · ใบอื่น = null */
-export function sentBackRoute(claim: Pick<PettyClaim, 'status' | 'amount'> | null | undefined,
-  total: number): 'accounting' | 'reapprove' | null {
-  if (claim?.status !== 'SENT_BACK') return null;
-  return Math.round(total * 100) === Math.round(Number(claim.amount) * 100) ? 'accounting' : 'reapprove';
+export function sentBackRoute(claim: Pick<PettyClaim, 'status' | 'amount' | 'returned_after_pay'> | null | undefined,
+  total: number): 'accounting' | 'holder' | 'reapprove' | null {
+  const same = claim?.status === 'SENT_BACK' ? 'accounting' : claim?.returned_after_pay === true ? 'holder' : null;
+  if (!claim || !same) return null;
+  return Math.round(total * 100) === Math.round(Number(claim.amount) * 100) ? same : 'reapprove';
 }
 
-/** เจ้าของเงินสดจ่ายเงินไปแล้ว (เคยอนุมัติจ่าย) — ยกเลิกใบไม่ได้ ต้องเคลียร์ตามรอบ (BE cancel ตรวจซ้ำ) */
+/** เจ้าของเงินสดจ่ายเงินไปแล้ว (เคยอนุมัติจ่าย) */
 export const wasPaid = (claim: Pick<PettyClaim, 'approved_at'> | null | undefined) => !!claim?.approved_at;
+
+/** จ่ายแล้วยกเลิกไม่ได้ ต้องเคลียร์ตามรอบ — ยกเว้นบัญชีส่งกลับ และใบตีกลับที่ไม่ได้อยู่ในรอบ (ตรงกับ BE paid_blocks_cancel) */
+export const paidBlocksCancel = (claim: Pick<PettyClaim, 'approved_at' | 'status' | 'batch_id'>) =>
+  wasPaid(claim) && claim.status !== 'SENT_BACK' && !(claim.status === 'RETURNED' && claim.batch_id == null);
 
 /** แถวรายการของใบ → แถวแบนที่ฟอร์มแก้ได้ (ชุดช่องเดียวกับตอนเปิดใบ + ช่องใน extra) — ส่ง BE ผ่าน packItem */
 export function itemDraftsFrom(claim: Pick<PettyClaim, 'items' | 'detail' | 'expense_type'>): (PettyItemDraft & Record<string, unknown>)[] {

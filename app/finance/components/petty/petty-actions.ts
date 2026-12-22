@@ -10,7 +10,7 @@ import { paidInCash } from '@/lib/finance/petty-payee';
 import { transferCalc } from '@/lib/finance/petty-transfer';
 import { pettyFileProblem } from '@/lib/finance/petty-upload';
 import { showAlert } from '../../api';
-import { countAttachments, getBalance, postAction, uploadPettyFiles, type PettyAction } from '../../petty-api';
+import { countAttachments, getBalance, getClaim, postAction, uploadPettyFiles, type PettyAction } from '../../petty-api';
 import { pettyConfirm, pettyReview } from './petty-confirm';
 
 type Prompt = { isConfirmed?: boolean; value?: string };
@@ -28,8 +28,17 @@ export type PettyActionDeps = {
   /** ยอดเดือนนี้ของผู้รับเงิน — เตือนควรหัก ณ ที่จ่าย (ข้อ 13) · ไม่ส่งมา = ไม่เตือน */
   /** ไฟล์แนบของใบ — โชว์รูป QR ผู้รับเงินในกล่องอนุมัติจ่าย · ไม่ส่งมา = ไม่โชว์ */
   listFiles?: typeof listClaimFiles;
+  /** รายละเอียดใบ — เอายอดที่จ่ายไปแล้วจริง (แถวในตารางไม่มี) */
+  getClaim?: typeof getClaim;
 };
-const LIVE: PettyActionDeps = { confirm: pettyConfirm, alert: showAlert, post: postAction, countAttachments, getBalance, upload: uploadPettyFiles, listFiles: listClaimFiles };
+const LIVE: PettyActionDeps = { confirm: pettyConfirm, alert: showAlert, post: postAction, countAttachments, getBalance, upload: uploadPettyFiles, listFiles: listClaimFiles, getClaim };
+
+/** ยอดที่จ่ายออกไปจริง · null = ยังไม่จ่าย · 'unknown' = จ่ายแล้วแต่โหลดยอดไม่ได้ (กล่องต้องไม่เดาตัวเลข) */
+async function paidAmountOf(claim: PettyClaim, deps: PettyActionDeps): Promise<number | null | 'unknown'> {
+  if (!claim.approved_at) return null;
+  if (claim.paid_amount != null) return claim.paid_amount;
+  return (await deps.getClaim?.(claim.form_id).catch(() => null))?.paid_amount ?? 'unknown';
+}
 
 /** หมวดไฟล์สลิปโอนของเจ้าของเงินสด (ตรงกับ isHolderAttachment ใน petty-spec) */
 const SLIP_FOLDER = 'transfer';
@@ -61,13 +70,14 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
       deps.listFiles ? deps.listFiles(claim.form_id).catch(() => []) : Promise.resolve([]),
     ]);
     const slips = counts[SLIP_FOLDER] ?? 0;
+    const paid = await paidAmountOf(claim, deps);
     const ids = approveFormIds(claim.form_id);
     // วิธีจ่าย = เงินสด: ไม่มีสลิปโอน ไม่บังคับแนบ (ผู้ใช้สั่ง 2/12/2026) — แนบหลักฐานรับเงินได้ถ้ามี
     const cash = paidInCash(claim.detail);
     // ใบมี พจร. ไม่ถามเลขรับสภาพหนี้ตรงนี้แล้ว — เจ้าของเงินสดใส่หลังโอนเงิน (action debt-doc) ก่อนติ๊กเข้ารอบ (ผู้ใช้สั่ง 29/10/2026)
     // หน้าตาเดียวกับกล่อง "ยืนยันอนุมัติคำขอเบิกเงิน Advance" (หัวเรื่อง + ฟอร์ม + ยืนยัน/ยกเลิก) แล้วเติมตัวเลขของเงินสดย่อย
     const res = await showConfirm({ title: 'ยืนยันอนุมัติจ่ายเงินสดย่อย',
-      html: approveDialogHtml(claim, balance) + payeeQrHtml(claimFiles) + approveFormHtml(ids, slips, cash),
+      html: approveDialogHtml(claim, balance, claim.debt_doc_no, paid) + payeeQrHtml(claimFiles) + approveFormHtml(ids, slips, cash),
       focusConfirm: false, didOpen: () => bindSlipPicker(ids),
       preConfirm: () => readApproveForm(ids, slips, cash) }) as { isConfirmed?: boolean; value?: ApproveFormValue | string };
     if (!res?.isConfirmed) return false;
@@ -96,7 +106,8 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
 
   if (action === 'return') {
     // แบบกล่อง "ยืนยันไม่อนุมัติ" ของ Advance: บังคับหมายเหตุ ใบกลับไปให้คนเปิดใบแก้แล้วส่งใหม่
-    const res = await showConfirm({ title: 'ยืนยันตีกลับใบเบิกเงินสดย่อย', text: `ฟอร์ม ${claim.form_id} · ${baht} บาท`, input: 'textarea',
+    const res = await showConfirm({ title: 'ยืนยันตีกลับใบเบิกเงินสดย่อย',
+      text: `ฟอร์ม ${claim.form_id} · ${baht} บาท${claim.status === 'APPROVED' ? ' · จ่ายเงินไปแล้ว ผู้ขอเบิกจะแก้แล้วส่งใหม่หรือยกเลิก ยอดยังกันไว้ในวงเงินระหว่างรอ' : ''}`, input: 'textarea',
       inputLabel: 'หมายเหตุ (ระบุเหตุผล)', inputPlaceholder: 'คนเปิดใบจะเห็นข้อความนี้ เช่น ใบชั่งเบลอ อ่านเลขไม่ออก',
       inputValidator: (v: string) => (!v || !v.trim()) ? 'กรุณาระบุหมายเหตุ' : null, confirmButtonText: 'ตีกลับ' }, { danger: true }) as Prompt;
     if (!res?.isConfirmed) return false;
@@ -105,7 +116,9 @@ export async function runPettyAction(claim: PettyClaim, action: PettyAction, opt
   if (action === 'cancel') {
     // ผู้เปิดใบยกเลิกใบที่ถูกตีกลับ (ผู้ใช้สั่ง 4/12/2026) — จบใบ แก้/ส่งใหม่ไม่ได้ ต้องเบิกให้เปิดใบใหม่
     // 22/12/2026 คนแผนกเดียวกัน + ใบที่บัญชีส่งกลับก็ยกเลิกได้ (ใบที่ถึงบัญชีแล้ว BE ส่ง alert_text กลับมาให้แจ้งบัญชี)
-    const res = await showConfirm({ title: 'ยกเลิกใบเบิกนี้?', text: `ฟอร์ม ${claim.form_id} · ${baht} บาท · ยกเลิกแล้วแก้หรือส่งใหม่ไม่ได้`,
+    const paid = await paidAmountOf(claim, deps);
+    const res = await showConfirm({ title: 'ยกเลิกใบเบิกนี้?',
+      text: `ฟอร์ม ${claim.form_id} · ${baht} บาท · ยกเลิกแล้วแก้หรือส่งใหม่ไม่ได้${paid !== null ? ` · ใบนี้จ่ายเงินไปแล้ว${paid === 'unknown' ? '' : ` ${money(paid)} บาท (ยอดตามบิล)`} ต้องคืนเงินให้เจ้าของเงินสดเอง ระบบคืนให้แค่ยอดในวงเงิน` : ''}`,
       input: 'textarea', inputLabel: 'เหตุผลที่ยกเลิก', inputPlaceholder: 'เช่น เปิดใบซ้ำ ไม่ได้ใช้เงินแล้ว',
       inputValidator: (v: string) => (!v || !v.trim()) ? 'กรุณาระบุเหตุผล' : null,
       confirmButtonText: 'ยกเลิกใบ', cancelButtonText: 'ไม่ยกเลิก' }, { danger: true }) as Prompt;
@@ -285,9 +298,9 @@ export async function readApproveForm(ids: { date: string; file: string }, slips
 
 /** เนื้อหากล่องยืนยันอนุมัติจ่าย: บรรทัด "ฟอร์ม …" แบบ Advance แล้วตามด้วยตัวเลขของเงินสดย่อย */
 export function approveDialogHtml(claim: PettyClaim, balance: { available: number } | null,
-  debtDocNo: string | null | undefined = claim.debt_doc_no): string {
+  debtDocNo: string | null | undefined = claim.debt_doc_no, paid: number | null | 'unknown' = null): string {
   return `<div style="margin:0 0 12px;font-size:16px;color:#334155">ฟอร์ม ${escapeHtml(claim.form_id)}</div>`
-    + approveSummaryHtml(claim, balance, debtDocNo);
+    + approveSummaryHtml(claim, balance, debtDocNo, paid);
 }
 
 /**
@@ -295,26 +308,32 @@ export function approveDialogHtml(claim: PettyClaim, balance: { available: numbe
  * (ผู้ใช้สั่ง 29/10/2026) · ตัวเลขภาษีแสดงให้ดูเท่านั้น ไม่บันทึก
  */
 export function approveSummaryHtml(claim: PettyClaim,
-  balance: { available: number } | null, debtDocNo: string | null | undefined = claim.debt_doc_no): string {
+  balance: { available: number } | null, debtDocNo: string | null | undefined = claim.debt_doc_no,
+  paid: number | null | 'unknown' = null): string {
   const payeeType = typeof claim.detail?.payee_type === 'string' ? claim.detail.payee_type : null;
   const calc = transferCalc(claim.amount, payeeType, claim.wht_amount);
   const cash = paidInCash(claim.detail);
   const rows: string[] = [];
   if (balance) {
-    const after = balance.available - claim.amount;
+    // ใบที่จ่ายไปแล้วกินวงเงินด้วยยอดใหม่อยู่แล้ว ไม่หักซ้ำ
+    const after = paid === null ? balance.available - claim.amount : balance.available;
     rows.push(`<div style="display:flex;justify-content:space-between"><span>ยอดคงเหลือของคุณ</span><b>${money(balance.available)} บาท</b></div>`);
     rows.push(`<div style="display:flex;justify-content:space-between"><span>หลังอนุมัติใบนี้</span><b style="color:${after < 0 ? '#be123c' : '#0f2748'}">${money(after)} บาท</b></div>`);
     if (after < 0) rows.push('<div style="color:#be123c;font-size:12px">ติดลบ อนุมัติได้ แต่ควรเร่งส่งเคลียร์ให้การเงินทำจ่ายคืน</div>');
   } else {
     rows.push('<div style="color:#6b7f9e;font-size:12px">โหลดยอดคงเหลือไม่ได้ตอนนี้</div>');
   }
+  const diff = typeof paid === 'number' ? paid - claim.amount : 0;
+  const paidNote = paid === null ? '' : `<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#fff1f2;color:#9f1239"><b>ใบนี้จ่ายเงินไปแล้ว${
+    paid === 'unknown' ? '</b> ห้ามโอนเต็มยอดซ้ำ เปิดดูประวัติใบเพื่อเช็คยอดที่จ่าย' : ` ${money(paid)} บาท</b> · ${
+      diff === 0 ? 'ยอดเท่าเดิม ไม่ต้องจ่ายเพิ่ม' : diff < 0 ? `จ่ายเพิ่มเฉพาะส่วนต่าง ${money(-diff)} บาท` : `รับเงินคืน ${money(diff)} บาท`} (ยอดตามบิล ก่อนภาษี)`}</div>`;
   const transfer = `<div style="margin-top:10px;padding:10px 0 0;border-top:1px solid #edf1f7">
 <div style="display:flex;justify-content:space-between"><span>ยอดตามบิล</span><span>${money(calc.bill)} บาท</span></div>
-<div style="display:flex;justify-content:space-between;font-size:16px"><span>${cash ? 'ยอดที่ต้องจ่ายเงินสด' : 'ยอดที่ต้องโอนจริง'}</span><b>${money(calc.transfer)} บาท</b></div>
+<div style="display:flex;justify-content:space-between;font-size:16px"><span>${paid !== null ? 'ยอดสุทธิใหม่ทั้งใบ' : cash ? 'ยอดที่ต้องจ่ายเงินสด' : 'ยอดที่ต้องโอนจริง'}</span><b>${money(calc.transfer)} บาท</b></div>
 <div style="font-size:12px;color:#6b7f9e;margin-top:4px">${escapeHtml(cash ? calc.note.replace(/โอนตามยอดบิล/, 'จ่ายตามยอดบิล') : calc.note)}</div></div>`;
   // เลขรับสภาพหนี้ไม่ต้องมีตอนอนุมัติ ใส่หลังโอนได้ แต่ต้องมีก่อนส่งเคลียร์
   const debtText = debtDocNo ? `ใบรับสภาพหนี้เลขที่ ${escapeHtml(debtDocNo)}` : 'ใส่เลขรับสภาพหนี้หลังโอนเงินได้ ต้องมีก่อนส่งเคลียร์';
   const debt = debtDocNo || needsDebtDoc(claim)
     ? `<div style="margin-top:8px;font-size:12px;color:#33476b">ใบนี้มี พจร. · ${debtText}</div>` : '';
-  return `<div style="text-align:left;font-size:14px;line-height:1.7">${rows.join('')}${transfer}${debt}</div>`;
+  return `<div style="text-align:left;font-size:14px;line-height:1.7">${rows.join('')}${paidNote}${transfer}${debt}</div>`;
 }

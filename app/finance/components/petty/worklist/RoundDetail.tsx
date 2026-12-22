@@ -120,7 +120,7 @@ export function RoundDetail({ roundId, onChanged, onOpenClaim, onLoaded }: {
       </div>
       {round.status === 'CLEAR_REJECTED' && (
         <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          หัวหน้าไม่อนุมัติ: {round.clear_reject_reason ?? '-'} · ใบกลับไปรอส่งเคลียร์ เจ้าของเงินสดจัดรอบใหม่ได้
+          หัวหน้าไม่อนุมัติ: {round.clear_reject_reason ?? '-'} · ใบกลับไปรอส่งเคลียร์ เจ้าของเงินสดจัดรอบใหม่ หรือตีกลับผู้ขอเบิกให้แก้ได้
         </p>
       )}
       {round.status === 'CANCELLED' && (

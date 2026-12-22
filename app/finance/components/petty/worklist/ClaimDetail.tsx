@@ -19,7 +19,7 @@ import { transferCalc } from '@/lib/finance/petty-transfer';
 import { canAddTransferSlip, canUploadPettyFile } from '@/lib/finance/petty-upload';
 import { PETTY_EXEC_STATUSES, isPreHolder } from '@/lib/finance/petty-status';
 import { claimHistory } from '@/lib/finance/petty-worklist';
-import { canEditReturned, wasPaid } from '@/lib/finance/petty-edit';
+import { canEditReturned, paidBlocksCancel, wasPaid } from '@/lib/finance/petty-edit';
 import { formatBaht, formatDate } from '@/lib/finance/status';
 import { showAlert, showSuccess } from '../../../api';
 import { checkDuplicate, getClaim, getExpenseTypes, getFunds, resubmitClaim, type PettyAction } from '../../../petty-api';
@@ -151,12 +151,15 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
   const changed = async () => { await load(); onChanged?.(); };
 
   // ใบที่ถูกตีกลับ: ผู้เปิดใบแนบเอกสารที่ขาดแล้วส่งกลับเข้าคิวเดิม (ตีกลับผู้เบิก → เจ้าของเงินสด · บัญชีส่งกลับ → บัญชีโดยตรง)
+  // เจ้าของเงินสดตีกลับหลังจ่าย (22/12/2026): ส่งยอดเดิม = กลับไปรอส่งเคลียร์ ไม่ต้องอนุมัติใหม่
+  const toHolder = claim?.returned_after_pay === true;
   async function resubmit() {
     if (!claim) return;
     const toAccounting = claim.status === 'SENT_BACK';
     // ตีกลับผู้เบิก → เริ่มอนุมัติใหม่: TOA ให้เจ้าของเงินสดอนุมัติเองได้ → ไปเจ้าของเงินสดเลย ไม่งั้นรอหัวหน้า (ระบบตัดสินตอนส่ง)
-    const res = await pettyConfirm({ title: toAccounting ? 'ส่งกลับให้บัญชีตรวจอีกครั้ง?' : 'ส่งขออนุมัติอีกครั้ง?',
+    const res = await pettyConfirm({ title: toAccounting ? 'ส่งกลับให้บัญชีตรวจอีกครั้ง?' : toHolder ? 'ส่งกลับให้เจ้าของเงินสด?' : 'ส่งขออนุมัติอีกครั้ง?',
       text: toAccounting ? `ใบ ${claim.form_id} · แนบเอกสารที่ขาดครบแล้วใช่ไหม`
+        : toHolder ? `ใบ ${claim.form_id} · ยอดเท่าเดิม ไม่ต้องอนุมัติใหม่ ใบจะไปรอเจ้าของเงินสดส่งเคลียร์`
         : `ใบ ${claim.form_id} · แก้ครบแล้วใช่ไหม ใบจะไปหาเจ้าของเงินสด หรือหัวหน้าก่อนถ้ายอดเกินอำนาจเจ้าของเงินสด`,
       confirmButtonText: 'ส่ง' }) as { isConfirmed?: boolean };
     if (!res?.isConfirmed) return;
@@ -290,7 +293,11 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
       {/* บัญชีส่งกลับแล้วแก้ยอด (21/12/2026): เงินออกไปแล้ว อนุมัติใหม่แล้วใบกลับเข้ารอบเดิม */}
       {wasPaid(claim) && (isPreHolder(claim.status) || claim.status === 'PENDING_APPROVAL' || claim.status === 'RETURNED') && (
         <p className="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
-          ใบนี้จ่ายเงินไปแล้ว แก้ยอดหลังบัญชีส่งกลับ (ยอดเดิมดูในประวัติ) — อนุมัติยอดใหม่แล้วใบกลับเข้ารอบเดิมที่บัญชี · ส่วนต่างโอนเพิ่มหรือเรียกคืนตามจริง ยกเลิกใบไม่ได้
+          {claim.batch_id != null
+            ? 'ใบนี้จ่ายเงินไปแล้ว แก้ยอดหลังบัญชีส่งกลับ (ยอดเดิมดูในประวัติ) — อนุมัติยอดใหม่แล้วใบกลับเข้ารอบเดิมที่บัญชี · ส่วนต่างโอนเพิ่มหรือเรียกคืนตามจริง ยกเลิกใบไม่ได้'
+            : toHolder
+              ? 'ใบนี้จ่ายเงินไปแล้ว ยอดยังกันไว้ในวงเงิน — ยอดเท่าเดิมส่งแล้วไปรอส่งเคลียร์เลย ยอดเปลี่ยนต้องอนุมัติใหม่ · ยกเลิกใบได้ แต่ต้องคืนเงินให้เจ้าของเงินสดเอง'
+              : 'ใบนี้จ่ายเงินไปแล้วและแก้ยอด (ยอดเดิมดูในประวัติ) — อนุมัติยอดใหม่แล้วใบกลับไปรอส่งเคลียร์ · ส่วนต่างโอนเพิ่มหรือเรียกคืนตามจริง'}
         </p>
       )}
       {claim.dup_override_reason && (
@@ -398,7 +405,7 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
               </Button>
             )}
             <Button type="button" onClick={() => void resubmit()} disabled={busy !== null} className={`${PRIMARY_BTN} flex-1`}>
-              {busy === 'resubmit' ? 'กำลังส่ง...' : claim.status === 'SENT_BACK' ? 'ส่งกลับให้บัญชี' : 'ส่งอีกครั้งโดยไม่แก้รายการ'}
+              {busy === 'resubmit' ? 'กำลังส่ง...' : claim.status === 'SENT_BACK' ? 'ส่งกลับให้บัญชี' : toHolder ? 'ส่งกลับให้เจ้าของเงินสด' : 'ส่งอีกครั้งโดยไม่แก้รายการ'}
             </Button>
           </div>
           {claim.status === 'SENT_BACK' && canEditReturned(claim, user?.employee_id) && (
@@ -406,10 +413,10 @@ export function ClaimDetail({ formId, onChanged, onOpenRound }: {
           )}
           {(claim.status === 'RETURNED' || claim.status === 'SENT_BACK') && (isClerk || claim.can_cancel === true) && (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              {claim.status === 'RETURNED' ? <p className="text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด “แก้ไขใบ” · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกดส่งอีกครั้ง</p> : <span />}
+              {claim.status === 'RETURNED' ? <p className="text-xs text-ink-500">ต้องแก้ยอดหรือรายการ กด “แก้ไขใบ” · แค่แนบไฟล์เพิ่ม แนบด้านบนแล้วกด{toHolder ? '“ส่งกลับให้เจ้าของเงินสด”' : 'ส่งอีกครั้ง'}</p> : <span />}
               {/* ไม่เบิกแล้ว: ยกเลิกได้เฉพาะตอนใบอยู่กับผู้เปิด (ผู้ใช้สั่ง 4/12/2026) · จ่ายเงินไปแล้วยกเลิกไม่ได้ (21/12/2026)
                   · บัญชีตรวจไม่ผ่าน (SENT_BACK) ยกเลิกได้ ถือว่ายังไม่ได้ทำจ่าย · คนแผนกเดียวกันยกเลิกได้ (22/12/2026) — BE ส่ง can_cancel */}
-              {(claim.can_cancel ?? (claim.status === 'SENT_BACK' || !wasPaid(claim))) && <button type="button" onClick={() => void act('cancel')} disabled={busy !== null}
+              {(claim.can_cancel ?? !paidBlocksCancel(claim)) && <button type="button" onClick={() => void act('cancel')} disabled={busy !== null}
                 className="shrink-0 text-sm font-medium text-rose-700 hover:underline disabled:opacity-50">
                 {busy === 'cancel' ? 'กำลังยกเลิก...' : 'ไม่เบิกแล้ว ยกเลิกใบนี้'}
               </button>}

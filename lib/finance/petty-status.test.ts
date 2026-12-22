@@ -53,6 +53,8 @@ describe('ยกเลิกใบ (4/12/2026)', () => {
   test('ยกเลิกได้จากใบที่ถูกตีกลับเท่านั้น และจบใบ', () => {
     expect(canGo('RETURNED', 'CANCELLED')).toBe(true);
     expect(canGo('PENDING_HEAD', 'CANCELLED')).toBe(false);
+    expect(canGo('APPROVED', 'CANCELLED')).toBe(false); // จ่ายแล้วต้องตีกลับผู้ขอเบิกก่อน (22/12/2026)
+    expect(canGo('APPROVED', 'RETURNED')).toBe(true);
     expect(canGo('PENDING_APPROVAL', 'CANCELLED')).toBe(false);
     expect(PETTY_ALLOWED.CANCELLED).toEqual([]);
   });

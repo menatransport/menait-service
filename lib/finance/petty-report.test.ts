@@ -20,6 +20,11 @@ const CLAIMS = [
 ];
 
 describe('รายงาน Excel เงินสดย่อย (ข้อ 14)', () => {
+  test('จ่ายแล้วถูกตีกลับยังนับ · ยกเลิกแล้วไม่นับ', () => {
+    const paid = { approved_at: '2026-11-05T03:00:00Z' };
+    const back = claim('WEIGH', 'Mixer S', 10, 0, { ...paid, status: 'RETURNED' });
+    expect(reportClaims([back, claim('WEIGH', 'Mixer S', 20, 0, { ...paid, status: 'CANCELLED' })])).toEqual([back]);
+  });
   test('Summary ตรงตัวอย่างของผู้ใช้ ทั้งยอด WHT สุทธิ และแถวรวม 7,300 / 180 / 7,120', () => {
     const rows = summaryRows(CLAIMS, TYPES);
     const pick = (t: string, v: string) => rows.find(r => r['ประเภทค่าใช้จ่าย'] === t && r['ฟลีท'] === v)!;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { PettyClaim } from '@/app/finance/types-petty';
-import { canEditReturned, editPrefill, fileCounts, itemDraftsFrom, sentBackRoute, wasPaid, withoutOwnClaim } from './petty-edit';
+import { canEditReturned, editPrefill, fileCounts, itemDraftsFrom, paidBlocksCancel, sentBackRoute, wasPaid, withoutOwnClaim } from './petty-edit';
 
 const claim = {
   id: 1, form_id: 'LB-B02-2611-500', fund_id: 7, expense_type: 'WEIGH', expense_date: '2026-11-15',
@@ -34,6 +34,22 @@ describe('แก้ใบที่ถูกตีกลับ', () => {
     expect(sentBackRoute(claim, 450)).toBeNull();
     expect(wasPaid({ approved_at: '2026-11-20T03:00:00Z' })).toBe(true);
     expect(wasPaid({ approved_at: null })).toBe(false);
+  });
+
+  test('เจ้าของเงินสดตีกลับหลังจ่าย: ยอดเท่าเดิมไปรอส่งเคลียร์ · ยอดเปลี่ยนอนุมัติใหม่ (22/12/2026)', () => {
+    const back = { ...claim, status: 'RETURNED', returned_after_pay: true } as PettyClaim;
+    expect(sentBackRoute(back, 600)).toBe('holder');
+    expect(sentBackRoute(back, 450)).toBe('reapprove');
+    expect(sentBackRoute({ ...back, returned_after_pay: false }, 600)).toBeNull();
+  });
+
+  test('จ่ายแล้วยกเลิกได้เฉพาะบัญชีส่งกลับ หรือตีกลับที่ไม่ได้อยู่ในรอบ (22/12/2026)', () => {
+    const paid = { approved_at: '2026-12-20T03:00:00Z', batch_id: null };
+    expect(paidBlocksCancel({ ...paid, status: 'RETURNED' })).toBe(false);
+    expect(paidBlocksCancel({ ...paid, status: 'RETURNED', batch_id: 9 })).toBe(true);
+    expect(paidBlocksCancel({ ...paid, status: 'SENT_BACK', batch_id: 9 })).toBe(false);
+    expect(paidBlocksCancel({ ...paid, status: 'APPROVED' })).toBe(true);
+    expect(paidBlocksCancel({ approved_at: null, status: 'PENDING_HEAD', batch_id: null })).toBe(false);
   });
 
   test('ค่าตั้งต้นจากใบเดิมครบ: ประเภท วงเงิน ศูนย์ หัวใบ แถว DD WHT รหัส', () => {

@@ -350,7 +350,8 @@ function PettyApprovals() {
                   return (
                     <ClearClaimCard key={c.id} claim={c} typeName={typeNameOf(c.expense_type)} checked={selected.includes(c.id)}
                       blocker={roundBlocker(c, spec)} hasDd={usesDd(spec)} highlight={!!doc && c.form_id === doc}
-                      busy={busy === `dd-${c.form_id}`} debtBusy={busy === `debt-doc-${c.form_id}`} onToggle={() => toggle(c.id)}
+                      busy={busy === `dd-${c.form_id}`} debtBusy={busy === `debt-doc-${c.form_id}`}
+                      returnBusy={busy === `return-${c.form_id}`} locked={busy !== null} onReturn={() => void act(c, 'return')} onToggle={() => toggle(c.id)}
                       onView={() => setOpenId(c.form_id)} onDd={() => void act(c, 'dd')} onDebtDoc={() => void act(c, 'debt-doc')} />
                   );
                 })}

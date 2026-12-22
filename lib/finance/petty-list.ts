@@ -11,7 +11,7 @@ export type PettyTab = {
   label: string;
   /** ไม่ระบุ = ทุกสถานะ */
   statuses?: PettyStatus[];
-  /** alert = ตัวเลขแท็บเป็นสีแดงเมื่อมีใบ (เช่น ต้องแก้ไข) */
+  /** alert = ตัวเลขแท็บเป็นสีแดงเมื่อมีใบ (เช่น ตีกลับ) */
   tone?: 'alert';
 };
 

@@ -42,10 +42,10 @@ const typeName = (types: readonly PettyExpenseType[], code: string) => types.fin
 const wht = (c: PettyClaim) => round2(Number(c.wht_amount ?? 0));
 const net = (c: PettyClaim) => round2(c.amount - wht(c));
 
-/** ใบที่โอนแล้วในช่วง (ยึดวันที่โอน) · ไม่ใส่ช่วง = ทุกใบที่มีวันที่โอน */
+/** ใบที่โอนแล้วในช่วง (ยึดวันที่โอน) รวมใบที่จ่ายแล้วถูกตีกลับมาแก้ ไม่รวมใบยกเลิก · ไม่ใส่ช่วง = ทุกใบที่มีวันที่โอน */
 export function reportClaims(claims: readonly PettyClaim[], from?: string | null, to?: string | null): PettyClaim[] {
   return claims
-    .filter(c => !!c.transfer_date && c.status !== 'RETURNED')
+    .filter(c => !!c.transfer_date && c.status !== 'CANCELLED' && (c.status !== 'RETURNED' || !!c.approved_at))
     .filter(c => (!from || c.transfer_date! >= from) && (!to || c.transfer_date! <= to))
     .sort((a, b) => (a.transfer_date! < b.transfer_date! ? -1 : a.transfer_date! > b.transfer_date! ? 1 : a.form_id.localeCompare(b.form_id)));
 }

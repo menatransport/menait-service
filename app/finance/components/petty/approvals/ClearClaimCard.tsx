@@ -1,6 +1,6 @@
 'use client';
 
-import { FileSignature, FileText, PencilLine } from 'lucide-react';
+import { FileSignature, FileText, PencilLine, Undo2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { PettyClaim } from '@/app/finance/types-petty';
 import { needsDebtDoc } from '@/lib/finance/petty-debt';
@@ -8,7 +8,7 @@ import { formatDate } from '@/lib/finance/status';
 import { Field } from '../../FinanceShell';
 import { debtDocButton } from './model';
 import { openerName } from './PendingClaimCard';
-import { BTN_VIEW, CARD, HintLine, Money } from './ui';
+import { BTN_REJECT, BTN_VIEW, CARD, HintLine, Money } from './ui';
 
 // Tailwind ต้องเห็นชื่อ class เต็ม ๆ — 4 ช่องพื้นฐาน + DD + เลขรับสภาพหนี้ (ครบ 6 ช่อง = 3×2 ไม่งั้นยอดเงินตกบรรทัด)
 const COLS: Record<number, string> = { 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-5', 6: 'sm:grid-cols-3' };
@@ -16,11 +16,12 @@ const COLS: Record<number, string> = { 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-5',
 /**
  * ใบที่อนุมัติจ่ายแล้วในแถบส่งเคลียร์ — ติ๊กเข้ารอบ · ใส่/แก้ DD (เฉพาะประเภทที่มี DD)
  * · ใส่/แก้เลขรับสภาพหนี้ (เฉพาะใบที่มี พจร. — ใส่หลังโอนเงิน ต้องมีก่อนติ๊กเข้ารอบ)
+ * · ตีกลับผู้ขอเบิกให้แก้หรือยกเลิก เช่น หัวหน้าไม่อนุมัติเคลียร์ (ผู้ใช้สั่ง 22/12/2026)
  */
-export function ClearClaimCard({ claim, typeName, checked, blocker, hasDd, highlight, busy, debtBusy, onToggle, onView, onDd, onDebtDoc }: {
+export function ClearClaimCard({ claim, typeName, checked, blocker, hasDd, highlight, busy, debtBusy, returnBusy, locked, onToggle, onView, onDd, onDebtDoc, onReturn }: {
   claim: PettyClaim; typeName: string; checked: boolean; blocker: string | null; hasDd: boolean;
-  highlight: boolean; busy: boolean; debtBusy: boolean;
-  onToggle: () => void; onView: () => void; onDd: () => void; onDebtDoc: () => void;
+  highlight: boolean; busy: boolean; debtBusy: boolean; returnBusy: boolean; locked: boolean;
+  onToggle: () => void; onView: () => void; onDd: () => void; onDebtDoc: () => void; onReturn: () => void;
 }) {
   const id = `pick-${claim.id}`;
   const debt = needsDebtDoc(claim);
@@ -54,6 +55,9 @@ export function ClearClaimCard({ claim, typeName, checked, blocker, hasDd, highl
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={onView} className={`${BTN_VIEW} mr-auto`}>
                 <FileText className="h-4 w-4" /> ดูรายละเอียดทั้งหมด
+              </button>
+              <button type="button" onClick={onReturn} disabled={locked} className={BTN_REJECT}>
+                <Undo2 className="h-4 w-4" /> {returnBusy ? 'กำลังตีกลับ…' : 'ตีกลับผู้ขอเบิก'}
               </button>
               {hasDd && (
                 <button type="button" onClick={onDd} disabled={busy} className={BTN_VIEW}>
