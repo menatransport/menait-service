@@ -67,6 +67,13 @@ export default function MasterPage() {
         }));
     }, []);
 
+    const handlePositionCreated = useCallback((p: LookupOption) => {
+        setLookups(prev => ({
+            ...prev,
+            positions: [...prev.positions, p].sort((a, b) => a.option_label.localeCompare(b.option_label, 'th')),
+        }));
+    }, []);
+
     useEffect(() => {
         Promise.all([
             fetch('/api/organization/departments').then(r => r.json()),
@@ -265,7 +272,7 @@ export default function MasterPage() {
                             </TabsTrigger>
                         </TabsList>
                         <TabsContent value="user">
-                            <MasterTable data={users} isLoading={isLoading} error={error} onRetry={fetchUsers} onUpdate={handleUpdate} onAdd={handleAdd} lookups={lookups} org={org} onDepartmentCreated={handleDepartmentCreated} />
+                            <MasterTable data={users} isLoading={isLoading} error={error} onRetry={fetchUsers} onUpdate={handleUpdate} onAdd={handleAdd} lookups={lookups} org={org} onDepartmentCreated={handleDepartmentCreated} onPositionCreated={handlePositionCreated} />
                         </TabsContent>
                         <TabsContent value="form">
                             <TableForm data={forms} isLoading={isLoading} error={error} onRetry={fetchForms} />

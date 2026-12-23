@@ -315,7 +315,7 @@ MobileDivisionGroup.displayName = 'MobileDivisionGroup';
 
 // ===================== MASTER TABLE (USER) =====================
 
-export const MasterTable = memo(({ data, isLoading, error, onRetry, onUpdate, onAdd, lookups, org, onDepartmentCreated }: MasterTableProps) => {
+export const MasterTable = memo(({ data, isLoading, error, onRetry, onUpdate, onAdd, lookups, org, onDepartmentCreated, onPositionCreated }: MasterTableProps) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
@@ -516,6 +516,7 @@ export const MasterTable = memo(({ data, isLoading, error, onRetry, onUpdate, on
                 lookups={lookups}
                 org={org}
                 onDepartmentCreated={onDepartmentCreated}
+                onPositionCreated={onPositionCreated}
             />
 
             {onAdd && (

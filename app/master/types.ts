@@ -44,6 +44,7 @@ export interface MasterTableProps {
     /** สายงาน → ฝ่าย → แผนก tree for the add/edit pickers */
     org: import('./org-structure').OrgIndex;
     onDepartmentCreated?: (department: import('./org-structure').OrgDepartment) => void;
+    onPositionCreated?: (position: LookupOption) => void;
 }
 
 // ===================== FORM TABLE TYPES =====================

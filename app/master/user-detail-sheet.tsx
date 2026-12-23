@@ -15,14 +15,15 @@ import {
     BadgeCheck, Monitor, Package, Mail, Building, MapPin,
     Briefcase, Shield, Pencil, X, Save, Loader2, CheckCircle2,
     AlertCircle, User, IdCard, ChevronsUpDown, Check, Route, Network,
-    ArrowRight, type LucideIcon,
+    ArrowRight, Plus, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { UserData } from '@/components/profile-form';
-import type { MasterLookups } from './types';
+import type { LookupOption, MasterLookups } from './types';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useSessionContext } from '@/app/context/SessionContext';
 import { OrgPicker } from './org-picker';
+import { AddPositionDialog } from './add-position-dialog';
 import {
     placeDepartment, divisionLabel, departmentLabel,
     type OrgIndex, type OrgDepartment, type OrgPlacement,
@@ -37,6 +38,7 @@ interface UserDetailSheetProps {
     lookups?: MasterLookups;
     org: OrgIndex;
     onDepartmentCreated?: (department: OrgDepartment) => void;
+    onPositionCreated?: (position: LookupOption) => void;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -122,19 +124,33 @@ const EditRow = memo(({ icon: Icon, label, value, onChange }: {
 EditRow.displayName = 'EditRow';
 
 // ── Compact edit row (dropdown) ──
-const DropdownEditRow = memo(({ icon: Icon, label, value, options, onChange }: {
+const DropdownEditRow = memo(({ icon: Icon, label, value, options, onChange, onAdd }: {
     icon: LucideIcon; label: string; value: string;
     options: { option_value: string; option_label: string }[];
     onChange: (v: string) => void;
+    /** Shows a "+ เพิ่ม…" button beside the label */
+    onAdd?: () => void;
 }) => {
     const [open, setOpen] = useState(false);
     const selectedLabel = options.find(o => o.option_value === value)?.option_label ?? '';
     return (
         <div className="space-y-1 py-1">
-            <label className="text-[11px] text-gray-400 flex items-center gap-1.5">
-                <Icon className="w-3.5 h-3.5 text-brand-600" />
-                {label}
-            </label>
+            <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] text-gray-400 flex items-center gap-1.5">
+                    <Icon className="w-3.5 h-3.5 text-brand-600" />
+                    {label}
+                </label>
+                {onAdd && (
+                    <button
+                        type="button"
+                        onClick={onAdd}
+                        className="flex items-center gap-0.5 text-[11px] font-medium text-brand-600 hover:text-brand-800 cursor-pointer"
+                    >
+                        <Plus className="w-3 h-3" />
+                        เพิ่ม{label}
+                    </button>
+                )}
+            </div>
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <button
@@ -213,7 +229,7 @@ const MoveNotice = memo(({ from, to }: { from: OrgPlacement | null; to: OrgPlace
 });
 MoveNotice.displayName = 'MoveNotice';
 
-export const UserDetailSheet = memo(({ user, open, onOpenChange, onUpdate, lookups, org, onDepartmentCreated }: UserDetailSheetProps) => {
+export const UserDetailSheet = memo(({ user, open, onOpenChange, onUpdate, lookups, org, onDepartmentCreated, onPositionCreated }: UserDetailSheetProps) => {
     const { user: sessionUser } = useSessionContext();
     const employeeId = sessionUser?.employee_id ?? null;
     const role = sessionUser?.role ?? null;
@@ -222,6 +238,7 @@ export const UserDetailSheet = memo(({ user, open, onOpenChange, onUpdate, looku
     const [isEditing, setIsEditing] = useState(false);
     const [editData, setEditData] = useState<Partial<UserData>>({});
     const [isSaving, setIsSaving] = useState(false);
+    const [showAddPosition, setShowAddPosition] = useState(false);
     const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
 
     // Dropdown options come from the org lookup endpoints so we edit real ids, not labels
@@ -238,6 +255,11 @@ export const UserDetailSheet = memo(({ user, open, onOpenChange, onUpdate, looku
             : value;
         setEditData(prev => ({ ...prev, [field]: next }));
     }, []);
+
+    const handlePositionAdded = useCallback((p: LookupOption) => {
+        onPositionCreated?.(p);
+        handleFieldChange('position_id', p.option_value);
+    }, [onPositionCreated, handleFieldChange]);
 
     const handleStartEdit = useCallback(() => {
         setEditData({});
@@ -321,6 +343,12 @@ export const UserDetailSheet = memo(({ user, open, onOpenChange, onUpdate, looku
                     </div>
                 </DialogHeader>
 
+                <AddPositionDialog
+                    open={showAddPosition}
+                    onOpenChange={setShowAddPosition}
+                    onAdded={handlePositionAdded}
+                />
+
                 {/* ── Body: Sidebar + Content ── */}
                 <div className="flex flex-1 min-h-0">
 
@@ -374,6 +402,7 @@ export const UserDetailSheet = memo(({ user, open, onOpenChange, onUpdate, looku
                                             value={getValue(target)}
                                             options={optionKey ? dropdownOptions[optionKey] : []}
                                             onChange={(v) => handleFieldChange(target, v)}
+                                            onAdd={optionKey === 'positions' && onPositionCreated ? () => setShowAddPosition(true) : undefined}
                                         />
                                     ) : (
                                         <EditRow
