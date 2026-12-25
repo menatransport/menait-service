@@ -8,6 +8,7 @@ import { AdvanceSummary } from './AdvanceSummary';
 import { PrintDocumentButton } from './PrintDocumentButton';
 import { AttachmentPanel } from './AttachmentPanel';
 import { NoAccess, Panel } from './FinanceShell';
+import { ShareApprovalLink, ShareClearApprovalLink } from './ShareApprovalLink';
 import { MascotLoader } from '@/components/loading';
 import { ClearApprovalPanel } from './ClearApprovalPanel';
 import { useClearApprovals } from '../useClearApprovals';
@@ -160,6 +161,7 @@ export function FinanceAdvanceDetail({ formId, onChanged }: { formId: string; on
     <>
       <PrintDocumentButton detail={detail} />
       <AdvanceSummary item={detail} detail={detail} />
+      {detail.status === 'PENDING_APPROVAL' && <ShareApprovalLink detail={detail} />}
       <Panel title="ไฟล์แนบทุกขั้นตอน">
         <div className="grid gap-5 sm:grid-cols-2">
           <AttachmentPanel formId={formId} folder="request" canDelete={delOk('request')} refreshKey={refreshKey} />
@@ -215,9 +217,12 @@ export function FinanceAdvanceDetail({ formId, onChanged }: { formId: string; on
         <ClearApprovalPanel key={`ca-${refreshKey}`} detail={detail} onSaved={onSaved} />
       )}
       {detail.status === 'CLEARING_APPROVAL' && clearQueue && !clearQueue.includes(detail.form_id) && (
-        <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          รออนุมัติการเคลียร์จากหัวหน้า — ยังไม่ถึงคิวบัญชีตรวจ
-        </p>
+        <>
+          <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            รออนุมัติการเคลียร์จากหัวหน้า — ยังไม่ถึงคิวบัญชีตรวจ
+          </p>
+          <ShareClearApprovalLink detail={detail} />
+        </>
       )}
       {/* คนที่ไม่มีสิทธิ์ตรวจหรือปิดรายการ เห็นแผงนี้แล้วกดอะไรไม่ได้ ไฟล์ที่เลือกก็ไม่ถูกส่ง ซ่อนไปเลย */}
       {detail.status === 'AWAITING_REVIEW' && (can(perms, PERM.clearingReview) || can(perms, PERM.close)) && (

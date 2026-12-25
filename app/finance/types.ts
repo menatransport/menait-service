@@ -91,6 +91,8 @@ export interface ClearApprovalInfo {
   /** ข้อ TOA ตามยอดขอ — ต่างจาก clause เมื่อใช้เกินจนข้ามชั้น (19/12/2026) */
   request_clause?: string | null;
   required_level?: number | null;
+  /** คนที่รออนุมัติขั้นนี้ (ไม่มีใน BE เก่า) */
+  approvers?: SuggestedApprover[];
   can_approve?: boolean;
 }
 

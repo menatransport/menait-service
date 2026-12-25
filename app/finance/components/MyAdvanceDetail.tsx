@@ -16,7 +16,7 @@ import { ClearApprovalPanel } from './ClearApprovalPanel';
 import { useClearApprovals } from '../useClearApprovals';
 import { useSessionContext } from '@/app/context/SessionContext';
 import { LogList } from './LogList';
-import { ShareApprovalLink } from './ShareApprovalLink';
+import { ShareApprovalLink, ShareClearApprovalLink } from './ShareApprovalLink';
 import { RequesterOutstanding } from './RequesterOutstanding';
 import { pendingProofBanner } from '@/lib/finance/extraProof';
 import { canDeleteAdvFile } from '@/lib/finance/adv-access';
@@ -67,8 +67,12 @@ export function MyAdvanceDetail({ formId, onChanged, showRequesterOutstanding = 
           </Link>
         </div>
       )}
-      {/* หัวหน้าเปิดดูจากหน้าอนุมัติได้ (26/10/2026) — ลิงก์ส่งผู้อนุมัติกับการแนบไฟล์เป็นของผู้เบิกคนเดียว */}
-      {detail.status === 'PENDING_APPROVAL' && isOwner && <ShareApprovalLink detail={detail} />}
+      {/* หัวหน้าเปิดดูจากหน้าอนุมัติได้ (26/10/2026) — ลิงก์ส่งผู้อนุมัติกับการแนบไฟล์เป็นของผู้เบิก
+          การเงิน/แอดมินช่วยตามอนุมัติได้ด้วย (25/12/2026) แต่ไม่โชว์ในหน้าอนุมัติ */}
+      {detail.status === 'PENDING_APPROVAL' && (isOwner || (isStaff && !showRequesterOutstanding)) && <ShareApprovalLink detail={detail} />}
+      {detail.status === 'CLEARING_APPROVAL' && (isOwner || isStaff) && clearQueue && !clearQueue.includes(detail.form_id) && (
+        <ShareClearApprovalLink detail={detail} />
+      )}
       <Panel title="ไฟล์แนบ">
         <div className="grid gap-5 sm:grid-cols-2">
           <AttachmentPanel formId={formId} folder="request" canDelete={delOk('request')} onFilesChanged={filesChanged} canUpload={detail.status === 'PENDING_APPROVAL' && isOwner} refreshKey={refreshKey} />

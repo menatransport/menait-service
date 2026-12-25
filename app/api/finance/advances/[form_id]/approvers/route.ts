@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { FORM_ID_PATTERN } from '@/lib/s3';
-import { beUrl, requireUser } from '@/lib/finance/server';
+import { beUrl, canViewAdv, requireUser } from '@/lib/finance/server';
 
 type Ctx = { params: Promise<{ form_id: string }> };
 
@@ -19,7 +19,8 @@ export async function GET(req: NextRequest, { params }: Ctx) {
       const detail = typeof data?.detail === 'string' ? data.detail : 'ข้อมูลไม่ถูกต้อง';
       return NextResponse.json({ error: detail }, { status: res.status });
     }
-    if (!guard.user.is_finance && data?.requester_employee_id !== guard.user.employee_id) {
+    if (!guard.user.is_finance && data?.requester_employee_id !== guard.user.employee_id
+      && !(await canViewAdv(guard.user, form_id))) {
       return NextResponse.json({ error: 'ไม่มีสิทธิ์ดูรายการนี้' }, { status: 403 });
     }
     return NextResponse.json(data);

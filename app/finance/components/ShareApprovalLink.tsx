@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Copy, MessageSquareText } from 'lucide-react';
-import { approvalLink, approvalMessage } from '@/lib/finance/shareLink';
+import { approvalLink, approvalMessage, clearApprovalLink, clearApprovalMessage } from '@/lib/finance/shareLink';
 import { stepBadge } from '@/lib/finance/approvalSteps';
 import { fetchJson } from '../api';
 import type { AdvanceDetail, SuggestedApprover, SuggestedApprovers } from '../types';
@@ -42,10 +42,32 @@ export function ShareApprovalLink({ detail }: { detail: AdvanceDetail }) {
   );
 }
 
+/** ใบที่รออนุมัติเคลียร์: คัดลอกข้อความตามคนที่รออนุมัติขั้นนี้ ส่ง LINE (ผู้ใช้ขอ 25/12/2026) */
+export function ShareClearApprovalLink({ detail }: { detail: AdvanceDetail }) {
+  const [origin, setOrigin] = useState('');
+  useEffect(() => { setOrigin(window.location.origin); }, []);
+  const ca = detail.clear_approval;
+  const link = origin ? clearApprovalLink(origin, detail.form_id) : '';
+  return (
+    <ShareLinkPanel
+      title="ติดตามอนุมัติเคลียร์"
+      approversLabel="กำลังรอ"
+      loading={false}
+      error={!ca?.approvers}
+      stepText={ca ? [stepBadge(ca.step, ca.total_steps), ca.clause && `ข้อ ${ca.clause}`, ca.required_level && `ผู้อนุมัติระดับ ${ca.required_level} ขึ้นไป`].filter(Boolean).join(' · ') : ''}
+      approvers={ca?.approvers ?? null}
+      link={link}
+      message={link ? clearApprovalMessage(detail, link) : ''}
+    />
+  );
+}
+
 /** กล่อง "ส่งลิงก์ขออนุมัติ" — ใช้ทั้ง Advance และเงินสดย่อย: ผู้อนุมัติที่แนะนำ · คัดลอกลิงก์ · คัดลอกข้อความส่ง LINE */
-export function ShareLinkPanel({ loading, error, stepText, approvers, link, message,
+export function ShareLinkPanel({ title = 'ส่งลิงก์ขออนุมัติ', approversLabel = 'ผู้อนุมัติที่แนะนำ', loading, error, stepText, approvers, link, message,
   errorText = 'ยังดึงรายชื่อผู้อนุมัติไม่ได้ ส่งลิงก์ให้หัวหน้าตามสายงานได้เลย',
   emptyText = 'ไม่พบผู้อนุมัติที่เหมาะสม กรุณาติดต่อฝ่ายการเงิน' }: {
+  title?: string;
+  approversLabel?: string;
   loading: boolean;
   error: boolean;
   stepText: string;
@@ -79,10 +101,10 @@ export function ShareLinkPanel({ loading, error, stepText, approvers, link, mess
   };
 
   return (
-    <Panel title="ส่งลิงก์ขออนุมัติ">
+    <Panel title={title}>
       <div className="space-y-4">
         <div>
-          <p className="text-xs text-gray-500">ผู้อนุมัติที่แนะนำ</p>
+          <p className="text-xs text-gray-500">{approversLabel}</p>
           {loading ? (
             <p className="text-sm text-gray-400">กำลังโหลด...</p>
           ) : error ? (
@@ -127,7 +149,7 @@ export function ShareLinkPanel({ loading, error, stepText, approvers, link, mess
             <textarea
               ref={msgRef}
               readOnly
-              rows={5}
+              rows={Math.max(5, message.split('\n').length)}
               value={message}
               onFocus={e => e.currentTarget.select()}
               className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"
