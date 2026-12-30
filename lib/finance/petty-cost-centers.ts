@@ -173,14 +173,25 @@ export function fundsInCenter<T extends Pick<PettyFund, 'branch_code'>>(
   return branch ? funds.filter(f => f.branch_code === branch) : [...funds];
 }
 
-/** วงเงินที่สาขาและแผนกตรงกับศูนย์และแผนก: '3B02' → วงเงินลาดกระบัง B02 · ไม่มี/มีหลายวง = '' */
+type FundKey = Pick<PettyFund, 'id' | 'branch_code' | 'division_code'> & Partial<Pick<PettyFund, 'claimer_department_id'>>;
+
+/** วงของฝ่ายนี้ที่ผู้เบิกใช้: วงที่ผูกแผนกของผู้เบิกก่อน แล้วค่อยวงที่ไม่ผูกแผนก (ทุกแผนกของฝ่าย)
+ *  วงที่ผูกแผนกอื่นไว้ไม่ใช่ของผู้เบิกคนนี้ (ผู้ใช้สั่ง 30/12/2026 ศลบ ยานยนต์ แยกวงตาม org) · BE: petty_logic._own_fund */
+function ownFund<T extends FundKey>(funds: readonly T[], division: string, departmentId: number | null | undefined): T | undefined {
+  const same = funds.filter(f => f.division_code === division);
+  const hit = departmentId != null ? same.find(f => f.claimer_department_id === departmentId) : undefined;
+  return hit ?? same.find(f => f.claimer_department_id == null);
+}
+
+/** วงเงินที่สาขาและแผนกตรงกับศูนย์และแผนก: '3B02' → วงเงินลาดกระบัง B02 · ไม่มี = ''
+ *  ฝ่ายเดียวกันมีหลายวง (แยกตามแผนกผู้เบิก) → วงของแผนกผู้เบิก ไม่มีก็วงที่ไม่ผูกแผนก */
 export function fundForCostCenter(
-  funds: readonly Pick<PettyFund, 'id' | 'branch_code' | 'division_code'>[], costCenter: string | null | undefined,
+  funds: readonly FundKey[], costCenter: string | null | undefined, departmentId?: number | null,
 ): string {
   const branch = branchOfCostCenter(costCenter);
   if (!branch || !costCenter) return '';
-  const hits = funds.filter(f => f.branch_code === branch && f.division_code === costCenter.slice(1));
-  return hits.length === 1 ? String(hits[0].id) : '';
+  const hit = ownFund(funds.filter(f => f.branch_code === branch), costCenter.slice(1), departmentId);
+  return hit ? String(hit.id) : '';
 }
 
 
@@ -191,17 +202,20 @@ export type LockedFund<T> = { fund: T | null; via: 'department' | 'accounting' |
 
 /** วงเงินที่ล็อกให้ผู้เบิก (ผู้ใช้สั่ง 7/11/2026 "Lock master ตามแผนกกับผู้ถือวงเงิน ยกเว้นที่ไม่มี ใช้วงเงินของบัญชี ยึดแผนกและสาขา")
  *  1) วงเงินสาขาเดียวกัน แผนกเดียวกับศูนย์และแผนกที่เลือก (ต้องเบิกประเภทนี้ได้)
+ *     ฝ่ายเดียวกันมีหลายวง → วงที่ผูกแผนก HR ของผู้เบิก (departmentId) ก่อน แล้ววงที่ไม่ผูกแผนก (ผู้ใช้สั่ง 30/12/2026)
  *  2) ไม่มี → วงเงินฝ่ายบัญชี (A04) สาขาเดียวกัน (ถ้าเบิกประเภทนี้ได้)
- *  3) ไม่มีทั้งคู่ → null ให้หน้าจอบอกว่าเปิดไม่ได้ */
-export function lockedFundFor<T extends Pick<PettyFund, 'id' | 'branch_code' | 'division_code'>>(
+ *  3) ไม่มีทั้งคู่ → null ให้หน้าจอบอกว่าเปิดไม่ได้
+ *  กติกาเดียวกับ BE services/finance/petty_logic.py locked_fund — แก้ต้องแก้ทั้งสองที่ */
+export function lockedFundFor<T extends FundKey>(
   funds: readonly T[], costCenter: string | null | undefined, expenseType: string | null | undefined,
+  departmentId?: number | null,
 ): LockedFund<T> {
   const branch = branchOfCostCenter(costCenter);
   if (!branch || !costCenter) return { fund: null, via: null };
   const inBranch = funds.filter(f => f.branch_code === branch && divisionAllowed(expenseType, f.division_code));
-  const own = inBranch.find(f => f.division_code === costCenter.slice(1));
+  const own = ownFund(inBranch, costCenter.slice(1), departmentId);
   if (own) return { fund: own, via: 'department' };
-  const acc = inBranch.find(f => f.division_code === ACCOUNTING_DIVISION);
+  const acc = ownFund(inBranch, ACCOUNTING_DIVISION, departmentId);
   if (acc) return { fund: acc, via: 'accounting' };
   return { fund: null, via: null };
 }

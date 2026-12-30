@@ -29,3 +29,12 @@ describe('fundPlaceWithHolder — ค่าในช่องที่ป้า�
   test('ไม่มีผู้ถือเงิน = แค่สาขา - ฝ่าย', () =>
     expect(fundPlaceWithHolder({ branch_code: '02', division_code: 'B02' })).toBe('สระบุรี - ยานยนต์'));
 });
+
+describe('วงที่ผูกแผนกผู้เบิก (ศลบ ยานยนต์ แยก 2 วง 30/12/2026)', () => {
+  test('ต่อชื่อแผนกในวงเล็บ ตัดคำว่าแผนก', () =>
+    expect(fundLabel({ branch_code: '03', division_code: 'B02', claimer_department_name: 'แผนกควบคุมสภาพยานยนต์' }))
+      .toBe('วงเงินสดย่อย - ลาดกระบัง - ยานยนต์ (ควบคุมสภาพยานยนต์)'));
+  test('ไม่ผูกแผนก = ชื่อเดิม', () =>
+    expect(fundLabel({ branch_code: '03', division_code: 'B02', claimer_department_name: null }))
+      .toBe('วงเงินสดย่อย - ลาดกระบัง - ยานยนต์'));
+});

@@ -36,6 +36,9 @@ export type PettyExpenseType = {
 export type PettyFund = {
   id: number; branch_code: string; division_code: string;
   holder_employee_id: string; holder_name?: string | null; fund_limit: number | null; is_active: boolean;
+  /** แผนกผู้เบิกที่ใช้วงนี้ (departments.department_id) · null = ทุกแผนกของฝ่าย (ผู้ใช้สั่ง 30/12/2026) */
+  claimer_department_id?: number | null;
+  claimer_department_name?: string | null;
 };
 export type PettyClaimItem = {
   id?: number; line_no?: number; event_date: string;

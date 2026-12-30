@@ -127,3 +127,32 @@ describe('lockedFundFor — ล็อกวงเงินตามแผนก+
     expect(lockedFundFor(funds, '3B04', 'WEIGH')).toEqual({ fund: funds[2], via: 'department' }));
   test('ยังไม่เลือกศูนย์และแผนก → ว่าง', () => expect(lockedFundFor(funds, '', 'TOLL')).toEqual({ fund: null, via: null }));
 });
+
+
+describe('วงเงินแยกตามแผนกผู้เบิก — ศลบ ยานยนต์ 2 วง (ผู้ใช้สั่ง 30/12/2026)', () => {
+  // 25 = แผนกควบคุมสภาพยานยนต์ (สุเมธ) · 26 = แผนกบริการยานยนต์ · 3 = วิศวกรรมและซ่อมบำรุง
+  const funds = [
+    { id: 30, branch_code: '03', division_code: 'B02', claimer_department_id: 25 },
+    { id: 31, branch_code: '03', division_code: 'B02', claimer_department_id: null },
+    { id: 12, branch_code: '03', division_code: 'A04' },
+    { id: 5, branch_code: '02', division_code: 'B02' },
+  ];
+  test('คนควบคุมสภาพยานยนต์ → วงสุเมธ', () => {
+    expect(lockedFundFor(funds, '3B02', 'TIRE', 25)).toEqual({ fund: funds[0], via: 'department' });
+    expect(fundForCostCenter(funds, '3B02', 25)).toBe('30');
+  });
+  test('แผนกอื่นของยานยนต์ลาดกระบัง → วงที่ไม่ผูกแผนก', () => {
+    expect(lockedFundFor(funds, '3B02', 'TIRE', 26).fund?.id).toBe(31);
+    expect(lockedFundFor(funds, '3B02', 'TIRE', 3).fund?.id).toBe(31);
+    expect(lockedFundFor(funds, '3B02', 'TIRE', null).fund?.id).toBe(31);
+    expect(fundForCostCenter(funds, '3B02', 26)).toBe('31');
+  });
+  test('ลำดับในรายการไม่มีผล', () =>
+    expect(lockedFundFor([...funds].reverse(), '3B02', 'TIRE', 25).fund?.id).toBe(30));
+  test('วงที่ผูกแผนกอื่น ไม่ใช่ของผู้เบิก → ตกไปวงบัญชี (ถ้าประเภทนั้นบัญชีรับ)', () => {
+    const onlyCc = [funds[0], funds[2]];
+    expect(lockedFundFor(onlyCc, '3B02', 'TOLL', 26)).toEqual({ fund: funds[2], via: 'accounting' });
+    expect(lockedFundFor(onlyCc, '3B02', 'TIRE', 26)).toEqual({ fund: null, via: null });
+  });
+  test('สาขาอื่นไม่เปลี่ยน', () => expect(lockedFundFor(funds, '2B02', 'TIRE', 25).fund?.id).toBe(5));
+});

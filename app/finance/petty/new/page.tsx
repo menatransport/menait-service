@@ -256,16 +256,19 @@ function PettyClaimForm() {
 
   // วงเงินล็อกตามแผนก+สาขาของศูนย์และแผนกที่เลือก ไม่มีใช้วงเงินฝ่ายบัญชีสาขาเดียวกัน (ผู้ใช้สั่ง 7/11/2026)
   // superadmin ของเครื่องทดสอบ และ superadmin ตัวจริง (670108) เลือกวงเงินเองได้ (ผู้ใช้สั่ง 16/11/2026 "ยกเว้นฉันที่เป็น superadmin")
-  const locked = useMemo(() => lockedFundFor(funds ?? [], costCenter, typeCode), [funds, costCenter, typeCode]);
+  // ฝ่ายที่แยกวงตามแผนกผู้เบิก (ศลบ ยานยนต์ 30/12/2026) ใช้แผนก HR ของคนที่เข้าระบบ — BE ล็อกด้วยแผนกเดียวกันนี้
+  const claimerDepartment = user?.department_id ?? null;
+  const locked = useMemo(() => lockedFundFor(funds ?? [], costCenter, typeCode, claimerDepartment),
+    [funds, costCenter, typeCode, claimerDepartment]);
   const isOtherFund = !editing && !canPickFund && !!fundId && fundId !== String(locked.fund?.id ?? '');
   useEffect(() => {
     if (editing) return;  // แก้ใบ: วงเงินคงเดิมของใบ (BE ไม่รับเปลี่ยนวงเงินตอนแก้)
     setFundId(id => {
       if (fundPicked && shownFunds.some(f => String(f.id) === id)) return id;
       if (!canPickFund && locked.fund && shownFunds.some(f => f.id === locked.fund!.id)) return String(locked.fund.id);
-      return fundForCostCenter(shownFunds, costCenter) || (shownFunds.length === 1 ? String(shownFunds[0].id) : '');
+      return fundForCostCenter(shownFunds, costCenter, claimerDepartment) || (shownFunds.length === 1 ? String(shownFunds[0].id) : '');
     });
-  }, [shownFunds, costCenter, fundPicked, canPickFund, locked, editing]);
+  }, [shownFunds, costCenter, fundPicked, canPickFund, locked, editing, claimerDepartment]);
 
   // เตือนซ้ำขณะกรอก — ด่านจริงอยู่ที่ BE ตอนอนุมัติ ตรงนี้ให้เห็นก่อนจะส่ง
   const editClaimId = editClaim?.id;

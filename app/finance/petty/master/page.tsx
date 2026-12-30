@@ -13,11 +13,18 @@ import { Button, EmptyState, FIELD, FIELD_SM, LABEL, LINE, PettyPage, Section, T
 const TITLE = 'ตั้งค่าเงินสดย่อย';
 const CAPTION = 'วงเงินของแต่ละสาขา/แผนก และกติกาเอกสารของแต่ละประเภท';
 
-const BLANK_FUND = { branch_code: '', division_code: '', holder_employee_id: '', fund_limit: '' };
+const BLANK_FUND = { branch_code: '', division_code: '', holder_employee_id: '', fund_limit: '', claimer_department_id: '' };
 const TABS = [{ key: 'funds', label: 'วงเงินสดย่อย' }, { key: 'types', label: 'ประเภทการเบิก' }];
 const TH = 'px-3 py-2.5 text-left text-xs font-medium text-ink-500 whitespace-nowrap';
+const fundDept = (f: PettyFund) => (f.claimer_department_id == null ? '' : String(f.claimer_department_id));
 const money = (n: number | null | undefined) => (n == null ? '-' : n.toLocaleString('th-TH', { minimumFractionDigits: 2 }));
 const limitText = (raw: string) => (raw.trim() === '' ? 'ไม่ระบุ' : `${money(Number(raw))} บาท`);
+/** แผนกผู้เบิกว่าง = ทุกแผนกของฝ่าย (แบบเดิม) — ฝ่ายที่แยกวงตามแผนก เช่น ศลบ ยานยนต์ (ผู้ใช้สั่ง 30/12/2026) */
+const ALL_DEPARTMENTS = 'ทุกแผนกของฝ่าย';
+/** วงไม่ผูกแผนกที่มีวงผูกแผนกอยู่ในสาขา+ฝ่ายเดียวกัน = รับเฉพาะแผนกที่เหลือ */
+const OTHER_DEPARTMENTS = 'แผนกอื่นของฝ่าย';
+type DepartmentOption = { option_value: string; option_label: string };
+const deptId = (raw: string) => (raw === '' ? null : Number(raw));
 
 export default function PettyMasterPage() {
   const { user, loading } = useSessionContext();
@@ -26,7 +33,9 @@ export default function PettyMasterPage() {
   const [types, setTypes] = useState<PettyExpenseType[] | null>(null);
   const [draft, setDraft] = useState({ ...BLANK_FUND });
   /** แถวที่กำลังแก้ผู้ถือเงิน/ยอด — แก้ได้ทีละวงเงิน */
-  const [editing, setEditing] = useState<{ id: number; holder: string; limit: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: number; holder: string; limit: string; dept: string } | null>(null);
+  const [departments, setDepartments] = useState<DepartmentOption[]>([]);
+  const deptName = (raw: string) => (raw === '' ? ALL_DEPARTMENTS : departments.find(d => d.option_value === raw)?.option_label ?? `แผนก #${raw}`);
   const [saving, setSaving] = useState(false);
 
   const isAdmin = user?.role === 'a';
@@ -43,6 +52,11 @@ export default function PettyMasterPage() {
   }, []);
 
   useEffect(() => { if (isAdmin || isFinance) { void loadFunds(); void loadTypes(); } }, [isAdmin, isFinance, loadFunds, loadTypes]);
+  // รายชื่อแผนกสำหรับช่อง "แผนกผู้เบิก" — โหลดไม่ได้ก็ยังเพิ่มวงแบบทุกแผนกได้
+  useEffect(() => {
+    if (!isAdmin) return;
+    fetchJson<DepartmentOption[]>('/api/organization/departments').then(setDepartments).catch(() => setDepartments([]));
+  }, [isAdmin]);
 
   async function saveFund() {
     const ok = await pettyReview({ title: 'เพิ่มวงเงินสดย่อย',
@@ -50,6 +64,7 @@ export default function PettyMasterPage() {
         ['สาขา', draft.branch_code.trim()],
         ['แผนก', draft.division_code.trim().toUpperCase()],
         ['เจ้าของเงินสด (รหัส)', draft.holder_employee_id.trim()],
+        ['แผนกผู้เบิก', deptName(draft.claimer_department_id)],
         ['วงเงิน', limitText(draft.fund_limit)],
       ], confirmButtonText: 'เพิ่มวงเงิน', cancelButtonText: 'กลับไปแก้ไข' });
     if (!ok) return;
@@ -62,6 +77,7 @@ export default function PettyMasterPage() {
           division_code: draft.division_code.trim().toUpperCase(),
           holder_employee_id: draft.holder_employee_id.trim(),
           fund_limit: draft.fund_limit.trim() === '' ? null : Number(draft.fund_limit),
+          claimer_department_id: deptId(draft.claimer_department_id),
         }),
       });
       setDraft({ ...BLANK_FUND });
@@ -82,6 +98,8 @@ export default function PettyMasterPage() {
           ? `${fund.holder_employee_id} → ${editing.holder.trim()}` : editing.holder.trim()],
         ['ยอดวงเงิน', fund && String(fund.fund_limit ?? '') !== editing.limit.trim()
           ? `${money(fund.fund_limit)} → ${limitText(editing.limit)}` : limitText(editing.limit)],
+        ['แผนกผู้เบิก', fund && fundDept(fund) !== editing.dept
+          ? `${deptName(fundDept(fund))} → ${deptName(editing.dept)}` : deptName(editing.dept)],
       ], confirmButtonText: 'บันทึก', cancelButtonText: 'กลับไปแก้ไข' });
     if (!ok) return;
     setSaving(true);
@@ -91,6 +109,7 @@ export default function PettyMasterPage() {
         body: JSON.stringify({
           holder_employee_id: editing.holder.trim(),
           fund_limit: editing.limit.trim() === '' ? null : Number(editing.limit),
+          claimer_department_id: deptId(editing.dept),
         }),
       });
       setEditing(null);
@@ -138,6 +157,27 @@ export default function PettyMasterPage() {
     } catch (err) { showAlert({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: (err as Error).message }); }
   }
 
+  function startEdit(f: PettyFund) {
+    setEditing({ id: f.id, holder: f.holder_employee_id, limit: f.fund_limit == null ? '' : String(f.fund_limit), dept: fundDept(f) });
+  }
+
+  const deptSelect = (value: string, onChange: (v: string) => void, className: string) => (
+    <select value={value} onChange={e => onChange(e.target.value)} aria-label="แผนกผู้เบิก" className={className}>
+      <option value="">ทุกแผนก</option>
+      {/* แผนกที่ผูกไว้แต่ไม่อยู่ในรายชื่อ (โหลดไม่ได้/ถูกลบ) ยังต้องโชว์ค่าเดิม */}
+      {value !== '' && !departments.some(d => d.option_value === value) && <option value={value}>{deptName(value)}</option>}
+      {departments.map(d => <option key={d.option_value} value={d.option_value}>{d.option_label}</option>)}
+    </select>
+  );
+
+  /** ข้อความช่องแผนกผู้เบิกของแถว */
+  const claimerText = (f: PettyFund) => {
+    if (f.claimer_department_id != null) return f.claimer_department_name ?? `แผนก #${f.claimer_department_id}`;
+    const split = f.is_active && (funds ?? []).some(o => o.is_active && o.id !== f.id && o.branch_code === f.branch_code
+      && o.division_code === f.division_code && o.claimer_department_id != null);
+    return split ? OTHER_DEPARTMENTS : ALL_DEPARTMENTS;
+  };
+
   if (loading) return <MascotLoader />;
   if (!isAdmin && !isFinance) {
     return <PettyPage title={TITLE}><EmptyState title="ไม่มีสิทธิ์เข้าถึง" text="หน้านี้สำหรับผู้ดูแลระบบและฝ่ายบัญชีเท่านั้น" /></PettyPage>;
@@ -161,6 +201,7 @@ export default function PettyMasterPage() {
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-ink-900">{fundLabel(f)}</p>
                         <p className="text-xs text-ink-500">{f.branch_code} · {f.division_code} · {f.holder_name ?? '-'} {f.holder_employee_id}</p>
+                        {claimerText(f) !== ALL_DEPARTMENTS && <p className="text-xs text-ink-500">ผู้เบิก: {claimerText(f)}</p>}
                       </div>
                       <Tag strong={!f.is_active}>{f.is_active ? 'เปิดใช้' : 'ปิด'}</Tag>
                     </div>
@@ -171,13 +212,14 @@ export default function PettyMasterPage() {
                           placeholder="รหัสพนักงาน" aria-label="รหัสเจ้าของเงินสด" className={FIELD_SM} />
                         <input value={editing.limit} onChange={e => setEditing({ ...editing, limit: e.target.value })}
                           inputMode="decimal" aria-label="ยอดวงเงิน" className={`${FIELD_SM} text-right`} />
+                        {deptSelect(editing.dept, v => setEditing({ ...editing, dept: v }), `${FIELD_SM} col-span-2`)}
                         <Button onClick={() => setEditing(null)}>ยกเลิก</Button>
                         <Button tone="primary" disabled={saving || !editing.holder.trim()} onClick={() => void saveEdit()}>บันทึก</Button>
                       </div>
                     ) : isAdmin && (
                       <div className="mt-1.5 flex gap-3">
                         <button type="button" className={adminBtn}
-                          onClick={() => setEditing({ id: f.id, holder: f.holder_employee_id, limit: f.fund_limit == null ? '' : String(f.fund_limit) })}>แก้ไข</button>
+                          onClick={() => startEdit(f)}>แก้ไข</button>
                         <button type="button" className={adminBtn} onClick={() => void toggleFund(f)}>{f.is_active ? 'ปิดวงเงิน' : 'เปิดใช้'}</button>
                       </div>
                     )}
@@ -202,7 +244,13 @@ export default function PettyMasterPage() {
                   <tbody>
                     {funds.map(f => (
                       <tr key={f.id} className="border-b border-[#f3f6fa] text-ink-900 hover:bg-[#f9fbfd]">
-                        <td className="px-3 py-2.5 font-medium">{fundLabel(f)}</td>
+                        {/* แผนกผู้เบิกเป็นบรรทัดเล็กใต้ชื่อ (โชว์เฉพาะฝ่ายที่แยกวง) ชื่อวงจึงไม่ต่อวงเล็บแผนกซ้ำ · ไม่เพิ่มคอลัมน์ ตารางจะได้ไม่ล้นข้าง */}
+                        <td className="px-3 py-2.5">
+                          <p className="font-medium">{fundLabel({ ...f, claimer_department_name: null })}</p>
+                          {editing?.id === f.id
+                            ? <div className="mt-1.5">{deptSelect(editing.dept, v => setEditing({ ...editing, dept: v }), `${FIELD_SM} w-56`)}</div>
+                            : claimerText(f) !== ALL_DEPARTMENTS && <p className="mt-0.5 text-xs text-ink-500">ผู้เบิก: {claimerText(f)}</p>}
+                        </td>
                         <td className="px-3 py-2.5 text-ink-700">{f.branch_code} · {f.division_code}</td>
                         {editing?.id === f.id ? (
                           <>
@@ -231,7 +279,7 @@ export default function PettyMasterPage() {
                               {isAdmin && (
                                 <span className="inline-flex gap-3">
                                   <button type="button" className={adminBtn}
-                                    onClick={() => setEditing({ id: f.id, holder: f.holder_employee_id, limit: f.fund_limit == null ? '' : String(f.fund_limit) })}>แก้ไข</button>
+                                    onClick={() => startEdit(f)}>แก้ไข</button>
                                   <button type="button" className={adminBtn} onClick={() => void toggleFund(f)}>
                                     {f.is_active ? 'ปิดวงเงิน' : 'เปิดใช้'}
                                   </button>
@@ -253,7 +301,7 @@ export default function PettyMasterPage() {
 
           {isAdmin && (
             <Section label="เพิ่มวงเงิน" className="mt-6 !border-t !pt-6">
-              <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-6">
                 <label className="block"><span className={LABEL}>สาขา</span>
                   <input value={draft.branch_code} onChange={e => setDraft({ ...draft, branch_code: e.target.value })}
                     placeholder="03" className={FIELD} />
@@ -265,6 +313,9 @@ export default function PettyMasterPage() {
                 <label className="block"><span className={LABEL}>เจ้าของเงินสด (รหัส)</span>
                   <input value={draft.holder_employee_id} onChange={e => setDraft({ ...draft, holder_employee_id: e.target.value })}
                     placeholder="รหัสพนักงาน" className={FIELD} />
+                </label>
+                <label className="block"><span className={LABEL}>แผนกผู้เบิก</span>
+                  {deptSelect(draft.claimer_department_id, v => setDraft({ ...draft, claimer_department_id: v }), FIELD)}
                 </label>
                 <label className="block"><span className={LABEL}>วงเงิน</span>
                   <input value={draft.fund_limit} onChange={e => setDraft({ ...draft, fund_limit: e.target.value })}
